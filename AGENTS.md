@@ -12,7 +12,7 @@ Browser imports stay on the device in IndexedDB. Do not introduce analytics, rem
 
 Run `npm install`, `npm run dev`, `npm run build` and `npm test` as appropriate. The app uses Vite, vanilla JavaScript and dicom-parser. Verify supported DICOM encodings and preserve clear errors for unsupported input.
 
-The repository starts private. Before public release, inspect the Git tree and history, build artifacts and CI logs. Obtain the user's explicit approval after manual review before making the repository public, enabling public Pages or creating the public release. The first release is `v0.1.0`. Maintain `CHANGELOG.md` using Keep a Changelog and use Semantic Versioning.
+The repository starts private. Before public release, inspect the Git tree and history, build artifacts and CI logs. Obtain the user's explicit approval after manual review before making the repository public, enabling public Pages or creating the public release. After approval, set Pages to GitHub Actions and manually start the Pages workflow from `main`. The workflow runs only for a public repository. The first release is `v0.1.0`. Maintain `CHANGELOG.md` using Keep a Changelog and use Semantic Versioning.
 
 ## Private deployment
 
