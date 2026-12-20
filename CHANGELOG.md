@@ -8,7 +8,8 @@ Target patch: `v0.1.1`.
 
 ### Changed
 
-- Document the GitHub Pages address, manual deployment and local storage on shared devices.
+- Lead the README with the hosted viewer, first steps, supported formats and browser storage limits.
+- Deploy the tagged commit to GitHub Pages on each tag push. Keep manual deployment from main available.
 - Update GitHub Actions for checkout, Node setup, Pages artifact upload and deployment. Pin each action to its release commit.
 
 ### Security

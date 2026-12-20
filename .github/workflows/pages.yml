@@ -1,17 +1,39 @@
-name: Publish Pages after approval
+name: Publish Pages
 
 on:
+  push:
+    tags: ['**']
   workflow_dispatch:
+    inputs:
+      revision:
+        description: Tagged commit SHA (leave empty for main)
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 jobs:
+  # The github-pages environment accepts deployments from main only.
+  dispatch:
+    if: github.event_name == 'push' && !github.event.deleted && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start Pages on main for the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main -f revision="$GITHUB_SHA"
+
   build:
-    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && !github.event.repository.private && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -26,7 +48,7 @@ jobs:
 
   deploy:
     needs: build
-    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && !github.event.repository.private && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read

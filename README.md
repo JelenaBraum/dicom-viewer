@@ -1,12 +1,22 @@
 # DICOM Viewer
 
-Prohlížeč pro zobrazení snímků DICOM přímo v počítači. Vybrané soubory se zpracují v prohlížeči a zůstanou v jeho místním úložišti. Po opětovném otevření stránky jsou dostupné, dokud je nesmažete nebo nevymažete data prohlížeče.
+## [Otevřít prohlížeč DICOM](https://jelenabraum.github.io/dicom-viewer/)
 
-## Použití
+Stačí vám webový prohlížeč. Nic nemusíte instalovat ani nastavovat.
 
-Otevřete aplikaci, vyberte soubory nebo složku se snímky a zvolte studii. V aplikaci můžete procházet řezy, upravit zobrazení a uložené studie odstranit. Prohlížeč může omezit velikost úložiště.
+1. Otevřete odkaz výše a klikněte na **Vybrat soubory**.
+2. Vyberte jeden nebo více souborů DICOM ze svého zařízení. Pokud máte snímky v archivu ZIP, nejdřív ho rozbalte.
+3. První série se otevře automaticky. Další vyberete v seznamu **Studie**. Šipkami procházejte snímky, podle potřeby upravte jas, kontrast nebo zvětšení.
 
-Podporované jsou základní nekomprimované monochromatické snímky. Nepodporované formáty aplikace oznámí. Správnost zobrazení ověřujte s původním zdravotnickým softwarem. Aplikace není určena k lékařské diagnostice.
+Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Uloží je do místního úložiště (IndexedDB). **Na sdíleném zařízení po prohlížení klikněte na Smazat vše** a potvrďte smazání.
+
+### Omezení webové verze
+
+- K načtení stránky potřebujete internet. Snímky vybíráte ze zařízení. Web neumí načíst soukromý balíček ze serveru.
+- Prohlížeč zobrazí nekomprimované černobílé snímky DICOM s 8 nebo 16 bity na vzorek (Implicit VR Little Endian a Explicit VR Little Endian). Barevné ani komprimované snímky nepodporuje.
+- Velké studie se nemusí vejít do paměti nebo úložiště prohlížeče. Snímky se mezi zařízeními nesynchronizují. Vymazáním dat webu o uložené kopie přijdete, proto si původní soubory ponechte.
+- Ke snímkům se může dostat kdokoli, kdo používá stejný profil prohlížeče. Úložiště sdílejí i další weby na doméně `jelenabraum.github.io`.
+- Aplikace není určena k lékařské diagnostice. Správnost zobrazení ověřte v původním zdravotnickém softwaru.
 
 ## Spuštění na vlastním počítači
 
@@ -19,15 +29,11 @@ npm run dev
 
 Adresu aplikace zobrazí terminál. Produkční sestavení vytvoříte příkazem `npm run build`. Testy spustíte pomocí `npm test`.
 
-## GitHub Pages
+## Nasazení na GitHub Pages
 
-Po schválení zveřejnění repozitáře bude aplikace dostupná na adrese [jelenabraum.github.io/dicom-viewer/](https://jelenabraum.github.io/dicom-viewer/).
+Po odeslání tagu libovolného názvu spustí GitHub workflow **Publish Pages** na větvi `main`. Workflow sestaví a otestuje commit označený tagem, zkontroluje obsah sestavení a zveřejní ho. Tagy posílejte jednotlivě. Smazání tagu ani běžný push na větev web nezmění.
 
-Po kontrole obsahu repozitáře, historie, sestavení a záznamů CI a po schválení zveřejnění nastavte v repozitáři **Settings → Pages → Source → GitHub Actions**. V záložce **Actions** spusťte workflow **Publish Pages after approval** z větve `main`. Workflow otestuje aplikaci, vytvoří produkční sestavení a zveřejní jeho obsah. GitHub Free podporuje Pages pro veřejné repozitáře.
-
-Na GitHub Pages se nasazuje samotná aplikace. DICOM soubory si návštěvník vybere ve svém prohlížeči a aplikace je uloží do IndexedDB. Snímky lze opětovně otevřít ve stejném prohlížeči na stejné adrese nebo je odstranit přímo v aplikaci.
-
-Na sdíleném zařízení po prohlížení zvolte **Smazat vše**. Úložiště prohlížeče sdílejí všechny projekty na stejné doméně `jelenabraum.github.io`. Před nasazením proto zkontrolujte i ostatní weby na této doméně.
+Pro ruční nasazení aktuální verze zvolte **Actions → Publish Pages → Run workflow**, vyberte `main` a pole `revision` nechte prázdné.
 
 Sestavení pro Pages ověříte příkazy `npm run build -- --mode pages` a `npm run check:public -- --pages`. Obsahuje pouze HTML, CSS a JavaScript. Načítání soukromých balíčků je v něm vypnuté.
 
