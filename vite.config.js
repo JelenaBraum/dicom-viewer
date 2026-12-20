@@ -1,10 +1,15 @@
 import { defineConfig } from 'vite';
 import { readFile } from 'node:fs/promises';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   publicDir: false,
-  plugins: [{
+  plugins: mode === 'pages' ? [{
+    name: 'pages-local-import-only',
+    transformIndexHtml(html) {
+      return html.replace("connect-src 'self'", "connect-src 'none'");
+    },
+  }] : [{
     name: 'local-launchers',
     async generateBundle() {
       for (const fileName of ['local-server.py', 'start-local.cmd', 'start-local.sh']) {
@@ -13,7 +18,8 @@ export default defineConfig({
     },
   }],
   build: {
+    modulePreload: mode === 'pages' ? false : {},
     sourcemap: false,
     emptyOutDir: true,
   },
-});
+}));

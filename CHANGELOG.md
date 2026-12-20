@@ -4,7 +4,19 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
-Target release: `v0.1.0`.
+Target patch: `v0.1.1`.
+
+### Changed
+
+- Document the GitHub Pages address, manual deployment and local storage on shared devices.
+- Update GitHub Actions for checkout, Node setup, Pages artifact upload and deployment. Pin each action to its release commit.
+
+### Security
+
+- Upgrade Vite from 7.3.1 to 8.4.4 and refresh the lockfile to address development server advisories in Vite and esbuild.
+- Exclude local launchers and dataset loading from Pages. Block browser connections with `connect-src 'none'` and validate the Pages build in CI before deployment.
+
+## [0.1.0] - Release candidate
 
 ### Added
 

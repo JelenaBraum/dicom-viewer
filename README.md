@@ -19,6 +19,18 @@ npm run dev
 
 Adresu aplikace zobrazí terminál. Produkční sestavení vytvoříte příkazem `npm run build`. Testy spustíte pomocí `npm test`.
 
+## GitHub Pages
+
+Po schválení zveřejnění repozitáře bude aplikace dostupná na adrese [jelenabraum.github.io/dicom-viewer/](https://jelenabraum.github.io/dicom-viewer/).
+
+Po kontrole obsahu repozitáře, historie, sestavení a záznamů CI a po schválení zveřejnění nastavte v repozitáři **Settings → Pages → Source → GitHub Actions**. V záložce **Actions** spusťte workflow **Publish Pages after approval** z větve `main`. Workflow otestuje aplikaci, vytvoří produkční sestavení a zveřejní jeho obsah. GitHub Free podporuje Pages pro veřejné repozitáře.
+
+Na GitHub Pages se nasazuje samotná aplikace. DICOM soubory si návštěvník vybere ve svém prohlížeči a aplikace je uloží do IndexedDB. Snímky lze opětovně otevřít ve stejném prohlížeči na stejné adrese nebo je odstranit přímo v aplikaci.
+
+Na sdíleném zařízení po prohlížení zvolte **Smazat vše**. Úložiště prohlížeče sdílejí všechny projekty na stejné doméně `jelenabraum.github.io`. Před nasazením proto zkontrolujte i ostatní weby na této doméně.
+
+Sestavení pro Pages ověříte příkazy `npm run build -- --mode pages` a `npm run check:public -- --pages`. Obsahuje pouze HTML, CSS a JavaScript. Načítání soukromých balíčků je v něm vypnuté.
+
 ## Soukromý balíček se snímky
 
 Z vybrané složky se snímky můžete vytvořit samostatný web pro vlastní server:

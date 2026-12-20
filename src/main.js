@@ -102,6 +102,7 @@ async function initialize() {
     await add(saved.map(record => record.file), false);
     for (const item of items) item.persisted = true;
   } catch { status('Místní úložiště není dostupné. Zkontrolujte nastavení prohlížeče.'); }
+  if (import.meta.env.MODE === 'pages') return;
   if (new URLSearchParams(location.search).get('dataset') !== '1' &&
       !document.querySelector('meta[name="dicom-viewer-dataset"]')) return;
   try {
