@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+Target release: `v0.1.0`.
+
 ### Added
 
-- Initial static DICOM viewer with browser storage and private package preparation.
+- Czech static viewer with multiple-file import, study and series grouping, and navigation between slices and frames.
+- Support for uncompressed monochrome DICOM images with implicit and explicit little-endian transfer syntaxes, 8-bit and 16-bit pixel data, signed samples, and multiple frames.
+- Image display controls for window center and width, magnification, reset, and grayscale inversion. Apply DICOM rescale values and window metadata when available.
+- IndexedDB storage for imported files, restoration of saved studies when reopening the viewer, deletion of individual studies, and removal of all stored files.
+- Clear feedback for unsupported image formats, damaged pixel data, and local storage failures.
+- Local command to build a standalone private dataset package from a selected directory. Validate supported images, generate a relative dataset manifest, and load the packaged study automatically.
+- Windows, Linux, and macOS launchers for built applications and private packages. Install uv when needed, run a dependency-free Python HTTP server, and open the default browser.
+- Stable localhost port with an optional override, relative asset paths, and self-contained production builds suitable for static hosting.
+- Automated tests with synthetic DICOM data covering signed pixel rendering, frame navigation, inversion, invalid input, and private package creation.
+- GitHub Actions validation for tests, production builds, and public file and artifact checks. Provide a manual GitHub Pages deployment workflow for the public repository.
+- EUPL 1.2 license, author and code owner information, Czech user documentation, English agent instructions, and six numbered architecture decision records.
+- Cross-platform line ending rules and an executable Bash launcher.
+
+### Security
+
+- Keep imported images and metadata on the user's device. Bundle application dependencies and restrict network requests with a Content Security Policy.
+- Keep the legacy archive, handover documents, local configuration, patient images, and private package outputs outside version control. Check public source and build paths against a list of permitted files.
+- Write private packages only to new directories under the ignored `exports/` directory, use numbered image filenames, and reject symbolic links in dataset inputs.
+- Bind the local server to the loopback interface, validate the HTTP host and requested paths, restrict available files, and disable directory listings and HTTP caching.
+- Start with a private GitHub repository and require manual review and approval before public release or Pages deployment.
