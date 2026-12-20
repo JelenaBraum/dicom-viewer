@@ -18,6 +18,8 @@ The repository starts private. Before public release, inspect the Git tree and h
 
 Run `npm run package:private -- --input <directory> --output exports/<package>` with an explicitly chosen source directory. The output contains private images. Serve the resulting files from a server configured to require authentication for every path, including direct image and manifest URLs. Review server access rules before sharing its address. Never include a private package in a public deployment, repository, CI artifact or log. The package uses `?dataset=1` to load its relative dataset manifest.
 
+See [the self-hosting guide](docs/self-hosting.md) for Apache and Nginx configuration and access tests. Use HTTPS and server-side authentication for the entire package. Store credential files outside the document root and Git. Verify unauthenticated access to the manifest and image URLs is denied before sharing the package. Credentials embedded in HTML or JavaScript are visible to visitors.
+
 ## Local launcher
 
 Use `scripts/start-local.cmd <built-directory>` on Windows or `sh scripts/start-local.sh <built-directory>` on Linux and macOS. The launcher installs uv with its official installer when needed, runs the PEP 723 script, binds to localhost port 8765 and opens the browser. Stop it with Ctrl+C. A package containing `dataset/manifest.json` opens in dataset mode. Serve only a built application directory. Localhost access does not replace server authentication for a network deployment.

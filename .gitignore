@@ -19,6 +19,9 @@ real-*
 heslo_pro_pacienta.txt
 settings.php
 .htpasswd
+*.htpasswd
+.htaccess
+*.htaccess
 .env
 .env.*
 !.env.example

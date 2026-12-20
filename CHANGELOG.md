@@ -19,6 +19,7 @@ Target release: `v0.1.0`.
 - Automated tests with synthetic DICOM data covering signed pixel rendering, frame navigation, inversion, invalid input, and private package creation.
 - GitHub Actions validation for tests, production builds, and public file and artifact checks. Provide a manual GitHub Pages deployment workflow for the public repository.
 - EUPL 1.2 license, author and code owner information, Czech user documentation, English agent instructions, and six numbered architecture decision records.
+- Self-hosting guide with Apache and Nginx authentication configuration, HTTPS requirements, and direct image URL access checks.
 - Cross-platform line ending rules and an executable Bash launcher.
 
 ### Security

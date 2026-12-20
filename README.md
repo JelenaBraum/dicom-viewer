@@ -29,6 +29,8 @@ npm run package:private -- --input <slozka-se-snimky> --output exports/<balicek>
 
 Výstup obsahuje citlivé snímky. Na serveru nastavte přihlášení pro celý balíček včetně přímých adres souborů. Složku s výsledkem neposílejte do veřejného repozitáře. Postup může provést také vývojový agent podle souboru AGENTS.md.
 
+Konkrétní nastavení přihlášení přes Apache (`.htaccess`), Nginx a kontrolu přístupu ke snímkům najdete v [návodu k zabezpečení soukromého balíčku](docs/self-hosting.md).
+
 ## Licence
 
 Autorkou projektu je Lenka Příplatová. Projekt je dostupný pod licencí EUPL 1.2, jejíž úplné znění je v souboru [LICENSE](LICENSE).
