@@ -1,3 +1,4 @@
+import { droppedFiles } from '../src/drop.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -27,7 +28,7 @@ function us(value) {
   return b;
 }
 
-function makeFile({ syntax = '1.2.840.10008.1.2.1', values = [0, 2047, 2048, 4095], frames = 1, rows = 2, columns = 2, signed = 1, bitsAllocated = 16, bitsStored = 12, planar } = {}) {
+function makeFile({ imageType, syntax = '1.2.840.10008.1.2.1', values = [0, 2047, 2048, 4095], frames = 1, rows = 2, columns = 2, signed = 1, bitsAllocated = 16, bitsStored = 12, planar } = {}) {
   const pixels = bitsAllocated === 8 ? Buffer.from(values) : Buffer.alloc(values.length * 2);
   if (bitsAllocated === 16) values.forEach((value, i) => pixels.writeUInt16LE(value, i * 2));
   const preamble = Buffer.alloc(132);
@@ -35,6 +36,7 @@ function makeFile({ syntax = '1.2.840.10008.1.2.1', values = [0, 2047, 2048, 409
   const bytes = Buffer.concat([
     preamble,
     element(0x0002, 0x0010, 'UI', syntax),
+    ...(imageType ? [element(8, 8, 'CS', imageType), element(8, 0x60, 'CS', 'CT')] : []),
     element(0x0008, 0x0018, 'UI', '1.2.3.4.5'),
     element(0x0020, 0x000d, 'UI', '1.2.3'),
     element(0x0020, 0x000e, 'UI', '1.2.3.4'),
@@ -90,6 +92,26 @@ function makeReport() {
         element(0x40, 0xa30a, 'DS', '2.5'))),
   ], 'synthetic-report');
 }
+
+test('recognizes spectral input by image type and keeps conventional CT displayable', async () => {
+  const ct = type => makeFile({ imageType: ['DERIVED', 'SECONDARY', type].join(String.fromCharCode(92)) });
+  const image = await indexDicom(ct('SBI'));
+  assert.equal(image.kind, 'sbi');
+  assert.equal('pixelOffset' in image, false);
+  assert.throws(() => renderDicom(fakeCanvas(), image), /SBI/);
+  assert.equal((await indexDicom(ct('AXIAL'))).kind, 'axial');
+  assert.equal((await indexDicom(ct('MPR'))).kind, 'mpr');
+});
+
+test('reads nested dropped folders until every batch is exhausted', async () => {
+  const file = name => ({ isFile: true, file: resolve => resolve(name) });
+  const directory = (...batches) => ({
+    isDirectory: true,
+    createReader: () => ({ readEntries: resolve => resolve(batches.shift() || []) }),
+  });
+  const folder = directory([file('a')], [directory([file('b')])]);
+  assert.deepEqual(await droppedFiles({ items: [{ kind: 'file', webkitGetAsEntry: () => folder }] }), ['a', 'b']);
+});
 
 test('reads nested dose measurements but excludes report contents from the index', async () => {
   const file = makeReport();

@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
+### Added
+
+- Browse frames with the mouse wheel and drop local folders including subfolders.
+- Recognize spectral CT base data (SBI), explain reconstruction requirements and prioritize available axial and MPR images.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

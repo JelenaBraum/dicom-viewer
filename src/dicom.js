@@ -33,6 +33,15 @@ export async function parseDicom(file) {
     seriesLabel: dataset.string('x0008103e') || 'Série',
     instanceNumber: numberValue(dataset, 'x00200013', 0),
   };
+  const imageType = (dataset.string('x00080008') || '').toUpperCase().split('\\').map(part => part.trim());
+  if (common.modality === 'CT') {
+    if (imageType.some(part => part === 'SBI' || part.startsWith('SBI_')) ||
+        (!imageType[2] && /^SBI\s*\(/i.test(common.seriesLabel))) {
+      return { ...common, kind: 'sbi', frames: 1 };
+    }
+    if (imageType[2] === 'AXIAL') common.kind = 'axial';
+    if (imageType[2] === 'MPR') common.kind = 'mpr';
+  }
   if (dataset.string('x00080016') === '1.2.840.10008.5.1.4.1.1.88.67') {
     if (!dataset.elements.x0040a730?.items?.length || dataset.string('x0040a040') !== 'CONTAINER') {
       throw new Error('Zpráva o dávce záření nemá čitelný obsah.');
@@ -104,6 +113,7 @@ function windowValue(value, center, width) {
 }
 
 export function renderDicom(canvas, image, { frame = 0, center, width, invert = false } = {}) {
+  if (image.kind === 'sbi') throw new Error('Spektrální data SBI nelze přímo zobrazit.');
   if (!Number.isInteger(frame) || frame < 0 || frame >= image.frames) throw new Error('Požadovaný snímek neexistuje.');
   if (!Number.isFinite(center) || !Number.isFinite(width) || width < 1) ({ center, width } = defaultWindow(image));
   canvas.width = image.columns;
@@ -143,6 +153,10 @@ export function renderDicom(canvas, image, { frame = 0, center, width, invert = 
 
 export async function indexDicom(file) {
   const image = await parseDicom(file);
+  if (image.kind === 'sbi') {
+    const { file: source, ...metadata } = image;
+    return metadata;
+  }
   if (image.report) {
     const { dataset, file: source, ...metadata } = image;
     return metadata;

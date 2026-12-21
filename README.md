@@ -5,11 +5,15 @@
 Stačí vám webový prohlížeč. Nic nemusíte instalovat ani nastavovat.
 
 1. Otevřete odkaz výše a klikněte na **Vybrat soubory** nebo **Vybrat složku**.
-2. Vyberte jeden nebo více souborů DICOM ze svého zařízení. Pokud máte snímky v archivu ZIP, nejdřív ho rozbalte.
+2. Složku včetně podsložek můžete také přetáhnout přímo do stránky. Vlastní server nepotřebujete. Vyberte jeden nebo více souborů DICOM ze svého zařízení. Pokud máte snímky v archivu ZIP, nejdřív ho rozbalte.
 3. Import běží na pozadí. Tlačítkem **Zastavit** ho přerušíte po aktuálním souboru. Už uložené snímky zůstanou dostupné. Když stejnou složku vyberete znovu, prohlížeč přeskočí duplicity.
-4. První série se otevře automaticky. Další vyberete v seznamu **Studie**. Šipkami procházejte snímky, podle potřeby upravte jas, kontrast nebo zvětšení.
+4. První série se otevře automaticky. Další vyberete v seznamu **Studie**. Kolečkem nad obrazem nebo šipkami procházejte snímky, podle potřeby upravte jas, kontrast nebo zvětšení.
 
 Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Uloží je do místního úložiště (IndexedDB). **Na sdíleném zařízení po prohlížení klikněte na Smazat vše** a potvrďte smazání.
+
+### Spektrální CT
+
+Prohlížeč přednostně nabídne příčné řezy a rekonstrukce MPR. Soubory SBI obsahují podklady pro výpočet obrazů. Pokud máte pouze SBI, požádejte pracoviště o export běžných CT řezů nebo použijte kompatibilní software pro spektrální CT. Jiná série ze stejné studie může zobrazovat jinou oblast.
 
 ### Omezení webové verze
 

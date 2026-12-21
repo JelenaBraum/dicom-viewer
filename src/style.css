@@ -3,3 +3,7 @@
 #report{width:min(100%,900px);align-self:start;box-sizing:border-box;padding:20px;overflow-wrap:anywhere;white-space:pre-wrap}
 #report div{padding-block:6px;border-bottom:1px solid #293849}
 #report strong{color:#8edaca}
+#spectral{max-width:520px;padding:24px;line-height:1.55}
+#spectral p{color:#bdcbd9}
+body.dropping::after{content:"Přidejte soubory nebo složku do tohoto prohlížeče";position:fixed;inset:12px;display:grid;place-items:center;background:#082a27ed;border:3px dashed #47c7b1;border-radius:12px;color:white;font-size:20px;text-align:center;pointer-events:none}
+header{flex-wrap:wrap;gap:8px}
