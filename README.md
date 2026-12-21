@@ -4,16 +4,19 @@
 
 Stačí vám webový prohlížeč. Nic nemusíte instalovat ani nastavovat.
 
-1. Otevřete odkaz výše a klikněte na **Vybrat soubory**.
+1. Otevřete odkaz výše a klikněte na **Vybrat soubory** nebo **Vybrat složku**.
 2. Vyberte jeden nebo více souborů DICOM ze svého zařízení. Pokud máte snímky v archivu ZIP, nejdřív ho rozbalte.
-3. První série se otevře automaticky. Další vyberete v seznamu **Studie**. Šipkami procházejte snímky, podle potřeby upravte jas, kontrast nebo zvětšení.
+3. Import běží na pozadí. Tlačítkem **Zastavit** ho přerušíte po aktuálním souboru. Už uložené snímky zůstanou dostupné. Když stejnou složku vyberete znovu, prohlížeč přeskočí duplicity.
+4. První série se otevře automaticky. Další vyberete v seznamu **Studie**. Šipkami procházejte snímky, podle potřeby upravte jas, kontrast nebo zvětšení.
 
 Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Uloží je do místního úložiště (IndexedDB). **Na sdíleném zařízení po prohlížení klikněte na Smazat vše** a potvrďte smazání.
 
 ### Omezení webové verze
 
 - K načtení stránky potřebujete internet. Snímky vybíráte ze zařízení. Web neumí načíst soukromý balíček ze serveru.
-- Prohlížeč zobrazí nekomprimované černobílé snímky DICOM s 8 nebo 16 bity na vzorek (Implicit VR Little Endian a Explicit VR Little Endian). Barevné ani komprimované snímky nepodporuje.
+- Prohlížeč zobrazí nekomprimované černobílé snímky DICOM s 8 nebo 16 bity na vzorek (Implicit VR Little Endian a Explicit VR Little Endian). Umí také nekomprimované 8bitové RGB s prokládanými i oddělenými kanály. Komprimované snímky nepodporuje.
+- U strukturovaných zpráv o dávce rentgenového záření (X-Ray Radiation Dose SR) zobrazí strom položek včetně číselných hodnot a jednotek. Jde o základní textový náhled.
+- Při prvním importu prohlížeč uloží původní soubory a místní index. Snímky seskupí podle studie, série, modality a typu obrazu. Při dalším otevření načte index a pro zobrazení čte jen vybraný snímek. Na disku proto potřebujete místo pro celou studii i index.
 - Velké studie se nemusí vejít do paměti nebo úložiště prohlížeče. Snímky se mezi zařízeními nesynchronizují. Vymazáním dat webu o uložené kopie přijdete, proto si původní soubory ponechte.
 - Ke snímkům se může dostat kdokoli, kdo používá stejný profil prohlížeče. Úložiště sdílejí i další weby na doméně `jelenabraum.github.io`.
 - Aplikace není určena k lékařské diagnostice. Správnost zobrazení ověřte v původním zdravotnickém softwaru.

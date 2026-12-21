@@ -4,7 +4,12 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
-Target patch: `v0.1.1`.
+### Added
+
+- Show X-Ray Radiation Dose SR documents as nested text with measurements and units.
+- Display uncompressed 8-bit RGB DICOM frames in interleaved or planar order.
+- Import folders in a background worker with progress, cancellation and duplicate reporting.
+- Cache display settings and study metadata in IndexedDB. Group by modality and photometric interpretation within each series and read individual frames on demand.
 
 ### Changed
 

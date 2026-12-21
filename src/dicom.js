@@ -23,6 +23,22 @@ export async function parseDicom(file) {
   if (syntax && !supportedSyntaxes.has(syntax)) {
     throw new Error('Tento formát nebo komprese snímku zatím nejsou podporovány.');
   }
+  const studyId = dataset.string('x0020000d') || `study:${file.name}`;
+  const seriesId = dataset.string('x0020000e') || `series:${studyId}`;
+  const id = dataset.string('x00080018') || `instance:${seriesId}:${file.name}:${file.size}:${file.lastModified}`;
+  const common = {
+    id, studyId, seriesId, file,
+    modality: dataset.string('x00080060'),
+    studyLabel: dataset.string('x00081030') || 'Studie',
+    seriesLabel: dataset.string('x0008103e') || 'Série',
+    instanceNumber: numberValue(dataset, 'x00200013', 0),
+  };
+  if (dataset.string('x00080016') === '1.2.840.10008.5.1.4.1.1.88.67') {
+    if (!dataset.elements.x0040a730?.items?.length || dataset.string('x0040a040') !== 'CONTAINER') {
+      throw new Error('Zpráva o dávce záření nemá čitelný obsah.');
+    }
+    return { ...common, report: true, frames: 1, dataset };
+  }
   const rows = dataset.uint16('x00280010');
   const columns = dataset.uint16('x00280011');
   const bitsAllocated = dataset.uint16('x00280100');
@@ -31,31 +47,29 @@ export async function parseDicom(file) {
   const signed = dataset.uint16('x00280103') === 1;
   const samples = dataset.uint16('x00280002') || 1;
   const photometric = dataset.string('x00280004');
+  const planar = dataset.uint16('x00280006');
+  const rgb = photometric === 'RGB' && samples === 3 && bitsAllocated === 8 &&
+    bitsStored === 8 && !signed && [0, 1].includes(planar);
+  const monochrome = samples === 1 && ['MONOCHROME1', 'MONOCHROME2'].includes(photometric);
   const frames = numberValue(dataset, 'x00280008', 1);
   const pixels = dataset.elements.x7fe00010;
-  if (!rows || !columns || !Number.isInteger(frames) || frames < 1 || samples !== 1 ||
+  if (!rows || !columns || !Number.isInteger(frames) || frames < 1 || !(rgb || monochrome) ||
       ![8, 16].includes(bitsAllocated) || bitsStored < 1 || bitsStored > bitsAllocated ||
       (highBit != null && highBit !== bitsStored - 1) ||
-      !['MONOCHROME1', 'MONOCHROME2'].includes(photometric) || !pixels || pixels.encapsulatedPixelData) {
+      !pixels || pixels.encapsulatedPixelData) {
     throw new Error('Uspořádání obrazových dat tohoto souboru není podporováno.');
   }
-  const requiredBytes = rows * columns * frames * (bitsAllocated / 8);
+  const requiredBytes = rows * columns * frames * samples * (bitsAllocated / 8);
   if (!Number.isSafeInteger(requiredBytes) || pixels.length < requiredBytes || pixels.dataOffset + requiredBytes > bytes.length) {
     throw new Error('Obrazová data jsou neúplná nebo poškozená.');
   }
-  const studyId = dataset.string('x0020000d') || `study:${file.name}`;
-  const seriesId = dataset.string('x0020000e') || `series:${studyId}`;
-  const id = dataset.string('x00080018') || `instance:${seriesId}:${file.name}:${file.size}:${file.lastModified}`;
   return {
-    id, studyId, seriesId, file, rows, columns, frames, bitsAllocated, bitsStored, signed,
-    studyLabel: dataset.string('x00081030') || 'Studie',
-    seriesLabel: dataset.string('x0008103e') || 'Série',
-    instanceNumber: numberValue(dataset, 'x00200013', 0),
+    ...common, rows, columns, frames, bitsAllocated, bitsStored, signed,
     slope: numberValue(dataset, 'x00281053', 1),
     intercept: numberValue(dataset, 'x00281052', 0),
     windowCenter: numberValue(dataset, 'x00281050', NaN),
     windowWidth: numberValue(dataset, 'x00281051', NaN),
-    photometric, bytes, pixelOffset: pixels.dataOffset,
+    photometric, planar, bytes, pixelOffset: pixels.dataOffset,
   };
 }
 
@@ -70,6 +84,7 @@ function pixelValue(image, index) {
 }
 
 export function defaultWindow(image) {
+  if (image.photometric === 'RGB') return { center: 128, width: 256 };
   if (Number.isFinite(image.windowCenter) && image.windowWidth >= 1) {
     return { center: image.windowCenter, width: image.windowWidth };
   }
@@ -83,6 +98,11 @@ export function defaultWindow(image) {
   return { center: (min + max + 1) / 2, width: Math.max(1, max - min + 1) };
 }
 
+function windowValue(value, center, width) {
+  if (width === 1) return value > center - 0.5 ? 255 : 0;
+  return Math.round(Math.max(0, Math.min(1, (value - (center - 0.5)) / (width - 1) + 0.5)) * 255);
+}
+
 export function renderDicom(canvas, image, { frame = 0, center, width, invert = false } = {}) {
   if (!Number.isInteger(frame) || frame < 0 || frame >= image.frames) throw new Error('Požadovaný snímek neexistuje.');
   if (!Number.isFinite(center) || !Number.isFinite(width) || width < 1) ({ center, width } = defaultWindow(image));
@@ -92,10 +112,26 @@ export function renderDicom(canvas, image, { frame = 0, center, width, invert = 
   if (!context) throw new Error('Snímek se nepodařilo zobrazit.');
   const output = context.createImageData(image.columns, image.rows);
   const count = image.rows * image.columns;
+  if (image.photometric === 'RGB') {
+    const start = image.pixelOffset + frame * count * 3;
+    const lut = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v++) {
+      const scaled = windowValue(v, center, width);
+      lut[v] = invert ? 255 - scaled : scaled;
+    }
+    for (let i = 0; i < count; i++) {
+      for (let channel = 0; channel < 3; channel++) {
+        const offset = image.planar ? channel * count + i : i * 3 + channel;
+        output.data[i * 4 + channel] = lut[image.bytes[start + offset]];
+      }
+      output.data[i * 4 + 3] = 255;
+    }
+    context.putImageData(output, 0, 0);
+    return;
+  }
   for (let i = 0; i < count; i++) {
     const value = pixelValue(image, frame * count + i);
-    const scaled = width === 1 ? (value > center - 0.5 ? 255 : 0) :
-      Math.round(Math.max(0, Math.min(1, (value - (center - 0.5)) / (width - 1) + 0.5)) * 255);
+    const scaled = windowValue(value, center, width);
     const gray = (image.photometric === 'MONOCHROME1') !== invert ? 255 - scaled : scaled;
     output.data[i * 4] = gray;
     output.data[i * 4 + 1] = gray;
@@ -103,4 +139,60 @@ export function renderDicom(canvas, image, { frame = 0, center, width, invert = 
     output.data[i * 4 + 3] = 255;
   }
   context.putImageData(output, 0, 0);
+}
+
+export async function indexDicom(file) {
+  const image = await parseDicom(file);
+  if (image.report) {
+    const { dataset, file: source, ...metadata } = image;
+    return metadata;
+  }
+  const { center, width } = defaultWindow(image);
+  const { bytes, file: source, ...metadata } = image;
+  return { ...metadata, windowCenter: center, windowWidth: width };
+}
+
+export async function readFrame(file, image, frame) {
+  if (!Number.isInteger(frame) || frame < 0 || frame >= image.frames) throw new Error('Požadovaný snímek neexistuje.');
+  const size = image.rows * image.columns * (image.bitsAllocated / 8) * (image.photometric === 'RGB' ? 3 : 1);
+  const start = image.pixelOffset + frame * size;
+  const bytes = new Uint8Array(await file.slice(start, start + size).arrayBuffer());
+  if (bytes.length !== size) throw new Error('Neúplná obrazová data.');
+  return { ...image, bytes, frames: 1, pixelOffset: 0 };
+}
+
+export async function readReport(file) {
+  const { dataset } = await parseDicom(file);
+  if (!dataset) throw new Error('Soubor neobsahuje zprávu o dávce záření.');
+  const charset = dataset.string('x00080005');
+  const decoder = new TextDecoder(charset === 'ISO_IR 100' ? 'windows-1252' :
+    charset === 'ISO_IR 101' ? 'iso-8859-2' : 'utf-8');
+  function text(ds, tag) {
+    const element = ds?.elements[tag];
+    if (!element) return '';
+    return decoder.decode(ds.byteArray.subarray(element.dataOffset, element.dataOffset + element.length)).trim();
+  }
+  const first = (ds, tag) => ds?.elements[tag]?.items?.[0]?.dataSet;
+  const lines = [];
+  function visit(ds, depth) {
+    const kind = ds.string('x0040a040');
+    const label = text(first(ds, 'x0040a043'), 'x00080104') || kind || 'Položka';
+    let value = '';
+    if (kind === 'NUM') {
+      const measurement = first(ds, 'x0040a300');
+      const units = first(measurement, 'x004008ea');
+      const number = measurement?.string('x0040a30a');
+      value = number ? [number, text(units, 'x00080100') || text(units, 'x00080104')].join(' ').trim()
+        : text(first(ds, 'x0040a301'), 'x00080104') || 'Hodnota není dostupná';
+    } else if (kind === 'CODE') {
+      value = text(first(ds, 'x0040a168'), 'x00080104');
+    } else if (kind !== 'CONTAINER') {
+      const tag = { TEXT: 'x0040a160', DATETIME: 'x0040a120', DATE: 'x0040a121', TIME: 'x0040a122', UIDREF: 'x0040a124', PNAME: 'x0040a123' }[kind];
+      value = tag ? text(ds, tag) : 'Nepodporovaný typ položky';
+    }
+    lines.push({ depth, label, value });
+    for (const item of ds.elements.x0040a730?.items || []) visit(item.dataSet, depth + 1);
+  }
+  visit(dataset, 0);
+  return lines;
 }

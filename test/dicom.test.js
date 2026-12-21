@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseDicom, defaultWindow, renderDicom } from '../src/dicom.js';
+import { readReport, indexDicom, readFrame, parseDicom, defaultWindow, renderDicom } from '../src/dicom.js';
 
 function element(group, tag, vr, value) {
   let bytes = typeof value === 'string' ? Buffer.from(value, 'ascii') : Buffer.from(value);
@@ -27,9 +27,9 @@ function us(value) {
   return b;
 }
 
-function makeFile({ syntax = '1.2.840.10008.1.2.1', values = [0, 2047, 2048, 4095], frames = 1, rows = 2, columns = 2, signed = 1, bitsStored = 12 } = {}) {
-  const pixels = Buffer.alloc(values.length * 2);
-  values.forEach((value, i) => pixels.writeUInt16LE(value, i * 2));
+function makeFile({ syntax = '1.2.840.10008.1.2.1', values = [0, 2047, 2048, 4095], frames = 1, rows = 2, columns = 2, signed = 1, bitsAllocated = 16, bitsStored = 12, planar } = {}) {
+  const pixels = bitsAllocated === 8 ? Buffer.from(values) : Buffer.alloc(values.length * 2);
+  if (bitsAllocated === 16) values.forEach((value, i) => pixels.writeUInt16LE(value, i * 2));
   const preamble = Buffer.alloc(132);
   preamble.write('DICM', 128);
   const bytes = Buffer.concat([
@@ -38,12 +38,13 @@ function makeFile({ syntax = '1.2.840.10008.1.2.1', values = [0, 2047, 2048, 409
     element(0x0008, 0x0018, 'UI', '1.2.3.4.5'),
     element(0x0020, 0x000d, 'UI', '1.2.3'),
     element(0x0020, 0x000e, 'UI', '1.2.3.4'),
-    element(0x0028, 0x0002, 'US', us(1)),
-    element(0x0028, 0x0004, 'CS', 'MONOCHROME2'),
+    element(0x0028, 0x0002, 'US', us(planar == null ? 1 : 3)),
+    element(0x0028, 0x0004, 'CS', planar == null ? 'MONOCHROME2' : 'RGB'),
+    ...(planar == null ? [] : [element(0x0028, 0x0006, 'US', us(planar))]),
     element(0x0028, 0x0008, 'IS', String(frames)),
     element(0x0028, 0x0010, 'US', us(rows)),
     element(0x0028, 0x0011, 'US', us(columns)),
-    element(0x0028, 0x0100, 'US', us(16)),
+    element(0x0028, 0x0100, 'US', us(bitsAllocated)),
     element(0x0028, 0x0101, 'US', us(bitsStored)),
     element(0x0028, 0x0102, 'US', us(bitsStored - 1)),
     element(0x0028, 0x0103, 'US', us(signed)),
@@ -62,6 +63,45 @@ function fakeCanvas() {
   return canvas;
 }
 
+function sequence(group, tag, ...elements) {
+  const item = Buffer.concat(elements);
+  const header = Buffer.alloc(8);
+  header.writeUInt16LE(0xfffe);
+  header.writeUInt16LE(0xe000, 2);
+  header.writeUInt32LE(item.length, 4);
+  return element(group, tag, 'SQ', Buffer.concat([header, item]));
+}
+
+function makeReport() {
+  const preamble = Buffer.alloc(132);
+  preamble.write('DICM', 128);
+  return new File([
+    preamble,
+    element(2, 0x10, 'UI', '1.2.840.10008.1.2.1'),
+    element(8, 0x16, 'UI', '1.2.840.10008.5.1.4.1.1.88.67'),
+    element(8, 0x60, 'CS', 'SR'),
+    element(0x40, 0xa040, 'CS', 'CONTAINER'),
+    sequence(0x40, 0xa043, element(8, 0x104, 'LO', 'Synthetic report')),
+    sequence(0x40, 0xa730,
+      element(0x40, 0xa040, 'CS', 'NUM'),
+      sequence(0x40, 0xa043, element(8, 0x104, 'LO', 'Example')),
+      sequence(0x40, 0xa300,
+        sequence(0x40, 0x08ea, element(8, 0x100, 'SH', 'mGy')),
+        element(0x40, 0xa30a, 'DS', '2.5'))),
+  ], 'synthetic-report');
+}
+
+test('reads nested dose measurements but excludes report contents from the index', async () => {
+  const file = makeReport();
+  const index = await indexDicom(file);
+  assert.equal(index.report, true);
+  assert.equal('dataset' in index || 'file' in index, false);
+  assert.deepEqual(await readReport(file), [
+    { depth: 0, label: 'Synthetic report', value: '' },
+    { depth: 1, label: 'Example', value: '2.5 mGy' },
+  ]);
+});
+
 test('reads identifiers and renders signed 12-bit samples', async () => {
   const image = await parseDicom(makeFile());
   assert.equal(image.studyId, '1.2.3');
@@ -70,6 +110,33 @@ test('reads identifiers and renders signed 12-bit samples', async () => {
   const canvas = fakeCanvas();
   renderDicom(canvas, image, { center: 0, width: 4096 });
   assert.deepEqual([canvas.data[0], canvas.data[4], canvas.data[8], canvas.data[12]], [128, 255, 0, 127]);
+});
+
+test('renders RGB frames in pixel and plane order without changing colors', async () => {
+  const options = { rows: 1, columns: 2, frames: 2, bitsAllocated: 8, bitsStored: 8, signed: 0 };
+  for (const planar of [0, 1]) {
+    const colors = planar ? [255, 0, 0, 64, 0, 128] : [255, 0, 0, 0, 64, 128];
+    const image = await parseDicom(makeFile({ ...options, planar, values: [0, 0, 0, 0, 0, 0, ...colors] }));
+    const canvas = fakeCanvas();
+    renderDicom(canvas, image, { frame: 1 });
+    assert.deepEqual([...canvas.data], [255, 0, 0, 255, 0, 64, 128, 255]);
+  }
+  await assert.rejects(parseDicom(makeFile({ ...options, planar: 2 })), /podporováno/);
+  await assert.rejects(parseDicom(makeFile({ ...options, planar: 0 })), /neúplná/);
+});
+
+test('indexes a study without retaining pixels and reads just the requested frame', async () => {
+  const source = makeFile({ frames: 2, rows: 1, columns: 2, signed: 0 });
+  const file = new File([await source.arrayBuffer()], 'synthetic');
+  const metadata = structuredClone(await indexDicom(file));
+  assert.equal('bytes' in metadata || 'file' in metadata, false);
+  assert.equal(metadata.windowWidth, 2048);
+  const frame = await readFrame(file, metadata, 1);
+  assert.deepEqual([...frame.bytes], [0, 8, 255, 15]);
+  assert.equal(frame.pixelOffset, 0);
+  assert.equal(frame.frames, 1);
+  await assert.rejects(readFrame(file, metadata, 2), /neexistuje/);
+  await assert.rejects(readFrame(file.slice(0, -1), metadata, 1), /Neúplná/);
 });
 
 test('renders selected frame and applies inversion', async () => {
