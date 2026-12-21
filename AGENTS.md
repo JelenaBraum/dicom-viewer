@@ -12,7 +12,15 @@ Browser imports stay on the device in IndexedDB. Do not introduce analytics, rem
 
 Run `npm install`, `npm run dev`, `npm run build` and `npm test` as appropriate. The app uses Vite, vanilla JavaScript and dicom-parser. Verify supported DICOM encodings and preserve clear errors for unsupported input.
 
-The repository starts private. Before public release, inspect the Git tree and history, build artifacts and CI logs. Obtain the user's explicit approval after manual review before making the repository public, enabling public Pages or creating the public release. After approval, set Pages to GitHub Actions and manually start the Pages workflow from `main`. The workflow runs only for a public repository. The first release is `v0.1.0`. Maintain `CHANGELOG.md` using Keep a Changelog and use Semantic Versioning.
+## Required workflow for every change
+
+The repository and GitHub Pages site are already public. The user authorizes routine commits, pushes to `main`, version tags and immediate Pages deployments without another reminder or confirmation. Follow any narrower instructions in the current request. This authorization covers only reviewed public project changes.
+
+1. Update `CHANGELOG.md` using Keep a Changelog. Use Semantic Versioning and keep the release heading, package version, lockfile and Git tag consistent.
+2. Run `npm test`, `npm run build -- --mode pages` and `npm run check:public -- --pages`. Test the built viewer in five browsers using synthetic data and isolated profiles. Target Chrome, Edge, Firefox, Safari and Samsung Internet. Exercise the changed behavior and check import, display, navigation, reload and deletion. When a browser is unavailable, test the closest available engine or device emulation and explicitly report the coverage gap. Never count an emulation as a test on the actual browser.
+3. Before each commit, perform a security and privacy audit. Inspect the staged diff, file list, generated artifacts and relevant network behavior. Check for security regressions, personal or patient data, identifiers, private paths, credentials, real images, private packages and unexpected uploads. Stage only reviewed files and commit the changes.
+4. Repeat the audit before deployment, including all outgoing commits, the public build, workflow changes and available CI logs. Stop and resolve any failed checks or suspected exposure before publishing. Never print sensitive findings in logs or commit messages.
+5. Push the reviewed `main` and new version tag together to trigger Publish Pages. Monitor validation and deployment, verify the expected build on the live site and report the result with a link. If blocked, explain what remains unpublished. A local commit alone does not complete the task.
 
 ## Private deployment
 

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-21
+
+### Changed
+
+- Document the required five-browser tests, security and privacy reviews, changelog updates and immediate Pages deployment for every change.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added
