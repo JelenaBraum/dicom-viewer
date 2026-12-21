@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
 ### Added
 
 - Drag images with a mouse, pen or finger. Keep the chosen point centered while zooming and browsing a series.
