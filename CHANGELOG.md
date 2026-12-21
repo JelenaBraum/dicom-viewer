@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+Planned version: `0.2.0`.
+
 ### Added
 
 - Show X-Ray Radiation Dose SR documents as nested text with measurements and units.
