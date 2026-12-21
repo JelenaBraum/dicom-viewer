@@ -4,7 +4,7 @@
 
 Stačí vám webový prohlížeč. Nic nemusíte instalovat ani nastavovat.
 
-1. Otevřete odkaz výše a klikněte na **Vybrat soubory** nebo **Vybrat složku**.
+1. Otevřete odkaz výše, zvolte **Uložení při importu** a klikněte na **Vybrat soubory** nebo **Vybrat složku**.
 2. Složku včetně podsložek můžete také přetáhnout přímo do stránky. Vlastní server nepotřebujete. Vyberte jeden nebo více souborů DICOM ze svého zařízení. Pokud máte snímky v archivu ZIP, nejdřív ho rozbalte.
 3. Import běží na pozadí. Tlačítkem **Zastavit** ho přerušíte po aktuálním souboru. Už uložené snímky zůstanou dostupné. Když stejnou složku vyberete znovu, prohlížeč přeskočí duplicity.
 4. První série se otevře automaticky. Další vyberete v seznamu **Studie**. Kolečkem nad obrazem nebo šipkami procházejte snímky, podle potřeby upravte jas, kontrast nebo zvětšení.
@@ -13,6 +13,16 @@ Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Ul
 
 Snímek posunete tažením myší nebo prstem. Posuvníkem **Zvětšení** přiblížíte oblast uprostřed obrazu. Tlačítko **Přizpůsobit** vrátí celý snímek do středu a upraví jeho velikost podle okna.
 
+### Uložení při importu
+
+Volba platí pro nově přidané soubory i přetažené složky. Originály v zařízení zůstanou beze změny. Dříve uložené studie se nepřevádějí a opakovaný import přeskočí duplicity.
+
+- **Plná velikost** ukládá kopii bez komprese. Hodí se při pomalém procesoru a dostatku místa.
+- **Střední komprese** (výchozí) používá bezeztrátový gzip pro každý snímek zvlášť.
+- **Silná komprese** navíc zkusí zakódovat rozdíly sousedních vzorků a vybere menší výsledek. Import je náročnější. U zpráv a dat SBI používají oba režimy gzip celého souboru.
+
+Rozlišení i hodnoty pixelů zůstávají stejné. Pokud se data kompresí nezmenší, uloží se bez ní. Po importu uvidíte úsporu bez režie indexu a databáze. Prohlížeč při procházení rozbaluje jen vybraný snímek. Komprese šetří místo v úložišti, vykreslení jednoho snímku vyžaduje stejnou paměť a rozbalení může na pomalejším počítači chvíli trvat.
+
 ### Spektrální CT
 
 Prohlížeč přednostně nabídne příčné řezy a rekonstrukce MPR. Soubory SBI obsahují podklady pro výpočet obrazů. Pokud máte pouze SBI, požádejte pracoviště o export běžných CT řezů nebo použijte kompatibilní software pro spektrální CT. Jiná série ze stejné studie může zobrazovat jinou oblast.
@@ -20,9 +30,9 @@ Prohlížeč přednostně nabídne příčné řezy a rekonstrukce MPR. Soubory 
 ### Omezení webové verze
 
 - K načtení stránky potřebujete internet. Snímky vybíráte ze zařízení. Web neumí načíst soukromý balíček ze serveru.
-- Prohlížeč zobrazí nekomprimované černobílé snímky DICOM s 8 nebo 16 bity na vzorek (Implicit VR Little Endian a Explicit VR Little Endian). Umí také nekomprimované 8bitové RGB s prokládanými i oddělenými kanály. Komprimované snímky nepodporuje.
+- Prohlížeč zobrazí nekomprimované černobílé snímky DICOM s 8 nebo 16 bity na vzorek (Implicit VR Little Endian a Explicit VR Little Endian). Umí také nekomprimované 8bitové RGB s prokládanými i oddělenými kanály. Vstupní DICOM soubory s komprimovanými pixely nepodporuje. Komprese při ukládání v prohlížeči je samostatná volba.
 - U strukturovaných zpráv o dávce rentgenového záření (X-Ray Radiation Dose SR) zobrazí strom položek včetně číselných hodnot a jednotek. Jde o základní textový náhled.
-- Při prvním importu prohlížeč uloží původní soubory a místní index. Snímky seskupí podle studie, série, modality a typu obrazu. Při dalším otevření načte index a pro zobrazení čte jen vybraný snímek. Na disku proto potřebujete místo pro celou studii i index.
+- Při prvním importu prohlížeč uloží místní kopie souborů a index. Snímky seskupí podle studie, série, modality a typu obrazu. Při dalším otevření načte index a pro zobrazení čte jen vybraný snímek. Na disku potřebujete místo pro uložené kopie i index.
 - Velké studie se nemusí vejít do paměti nebo úložiště prohlížeče. Snímky se mezi zařízeními nesynchronizují. Vymazáním dat webu o uložené kopie přijdete, proto si původní soubory ponechte.
 - Ke snímkům se může dostat kdokoli, kdo používá stejný profil prohlížeče. Úložiště sdílejí i další weby na doméně `jelenabraum.github.io`.
 - Aplikace není určena k lékařské diagnostice. Správnost zobrazení ověřte v původním zdravotnickém softwaru.

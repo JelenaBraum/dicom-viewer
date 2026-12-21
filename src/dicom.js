@@ -1,4 +1,5 @@
 import dicomParser from 'dicom-parser';
+import { frameSize, unpackBlock } from './compression.js';
 
 const supportedSyntaxes = new Set([
   '1.2.840.10008.1.2',
@@ -168,14 +169,16 @@ export async function indexDicom(file) {
 
 export async function readFrame(file, image, frame) {
   if (!Number.isInteger(frame) || frame < 0 || frame >= image.frames) throw new Error('Požadovaný snímek neexistuje.');
-  const size = image.rows * image.columns * (image.bitsAllocated / 8) * (image.photometric === 'RGB' ? 3 : 1);
+  const size = frameSize(image);
   const start = image.pixelOffset + frame * size;
-  const bytes = new Uint8Array(await file.slice(start, start + size).arrayBuffer());
+  const bytes = image.packing ? await unpackBlock(file, image, frame, size)
+    : new Uint8Array(await file.slice(start, start + size).arrayBuffer());
   if (bytes.length !== size) throw new Error('Neúplná obrazová data.');
   return { ...image, bytes, frames: 1, pixelOffset: 0 };
 }
 
-export async function readReport(file) {
+export async function readReport(file, image) {
+  if (image?.packing) file = new Blob([await unpackBlock(file, image, 0, image.packing.originalSize)]);
   const { dataset } = await parseDicom(file);
   if (!dataset) throw new Error('Soubor neobsahuje zprávu o dávce záření.');
   const charset = dataset.string('x00080005');

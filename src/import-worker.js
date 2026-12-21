@@ -1,10 +1,16 @@
 import { indexDicom } from './dicom.js';
+import { packFile } from './compression.js';
 
-self.onmessage = async ({ data: file }) => {
+self.onmessage = async ({ data: { file, mode } }) => {
   try {
-    self.postMessage(await indexDicom(file));
+    const image = await indexDicom(file);
+    try {
+      const packed = await packFile(file, image, mode);
+      self.postMessage({ image: packed.image, packed: packed.file === file ? null : packed.file });
+    } catch {
+      self.postMessage({ image, fallback: true });
+    }
   } catch {
-    // Never send parser errors, file names or raw datasets to the UI.
     self.postMessage(null);
   }
 };

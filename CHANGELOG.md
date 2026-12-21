@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
+### Added
+
+- Choose original size, medium lossless compression (default) or strong lossless compression for local imports. Show the resulting storage savings.
+
+### Changed
+
+- Keep only metadata in the study list. Load individual frames on demand and skip superseded requests during rapid navigation.
+
 ## [0.4.1] - 2026-12-21
 
 ### Changed
