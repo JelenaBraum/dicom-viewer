@@ -1,9 +1,11 @@
 import './style.css';
+import { setupViewport } from './viewport.js';
 import { droppedFiles } from './drop.js';
 import { readReport, readFrame, renderDicom } from './dicom.js';
 import { loadFiles, saveFile, deleteFiles, clearFiles } from './storage.js';
 
 const $ = id => document.getElementById(id);
+const viewport = setupViewport($('canvas'), $('zoom'), $('fit'));
 const items = [];
 let current = null;
 let index = 0;
@@ -80,6 +82,7 @@ function clearDisplay() {
 
 function select(group, alternative) {
   clearDisplay();
+  viewport.reset();
   wheelDelta = 0;
   if (group[0].image.kind === 'sbi') {
     current = group;
@@ -145,9 +148,7 @@ async function draw() {
     }
     renderDicom($('canvas'), displayed.image, { center: Number($('center').value), width: Number($('width').value), invert: inverted });
     $('position').textContent = (index + 1) + ' / ' + frameCount;
-    const canvas = $('canvas');
-    canvas.style.width = `${canvas.width * Number($('zoom').value) / 100}px`;
-    canvas.style.height = 'auto';
+    viewport.layout();
   } catch (error) { if (version !== drawVersion || !current) return; $('canvas').width = 0; status('Snímek nelze zobrazit.'); }
 }
 const inputs = document.querySelectorAll('#files,.files');
@@ -280,8 +281,7 @@ document.querySelector('.canvas-wrap').addEventListener('wheel', event => {
 
 $('previous').onclick = () => { index--; draw(); };
 $('next').onclick = () => { index++; draw(); };
-for (const id of ['center', 'width', 'zoom']) $(id).oninput = draw;
-$('fit').onclick = () => { $('zoom').value = 100; draw(); };
+for (const id of ['center', 'width']) $(id).oninput = draw;
 $('invert').onclick = () => { inverted = !inverted; draw(); };
 $('clear').onclick = async () => {
   if (!confirm('Smazat všechny uložené studie?')) return;

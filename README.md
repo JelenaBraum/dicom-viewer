@@ -11,6 +11,8 @@ Stačí vám webový prohlížeč. Nic nemusíte instalovat ani nastavovat.
 
 Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Uloží je do místního úložiště (IndexedDB). **Na sdíleném zařízení po prohlížení klikněte na Smazat vše** a potvrďte smazání.
 
+Snímek posunete tažením myší nebo prstem. Posuvníkem **Zvětšení** přiblížíte oblast uprostřed obrazu. Tlačítko **Přizpůsobit** vrátí celý snímek do středu a upraví jeho velikost podle okna.
+
 ### Spektrální CT
 
 Prohlížeč přednostně nabídne příčné řezy a rekonstrukce MPR. Soubory SBI obsahují podklady pro výpočet obrazů. Pokud máte pouze SBI, požádejte pracoviště o export běžných CT řezů nebo použijte kompatibilní software pro spektrální CT. Jiná série ze stejné studie může zobrazovat jinou oblast.

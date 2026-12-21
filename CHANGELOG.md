@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Added
+
+- Drag images with a mouse, pen or finger. Keep the chosen point centered while zooming and browsing a series.
+
+### Fixed
+
+- Fit the entire image to the available space when opening a series or resizing the window. The Fit button also resets panning.
+
 ## [0.3.0] - 2026-12-21
 
 ### Added
