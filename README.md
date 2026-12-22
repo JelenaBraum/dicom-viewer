@@ -13,6 +13,14 @@ Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Ul
 
 Snímek posunete tažením myší nebo prstem. Posuvníkem **Zvětšení** přiblížíte oblast uprostřed obrazu. Tlačítko **Přizpůsobit** vrátí celý snímek do středu a upraví jeho velikost podle okna.
 
+### Ovládání obrazu
+
+- **Jas** a **Kontrast** upravíte posuvníky, zadáním středu a šířky okna nebo tažením pravým tlačítkem myši. Svislý pohyb mění střed, vodorovný šířku. Menší šířka znamená větší kontrast.
+- **Původní** použije okno uložené v souboru, případně výchozí rozsah série. **Automaticky** nastaví okno podle aktuálního řezu a omezí vliv krajních hodnot. U vhodných CT jsou dostupné také orientační předvolby pro kosti, plíce, mozek, měkké tkáně a cévy. Ruční nastavení zůstává při listování stejné.
+- **Nástroje** obsahují histogram vstupních intenzit, inverzi, otáčení, zrcadlení a lupu. Histogram a automatika využívají vzorek nejvýše 65 536 pixelů, u barevných snímků jasovou složku. Označení rotace a zrcadlení se vztahuje k původnímu obrazu, neurčuje anatomickou stranu.
+- Přibližujte pomocí Ctrl + kolečka nebo dvěma prsty. **Přizpůsobit** obnoví polohu, orientaci a velikost. **Obnovit** vrátí původní okno a vypne inverzi. Úpravy mění jen zobrazení.
+- Klávesy ← a → přepínají snímky. F přepíná celou obrazovku, I inverzi a L lupu. R obnoví okno a 0 přizpůsobí obraz.
+
 ### Uložení při importu
 
 Volba platí pro nově přidané soubory i přetažené složky. Originály v zařízení zůstanou beze změny. Dříve uložené studie se nepřevádějí a opakovaný import přeskočí duplicity.

@@ -75,6 +75,7 @@ export async function parseDicom(file) {
   }
   return {
     ...common, rows, columns, frames, bitsAllocated, bitsStored, signed,
+    rescaleType: dataset.string('x00281054'),
     slope: numberValue(dataset, 'x00281053', 1),
     intercept: numberValue(dataset, 'x00281052', 0),
     windowCenter: numberValue(dataset, 'x00281050', NaN),
@@ -83,7 +84,7 @@ export async function parseDicom(file) {
   };
 }
 
-function pixelValue(image, index) {
+export function pixelValue(image, index) {
   const offset = image.pixelOffset + index * (image.bitsAllocated / 8);
   let value = image.bytes[offset];
   if (image.bitsAllocated === 16) value |= image.bytes[offset + 1] << 8;
@@ -117,8 +118,8 @@ export function renderDicom(canvas, image, { frame = 0, center, width, invert = 
   if (image.kind === 'sbi') throw new Error('Spektrální data SBI nelze přímo zobrazit.');
   if (!Number.isInteger(frame) || frame < 0 || frame >= image.frames) throw new Error('Požadovaný snímek neexistuje.');
   if (!Number.isFinite(center) || !Number.isFinite(width) || width < 1) ({ center, width } = defaultWindow(image));
-  canvas.width = image.columns;
-  canvas.height = image.rows;
+  if (canvas.width !== image.columns) canvas.width = image.columns;
+  if (canvas.height !== image.rows) canvas.height = image.rows;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Snímek se nepodařilo zobrazit.');
   const output = context.createImageData(image.columns, image.rows);
@@ -140,10 +141,19 @@ export function renderDicom(canvas, image, { frame = 0, center, width, invert = 
     context.putImageData(output, 0, 0);
     return;
   }
-  for (let i = 0; i < count; i++) {
-    const value = pixelValue(image, frame * count + i);
-    const scaled = windowValue(value, center, width);
-    const gray = (image.photometric === 'MONOCHROME1') !== invert ? 255 - scaled : scaled;
+  const reverse = (image.photometric === 'MONOCHROME1') !== invert;
+  const range = 2 ** image.bitsStored;
+  const lut = new Uint8Array(range);
+  for (let i = 0; i < range; i++) {
+    const sample = image.signed && i >= range / 2 ? i - range : i;
+    const scaled = windowValue(sample * image.slope + image.intercept, center, width);
+    lut[i] = reverse ? 255 - scaled : scaled;
+  }
+  const stride = image.bitsAllocated / 8;
+  let offset = image.pixelOffset + frame * count * stride;
+  for (let i = 0; i < count; i++, offset += stride) {
+    const raw = stride === 1 ? image.bytes[offset] : image.bytes[offset] | (image.bytes[offset + 1] << 8);
+    const gray = lut[raw & (range - 1)];
     output.data[i * 4] = gray;
     output.data[i * 4 + 1] = gray;
     output.data[i * 4 + 2] = gray;

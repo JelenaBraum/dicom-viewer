@@ -1,4 +1,5 @@
 import './style.css';
+import { setupTones } from './tones.js';
 import { setupViewport } from './viewport.js';
 import { droppedFiles } from './drop.js';
 import { readReport, readFrame, renderDicom } from './dicom.js';
@@ -6,7 +7,8 @@ import { loadFile, loadFiles, saveFile, deleteFiles, clearFiles } from './storag
 import { canCompress } from './compression.js';
 
 const $ = id => document.getElementById(id);
-const viewport = setupViewport($('canvas'), $('zoom'), $('fit'));
+const tones = setupTones(draw);
+const viewport = setupViewport($('canvas'), $('zoom'), $('fit'), tones.startDrag);
 const items = [];
 let current = null;
 let index = 0;
@@ -15,7 +17,6 @@ let displayed;
 let frameCount = 0;
 let busy = false;
 let stopped = false;
-let inverted = false;
 const status = message => { $('status').textContent = message; };
 const compression = $('compression');
 function describeCompression() {
@@ -91,11 +92,15 @@ function clearDisplay() {
   drawVersion++;
   $('canvas').width = 0;
   $('report').replaceChildren();
+  tones.clear();
+  viewport.clear();
+  if (document.fullscreenElement === $('image-area')) document.exitFullscreen().catch(() => {});
+  $('image-area').classList.remove('expanded');
+  screenLabel();
 }
 
 function select(group, alternative) {
   clearDisplay();
-  viewport.reset();
   wheelDelta = 0;
   if (group[0].image.kind === 'sbi') {
     current = group;
@@ -118,10 +123,7 @@ function select(group, alternative) {
   $('image-area').classList.toggle('show-report', !!image.report);
   $('report').hidden = !image.report;
   $('canvas').hidden = !!image.report;
-  if (!image.report) {
-    $('center').value = image.windowCenter;
-    $('width').value = image.windowWidth;
-  }
+
   draw();
 }
 // Keep only the newest pending request when scrolling faster than decoding.
@@ -177,10 +179,17 @@ async function drawCurrent(version) {
       if (version !== drawVersion || !current) return;
       displayed = { item, frame, image };
     }
-    renderDicom($('canvas'), displayed.image, { center: Number($('center').value), width: Number($('width').value), invert: inverted });
+    tones.show(displayed.image);
+    renderDicom($('canvas'), displayed.image, tones.settings());
     $('position').textContent = (index + 1) + ' / ' + frameCount;
     viewport.layout();
-  } catch (error) { if (version !== drawVersion || !current) return; $('canvas').width = 0; status('Snímek nelze zobrazit.'); }
+  } catch {
+    if (version !== drawVersion || !current) return;
+    $('canvas').width = 0;
+    $('lens').hidden = true;
+    $('position').textContent = '—';
+    status('Snímek nelze zobrazit.');
+  }
 }
 const inputs = document.querySelectorAll('#files,.files');
 let restoring = true;
@@ -341,8 +350,6 @@ document.querySelector('.canvas-wrap').addEventListener('wheel', event => {
 
 $('previous').onclick = () => { index--; draw(); };
 $('next').onclick = () => { index++; draw(); };
-for (const id of ['center', 'width']) $(id).oninput = draw;
-$('invert').onclick = () => { inverted = !inverted; draw(); };
 $('clear').onclick = async () => {
   if (!confirm('Smazat všechny uložené studie?')) return;
   try { await clearFiles(); items.length = 0; clearDisplay(); renderList(); $('empty').hidden = false; $('image-area').hidden = true; status('Studie byly smazány.'); }
@@ -380,4 +387,37 @@ async function initialize() {
     await add(files, 'package');
   } catch (error) { status(`Balíček se nepodařilo načíst. ${error.message}`); }
 }
+
+const area = $('image-area');
+function screenLabel() {
+  const expanded = document.fullscreenElement === area || area.classList.contains('expanded');
+  $('screen').textContent = expanded ? 'Zpět do okna' : 'Celá obrazovka';
+}
+$('more').onclick = () => {
+  $('extras').hidden = !$('extras').hidden;
+  $('more').setAttribute('aria-expanded', String(!$('extras').hidden));
+  $('more').textContent = $('extras').hidden ? 'Nástroje ▾' : 'Nástroje ▴';
+};
+document.addEventListener('fullscreenchange', screenLabel);
+$('screen').onclick = async () => {
+  if (document.fullscreenElement === area) await document.exitFullscreen();
+  else if (area.classList.contains('expanded')) area.classList.remove('expanded');
+  else {
+    try { await area.requestFullscreen(); }
+    catch { area.classList.add('expanded'); }
+  }
+  screenLabel();
+};
+document.addEventListener('keydown', event => {
+  if (!current || area.hidden || event.ctrlKey || event.altKey || event.metaKey ||
+      event.target.matches('input,select,textarea,[contenteditable]')) return;
+  const key = event.key.toLowerCase();
+  const actions = { arrowleft: 'previous', arrowright: 'next', f: 'screen' };
+  if (!current[0].image.report) Object.assign(actions, { i: 'invert', l: 'lens-toggle', r: 'reset-tone', '0': 'fit' });
+  if (key === 'escape' && area.classList.contains('expanded')) actions.escape = 'screen';
+  if (!Object.hasOwn(actions, key)) return;
+  event.preventDefault();
+  if (!event.repeat || key.startsWith('arrow')) $(actions[key]).click();
+});
+
 initialize();

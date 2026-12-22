@@ -4,4 +4,35 @@
 <label class="compression">Uložení při importu<select id="compression" aria-describedby="compression-hint"><option value="full">Plná velikost</option><option value="medium" selected>Střední komprese (doporučeno)</option><option value="strong">Silná komprese</option></select><small id="compression-hint"></small></label>
 <label class="upload">Přidat snímky<input id="files" type="file" multiple></label><label class="upload">Vybrat složku<input class="files" type="file" webkitdirectory multiple></label></header>
 <main><aside><div class="aside-head"><h2>Studie</h2><button id="clear" class="quiet">Smazat vše</button></div><p id="status" role="status">Načítání…</p><div id="importing" hidden><progress id="progress"></progress> <button id="stop" class="quiet">Zastavit</button></div><div id="studies"></div></aside>
-<section class="viewer"><div id="spectral" hidden><h2>Spektrální data CT (SBI)</h2><p>Tyto soubory slouží k výpočtu snímků. Při přímém zobrazení vypadají jako šum. Pro rekonstrukci je potřeba kompatibilní software pro spektrální CT.</p><p id="alternative"></p><button id="open-series">Otevřít řezy ze stejné studie</button></div><div id="empty"><h2>Vyberte snímky</h2><p>Přetáhněte sem soubory DICOM nebo celou složku včetně podsložek. Zůstanou v tomto prohlížeči, dokud je nesmažete.</p><label class="upload">Vybrat soubory<input class="files" type="file" multiple></label></div><div id="image-area" hidden><div class="toolbar"><button id="previous" aria-label="Předchozí snímek">←</button><span title="Kolečkem nad obrazem procházíte snímky" id="position"></span><button id="next" aria-label="Další snímek">→</button><label>Jas <input id="center" type="number" step="any"></label><label>Kontrast <input id="width" type="number" min="1" step="any"></label><label>Zvětšení <input id="zoom" type="range" min="25" max="500" step="5" value="100"></label><button id="fit">Přizpůsobit</button><button id="invert">Invertovat</button></div><div class="canvas-wrap"><article id="report" hidden></article><canvas title="Táhnutím posunete snímek, kolečkem procházíte sérii" id="canvas" aria-label="DICOM snímek"></canvas></div></div></section></main><script type="module" src="/src/main.js"></script></body></html>
+<section class="viewer"><div id="spectral" hidden><h2>Spektrální data CT (SBI)</h2><p>Tyto soubory slouží k výpočtu snímků. Při přímém zobrazení vypadají jako šum. Pro rekonstrukci je potřeba kompatibilní software pro spektrální CT.</p><p id="alternative"></p><button id="open-series">Otevřít řezy ze stejné studie</button></div><div id="empty"><h2>Vyberte snímky</h2><p>Přetáhněte sem soubory DICOM nebo celou složku včetně podsložek. Zůstanou v tomto prohlížeči, dokud je nesmažete.</p><label class="upload">Vybrat soubory<input class="files" type="file" multiple></label></div><div id="image-area" hidden><div class="toolbar">
+<div class="tools">
+  <button id="previous" aria-label="Předchozí snímek">←</button><span id="position"></span><button id="next" aria-label="Další snímek">→</button>
+  <label class="zoom">Zvětšení <input id="zoom" type="range" min="25" max="500" step="5" value="100"></label>
+  <button id="fit" title="Vycentrovat a obnovit orientaci (0)">Přizpůsobit</button>
+  <button id="screen" title="Celá obrazovka (F)">Celá obrazovka</button>
+  <button id="more" aria-controls="extras" aria-expanded="false">Nástroje ▾</button>
+</div>
+<div class="tools tones">
+  <label for="preset" class="sr-only">Obrazové okno</label>
+  <select id="preset">
+    <option value="original">Původní</option><option value="auto">Automaticky</option>
+    <optgroup label="CT" id="ct-presets"><option value="bone">Kosti</option><option value="lung">Plíce</option><option value="brain">Mozek</option><option value="soft">Měkké tkáně</option><option value="vessel">Cévy</option></optgroup>
+    <option value="manual" disabled>Vlastní</option>
+  </select>
+  <div class="tone"><label for="center-range">Jas</label><input id="center-range" type="range" step="any"><input aria-label="Střed okna" id="center" type="number" step="any"></div>
+  <div class="tone"><label for="width-range">Kontrast</label><input id="width-range" type="range" min="1" step="any"><input aria-label="Šířka okna" id="width" type="number" min="1" step="any"></div>
+  <button id="reset-tone" title="Obnovit jas, kontrast a inverzi (R)">Obnovit</button>
+</div>
+<div id="extras" hidden>
+  <div class="tools">
+    <button id="invert" aria-pressed="false">Invertovat</button>
+    <button id="rotate">Otočit 90°</button>
+    <button id="mirror" aria-pressed="false">Zrcadlit ↔</button>
+    <button id="flip" aria-pressed="false">Zrcadlit ↕</button>
+    <button id="lens-toggle" aria-pressed="false">Lupa 2×</button>
+    <canvas id="histogram" width="192" height="44" aria-label="Histogram vstupních intenzit"></canvas>
+  </div>
+  <small>← → řezy · Ctrl + kolečko přiblížení · Pravé tlačítko a tah pro jas a kontrast · I inverze · L lupa · R obnovit okno · 0 přizpůsobit · F celá obrazovka</small>
+</div>
+</div>
+<div class="canvas-wrap"><span id="orientation" hidden></span><canvas id="lens" width="168" height="168" hidden></canvas><article id="report" hidden></article><canvas title="Táhnutím posunete snímek, kolečkem procházíte sérii" id="canvas" aria-label="DICOM snímek"></canvas></div></div></section></main><script type="module" src="/src/main.js"></script></body></html>

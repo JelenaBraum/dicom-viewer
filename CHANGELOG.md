@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
+### Added
+
+- Adjust window center and width with sliders, numbers or a right-button drag. Choose CT presets or automatic windowing and inspect a sampled intensity histogram.
+- Rotate and mirror images with visible transform indicators. Use a 2× magnifier, full screen, keyboard shortcuts, Ctrl + wheel and pinch zoom.
+
+### Changed
+
+- Use a grayscale lookup table for window adjustments. Keep image adjustments separate from viewport reset.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added
