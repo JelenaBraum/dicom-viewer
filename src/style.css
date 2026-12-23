@@ -69,3 +69,20 @@ header{flex-wrap:wrap;gap:8px}
 #panels canvas{touch-action:none;cursor:crosshair;height:auto;max-height:100%}
 #panels input{accent-color:#47c7b1;min-width:0}
 @media(max-width:850px){#panels{grid-template-columns:1fr;grid-auto-rows:55dvh}#planes{padding:9px}}
+
+#volume{width:96vw;height:94dvh;max-width:none;max-height:none;padding:14px;border:1px solid #375363;border-radius:12px;background:#0b1118;color:#e8eef4}
+#volume[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
+#volume::backdrop{background:#03060be6}
+#volume h2{margin:0 auto 0 0}
+#volume-info,#volume-controls{font-size:13px;color:#c7dbe3}
+.scene{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:12px;min-height:0}
+.scene>div{container-type:size;display:grid;place-items:center;grid-template:100% / 100%;background:radial-gradient(#172633,#03070b);overflow:hidden}
+#projection{width:min(100%,100cqh);height:auto;touch-action:none;cursor:grab}
+#projection:active{cursor:grabbing}
+#volume-controls{border:0;background:#14202b;padding:12px;overflow:auto;min-width:0;margin:0;border-radius:8px}
+#volume-controls label{display:grid;grid-template-columns:90px 1fr 30px;align-items:center;margin:10px 0;gap:5px}
+#volume-controls input{min-width:0;width:100%;accent-color:#47c7b1}
+#volume-controls output{text-align:right;font-variant-numeric:tabular-nums}
+#volume-controls button,#volume-controls select{padding:7px;border-radius:5px}
+#volume-controls h3{margin:18px 0 8px;color:#8ce4d6;font-size:13px}
+@media(max-width:720px){.scene{grid-template-columns:1fr;grid-template-rows:52% minmax(0,1fr)}#volume{padding:8px}}

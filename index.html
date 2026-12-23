@@ -14,6 +14,7 @@
   <button id="previous" aria-label="Předchozí snímek">←</button><span id="position"></span><button id="next" aria-label="Další snímek">→</button>
   <label class="zoom">Zvětšení <input id="zoom" type="range" min="25" max="500" step="5" value="100"></label>
   <button id="fit" title="Vycentrovat a obnovit orientaci (0)">Přizpůsobit</button>
+  <button id="show3" title="Prostorové zobrazení série">3D</button>
   <button id="mpr" title="Rekonstrukce ve třech rovinách">MPR · 3 roviny</button>
   <button id="screen" title="Celá obrazovka (F)">Celá obrazovka</button>
   <button id="more" aria-controls="extras" aria-expanded="false">Nástroje ▾</button>
@@ -41,6 +42,29 @@
   <small>← → řezy · Ctrl + kolečko přiblížení · Pravé tlačítko a tah pro jas a kontrast · I inverze · L lupa · R obnovit okno · 0 přizpůsobit · F celá obrazovka</small>
 </div>
 </div>
+<dialog id="volume" aria-labelledby="volume-title">
+  <div class="tools"><h2 id="volume-title">3D · Objem série</h2><button id="close-volume" autofocus>Zpět na 2D</button></div>
+  <p id="volume-info" role="status"></p>
+  <div class="scene">
+    <div><canvas id="projection" tabindex="0" hidden aria-label="3D náhled série"></canvas></div>
+    <fieldset id="volume-controls" disabled>
+      <div class="tools"><select id="palette" aria-label="Barva"><option value="ivory">Slonová kost</option><option value="ice">Ledová modř</option><option value="copper">Měď</option><option value="gray">Šedá</option></select><button id="reset3">Výchozí</button></div>
+      <label>Práh intenzity<input id="threshold" type="range" min="0" max="254"><output></output></label>
+      <label>Krytí (%)<input id="opacity" type="range" min="1" max="100"><output></output></label>
+      <label>Zvětšení (%)<input id="zoom3" type="range" min="50" max="350"><output></output></label>
+      <h3>Ořez · hranice v %</h3>
+      <label>Zprava<input id="x0" type="range" min="0" max="100"><output></output></label>
+      <label>Zleva<input id="x1" type="range" min="0" max="100"><output></output></label>
+      <label>Zepředu<input id="y0" type="range" min="0" max="100"><output></output></label>
+      <label>Zezadu<input id="y1" type="range" min="0" max="100"><output></output></label>
+      <label>Shora<input id="z0" type="range" min="0" max="100"><output></output></label>
+      <label>Zdola<input id="z1" type="range" min="0" max="100"><output></output></label>
+      <h3>Pohledy v prohlížeči</h3>
+      <div class="tools"><select id="slot" aria-label="Číslo pohledu"><option>1</option><option>2</option><option>3</option></select><button id="save3">Uložit</button><button id="load3">Načíst</button><button id="delete3">Smazat</button></div>
+      <small id="view-note" role="status"></small>
+    </fieldset>
+  </div>
+</dialog>
 <dialog id="planes" aria-labelledby="plane-title">
   <div class="tools"><h2 id="plane-title">MPR · Tři roviny</h2><button id="close-planes" autofocus>Zpět na 2D</button></div>
   <p id="plane-info" role="status"></p><div id="panels"></div>

@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-24
+
+### Added
+
+- Explore CT and MR volumes in 3D with rotation, zoom, color, opacity, intensity threshold and six clipping planes.
+- Render a small preview and refine it locally with bounded sampling and a background worker. Keep 2D available when reconstruction fails.
+- Save three reusable camera and display presets locally without images or study identifiers.
+
 ## [0.9.0] - 2026-12-24
 
 ### Added

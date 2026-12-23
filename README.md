@@ -21,6 +21,14 @@ Snímek posunete tažením myší nebo prstem. Posuvníkem **Zvětšení** přib
 - Přibližujte pomocí Ctrl + kolečka nebo dvěma prsty. **Přizpůsobit** obnoví polohu, orientaci a velikost. **Obnovit** vrátí původní okno a vypne inverzi. Úpravy mění jen zobrazení.
 - Klávesy ← a → přepínají snímky. F přepíná celou obrazovku, I inverzi a L lupu. R obnoví okno a 0 přizpůsobí obraz.
 
+### 3D zobrazení CT a MR
+
+V pravidelné sérii samostatných řezů vyberte **3D**. Tažením nebo šipkami na plátně otáčíte objemem, kolečkem měníte zvětšení. Práh potlačí slabší intenzity, krytí určuje průhlednost. Pro CT se známou škálou HU používá náhled rozsah −1000 až 1500 HU. U MR a ostatních sérií vychází z okna jasu a kontrastu při otevření. Pokud je vidět příliš málo, snižte práh nebo ve 2D změňte okno. Práh je hodnota náhledu od 0 do 254.
+
+Šesti hranicemi v procentech vymezíte výřez. **Výchozí** obnoví celý objem. Do tří míst v prohlížeči lze uložit natočení, zvětšení, ořez a vzhled. Pohledy jsou společné pro všechny série a neobsahují snímky ani identifikátory. Zvolený pohled odstraníte tlačítkem **Smazat**.
+
+Prohlížeč nejprve sestaví malý náhled a po zastavení pohybu obraz zpřesní. Úsporný, vyvážený a výkonný profil vzorkují nejvýše 144, 256 a 384 bodů na osu. Jemné struktury se mohou ztratit. Jde o orientační objemové zobrazení, bez segmentace a exportu modelu. Po zavření se paměť objemu uvolní. Pokud série nesplňuje podmínky rekonstrukce, můžete dál prohlížet jednotlivé řezy.
+
 ### MPR – tři propojené roviny
 
 Vyberte černobílou sérii CT nebo MR, nastavte jas a kontrast a stiskněte **MPR · 3 roviny**. Příčný, čelní a boční pohled ukazují stejný bod. Kříž posunete kliknutím nebo tažením. Kolečko a posuvník mění řez v daném pohledu. P a L označují pravou a levou stranu pacienta. Tlačítkem **Zpět na 2D** nebo klávesou Esc objem zavřete a uvolníte paměť.

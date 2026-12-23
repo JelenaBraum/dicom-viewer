@@ -55,7 +55,7 @@ export function geometry(items, budget = 128) {
   const bytes = m.rows * m.columns * items.length * m.bitsAllocated / 8;
   if (bytes > budget * 1024 ** 2 || dimensions.some(d => d > 8192) ||
       bytes / Math.min(...dimensions) > 8 * 1024 ** 2)
-    fail('Objem překračuje limit MPR. Zvolte menší sérii nebo vyšší profil výkonu.');
+    fail('Objem překračuje paměťový nebo rozměrový limit. Zvolte menší sérii nebo vyšší profil výkonu.');
   const directions = [u,v,n], pitch = [g.spacing[1], g.spacing[0], dz];
   const strides = [1, m.columns, m.columns*m.rows];
   // Screen coordinates increase leftward in the patient, posteriorly and inferiorly.

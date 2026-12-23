@@ -1,4 +1,5 @@
 import './style.css';
+import { openVolume } from './view3d.js';
 import { openPlanes } from './mpr.js';
 import { setupTones } from './tones.js';
 import { setupViewport } from './viewport.js';
@@ -146,6 +147,7 @@ function renderList() {
   }
 }
 function clearDisplay() {
+  $('volume').close();
   $('planes').close();
   cache.clear();
   seriesIndex = null;
@@ -186,7 +188,7 @@ function select(group, alternative) {
   frameCount = seriesIndex.total;
   const image = group[0].image;
   $('image-area').classList.toggle('show-report', !!image.report);
-  $('mpr').hidden = !['CT', 'MR'].includes(image.modality) || !!image.report;
+  $('show3').hidden = $('mpr').hidden = !['CT', 'MR'].includes(image.modality) || !!image.report;
   $('report').hidden = !image.report;
   $('canvas').hidden = !!image.report;
 
@@ -266,7 +268,7 @@ function workerRequest(worker, data) {
 
 function setBusy(active) {
   busy = active;
-  $('mpr').disabled = active;
+  $('show3').disabled = $('mpr').disabled = active;
   compression.disabled = active || !canCompress;
   $('importing').hidden = !active;
   $('clear').disabled = active;
@@ -474,10 +476,11 @@ document.querySelector('.canvas-wrap').addEventListener('wheel', event => {
   });
 }, { passive: false });
 
-$('mpr').onclick = () => {
+$('show3').onclick = $('mpr').onclick = event => {
   if (!current || !displayed || busy) return;
   const source = displayed.item.image;
   const group = items.filter(({ image }) => image.studyId === source.studyId && seriesKey(image) === seriesKey(source));
+  if (event.currentTarget.id === 'show3') return openVolume(group, tones.settings(), profile.value);
   openPlanes(group, displayed.item, tones.settings(), profile.value);
 };
 $('previous').onclick = () => { index--; draw(); };
@@ -541,7 +544,7 @@ $('screen').onclick = async () => {
   screenLabel();
 };
 document.addEventListener('keydown', event => {
-  if ($('planes').open || !current || area.hidden || event.ctrlKey || event.altKey || event.metaKey ||
+  if ($('volume').open || $('planes').open || !current || area.hidden || event.ctrlKey || event.altKey || event.metaKey ||
       event.target.matches('input,select,textarea,[contenteditable]')) return;
   const key = event.key.toLowerCase();
   const actions = { arrowleft: 'previous', arrowright: 'next', f: 'screen' };
