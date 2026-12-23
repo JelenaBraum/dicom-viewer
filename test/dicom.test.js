@@ -28,7 +28,7 @@ function us(value) {
   return b;
 }
 
-function makeFile({ imageType, syntax = '1.2.840.10008.1.2.1', values = [0, 2047, 2048, 4095], frames = 1, rows = 2, columns = 2, signed = 1, bitsAllocated = 16, bitsStored = 12, planar } = {}) {
+function makeFile({ imageType, syntax = '1.2.840.10008.1.2.1', values = [0, 2047, 2048, 4095], frames = 1, rows = 2, columns = 2, signed = 1, bitsAllocated = 16, bitsStored = 12, planar, color = 'RGB' } = {}) {
   const pixels = bitsAllocated === 8 ? Buffer.from(values) : Buffer.alloc(values.length * 2);
   if (bitsAllocated === 16) values.forEach((value, i) => pixels.writeUInt16LE(value, i * 2));
   const preamble = Buffer.alloc(132);
@@ -41,7 +41,7 @@ function makeFile({ imageType, syntax = '1.2.840.10008.1.2.1', values = [0, 2047
     element(0x0020, 0x000d, 'UI', '1.2.3'),
     element(0x0020, 0x000e, 'UI', '1.2.3.4'),
     element(0x0028, 0x0002, 'US', us(planar == null ? 1 : 3)),
-    element(0x0028, 0x0004, 'CS', planar == null ? 'MONOCHROME2' : 'RGB'),
+    element(0x0028, 0x0004, 'CS', planar == null ? 'MONOCHROME2' : color),
     ...(planar == null ? [] : [element(0x0028, 0x0006, 'US', us(planar))]),
     element(0x0028, 0x0008, 'IS', String(frames)),
     element(0x0028, 0x0010, 'US', us(rows)),
@@ -52,6 +52,21 @@ function makeFile({ imageType, syntax = '1.2.840.10008.1.2.1', values = [0, 2047
     element(0x0028, 0x0103, 'US', us(signed)),
     element(0x7fe0, 0x0010, 'OW', pixels),
   ]);
+  if (syntax === '1.2.840.10008.1.2.2') {
+    // File meta stays little endian. Convert the synthetic dataset in place.
+    let pos = 140 + bytes.readUInt16LE(138);
+    while (pos < bytes.length) {
+      const vr = bytes.toString('ascii', pos + 4, pos + 6);
+      const long = vr === 'OW';
+      const size = long ? bytes.readUInt32LE(pos + 8) : bytes.readUInt16LE(pos + 6);
+      bytes.subarray(pos, pos + 4).swap16();
+      if (long) bytes.subarray(pos + 8, pos + 12).swap32();
+      else bytes.subarray(pos + 6, pos + 8).swap16();
+      pos += long ? 12 : 8;
+      if (long || vr === 'US') bytes.subarray(pos, pos + size).swap16();
+      pos += size;
+    }
+  }
   return { name: 'synthetic.dcm', size: bytes.length, lastModified: 0, arrayBuffer: async () => Uint8Array.from(bytes).buffer };
 }
 
@@ -232,4 +247,24 @@ test('RLE DICOM decodes the selected frame using fragment offsets', async () => 
   const file = new File([prefix, item(0), item(68), fragment(2), item(68), fragment(7), item(0, 0xe0dd)], 'synthetic');
   const metadata = await indexDicom(file);
   assert.deepEqual([...(await readFrame(file, metadata, 1)).bytes], [7, 0, 7, 0]);
+});
+
+test('Big Endian keeps signed values and grayscale levels', async () => {
+  const image = await parseDicom(makeFile({ syntax: '1.2.840.10008.1.2.2' }));
+  assert.deepEqual(defaultWindow(image), { center: 0, width: 4096 });
+  const canvas = fakeCanvas();
+  renderDicom(canvas, image);
+  assert.deepEqual([...canvas.data.filter((_, i) => i % 4 === 0)], [128, 255, 0, 127]);
+});
+
+test('native YBR color and paired 4:2:2 frames use the correct offsets', async () => {
+  const options = { rows: 1, columns: 2, planar: 0, bitsAllocated: 8, bitsStored: 8, signed: 0 };
+  const canvas = fakeCanvas();
+  renderDicom(canvas, await parseDicom(makeFile({ ...options, color: 'YBR_FULL', values: [76, 85, 255, 255, 128, 128] })));
+  assert.deepEqual([...canvas.data], [254, 0, 0, 255, 255, 255, 255, 255]);
+  const paired = { ...options, color: 'YBR_FULL_422', frames: 2, values: [0, 255, 128, 128, 10, 90, 128, 128] };
+  const file = new File([await makeFile(paired).arrayBuffer()], 'synthetic.dcm');
+  renderDicom(canvas, await readFrame(file, await indexDicom(file), 1));
+  assert.deepEqual([...canvas.data], [10, 10, 10, 255, 90, 90, 90, 255]);
+  await assert.rejects(parseDicom(makeFile({ ...paired, columns: 1 })), /Uspořádání/);
 });

@@ -2,7 +2,9 @@ import dicomParser from 'dicom-parser';
 import { frameSize, unpackBlock } from './compression.js';
 import { decodeRLE } from './rle.js';
 
+const bigEndianSyntax = '1.2.840.10008.1.2.2';
 const supportedSyntaxes = new Set([
+  bigEndianSyntax,
   '1.2.840.10008.1.2',
   '1.2.840.10008.1.2.1',
 ]);
@@ -65,7 +67,10 @@ export async function parseDicom(file) {
   const samples = dataset.uint16('x00280002') || 1;
   const photometric = dataset.string('x00280004');
   const planar = dataset.uint16('x00280006');
-  const rgb = photometric === 'RGB' && samples === 3 && bitsAllocated === 8 &&
+  const bigEndian = syntax === bigEndianSyntax;
+  const ybr = !rle && planar === 0 && (photometric === 'YBR_FULL' ||
+    (photometric === 'YBR_FULL_422' && columns % 2 === 0));
+  const rgb = (photometric === 'RGB' || ybr) && samples === 3 && bitsAllocated === 8 &&
     bitsStored === 8 && !signed && [0, 1].includes(planar);
   const monochrome = samples === 1 && ['MONOCHROME1', 'MONOCHROME2'].includes(photometric);
   const frames = numberValue(dataset, 'x00280008', 1);
@@ -73,10 +78,11 @@ export async function parseDicom(file) {
   if (!rows || !columns || !Number.isInteger(frames) || frames < 1 || !(rgb || monochrome) ||
       ![8, 16].includes(bitsAllocated) || bitsStored < 1 || bitsStored > bitsAllocated ||
       (highBit != null && highBit !== bitsStored - 1) ||
-      !pixels || !!pixels.encapsulatedPixelData !== rle) {
+      !pixels || (bigEndian && bitsAllocated === 8 && pixels.vr !== 'OB') ||
+      !!pixels.encapsulatedPixelData !== rle) {
     throw new Error('Uspořádání obrazových dat tohoto souboru není podporováno.');
   }
-  const requiredBytes = rows * columns * frames * samples * (bitsAllocated / 8);
+  const requiredBytes = rows * columns * frames * (photometric === 'YBR_FULL_422' ? 2 : samples) * (bitsAllocated / 8);
   if (!Number.isSafeInteger(requiredBytes) || (!rle && (pixels.length < requiredBytes || pixels.dataOffset + requiredBytes > bytes.length))) {
     throw new Error('Obrazová data jsou neúplná nebo poškozená.');
   }
@@ -87,7 +93,8 @@ export async function parseDicom(file) {
     intercept: numberValue(dataset, 'x00281052', 0),
     windowCenter: numberValue(dataset, 'x00281050', NaN),
     windowWidth: numberValue(dataset, 'x00281051', NaN),
-    photometric, planar, bytes, pixelOffset: pixels.dataOffset,
+    photometric: ybr ? 'RGB' : photometric, ybr: ybr ? photometric : undefined,
+    bigEndian, planar, bytes, pixelOffset: pixels.dataOffset,
   };
   if (rle) {
     if (pixels.fragments?.length !== frames || (rgb && planar !== 1)) throw new Error('Neplatné uspořádání DICOM RLE.');
@@ -102,10 +109,14 @@ export async function parseDicom(file) {
   return image;
 }
 
+function readWord({ bytes, bigEndian }, offset) {
+  return bigEndian ? (bytes[offset] << 8) | bytes[offset + 1] : bytes[offset] | (bytes[offset + 1] << 8);
+}
+
 export function pixelValue(image, index) {
   const offset = image.pixelOffset + index * (image.bitsAllocated / 8);
   let value = image.bytes[offset];
-  if (image.bitsAllocated === 16) value |= image.bytes[offset + 1] << 8;
+  if (image.bitsAllocated === 16) value = readWord(image, offset);
   const range = 2 ** image.bitsStored;
   value %= range;
   if (image.signed && value >= range / 2) value -= range;
@@ -127,6 +138,10 @@ export function defaultWindow(image) {
   return { center: (min + max + 1) / 2, width: Math.max(1, max - min + 1) };
 }
 
+function clampByte(value) {
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+
 function windowValue(value, center, width) {
   if (width === 1) return value > center - 0.5 ? 255 : 0;
   return Math.round(Math.max(0, Math.min(1, (value - (center - 0.5)) / (width - 1) + 0.5)) * 255);
@@ -143,14 +158,24 @@ export function renderDicom(canvas, image, { frame = 0, center, width, invert = 
   const output = context.createImageData(image.columns, image.rows);
   const count = image.rows * image.columns;
   if (image.photometric === 'RGB') {
-    const start = image.pixelOffset + frame * count * 3;
+    const start = image.pixelOffset + frame * frameSize(image);
     const lut = new Uint8ClampedArray(256);
     for (let v = 0; v < 256; v++) {
       const scaled = windowValue(v, center, width);
       lut[v] = invert ? 255 - scaled : scaled;
     }
     for (let i = 0; i < count; i++) {
-      for (let channel = 0; channel < 3; channel++) {
+      if (image.ybr) {
+        // Native 4:2:2 packs Y1 Y2 Cb Cr for each horizontal pixel pair.
+        const paired = image.ybr === 'YBR_FULL_422';
+        const pos = start + (paired ? (i >> 1) * 4 : i * 3);
+        const y = image.bytes[pos + (paired ? i % 2 : 0)];
+        const cb = image.bytes[pos + (paired ? 2 : 1)] - 128;
+        const cr = image.bytes[pos + (paired ? 3 : 2)] - 128;
+        output.data[i * 4] = lut[clampByte(y + 1.402 * cr)];
+        output.data[i * 4 + 1] = lut[clampByte(y - 0.344136 * cb - 0.714136 * cr)];
+        output.data[i * 4 + 2] = lut[clampByte(y + 1.772 * cb)];
+      } else for (let channel = 0; channel < 3; channel++) {
         const offset = image.planar ? channel * count + i : i * 3 + channel;
         output.data[i * 4 + channel] = lut[image.bytes[start + offset]];
       }
@@ -170,7 +195,7 @@ export function renderDicom(canvas, image, { frame = 0, center, width, invert = 
   const stride = image.bitsAllocated / 8;
   let offset = image.pixelOffset + frame * count * stride;
   for (let i = 0; i < count; i++, offset += stride) {
-    const raw = stride === 1 ? image.bytes[offset] : image.bytes[offset] | (image.bytes[offset + 1] << 8);
+    const raw = stride === 1 ? image.bytes[offset] : readWord(image, offset);
     const gray = lut[raw & (range - 1)];
     output.data[i * 4] = gray;
     output.data[i * 4 + 1] = gray;

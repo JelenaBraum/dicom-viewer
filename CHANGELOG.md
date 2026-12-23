@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
+### Added
+
+- Read uncompressed Explicit VR Big Endian images with 16-bit grayscale or 8-bit OB pixel data.
+- Display native interleaved 8-bit YBR_FULL and YBR_FULL_422 color images, including multi-frame data.
+
 ## [0.7.0] - 2026-12-23
 
 ### Added
