@@ -21,6 +21,14 @@ Snímek posunete tažením myší nebo prstem. Posuvníkem **Zvětšení** přib
 - Přibližujte pomocí Ctrl + kolečka nebo dvěma prsty. **Přizpůsobit** obnoví polohu, orientaci a velikost. **Obnovit** vrátí původní okno a vypne inverzi. Úpravy mění jen zobrazení.
 - Klávesy ← a → přepínají snímky. F přepíná celou obrazovku, I inverzi a L lupu. R obnoví okno a 0 přizpůsobí obraz.
 
+### MPR – tři propojené roviny
+
+Vyberte černobílou sérii CT nebo MR, nastavte jas a kontrast a stiskněte **MPR · 3 roviny**. Příčný, čelní a boční pohled ukazují stejný bod. Kříž posunete kliknutím nebo tažením. Kolečko a posuvník mění řez v daném pohledu. P a L označují pravou a levou stranu pacienta. Tlačítkem **Zpět na 2D** nebo klávesou Esc objem zavřete a uvolníte paměť.
+
+Potřebujete alespoň tři samostatné snímky se společným souřadným systémem, stejnou orientací, škálou intenzit a pravidelnou roztečí. Pořadí vychází z polohy v prostoru. U šikmých sérií zůstávají roviny svázané s osami snímků. Řezy nejsou přepočítány do přesných anatomických rovin. Prohlížeč kontroluje duplicity a nepravidelnosti, ale z pravidelné řady nemusí poznat chybějící krajní řezy ani rovnoměrné vynechání snímků bez údaje o rozteči.
+
+Objem vzniká jen v paměti. Podle profilu výkonu smí zabrat 64, 128 nebo 256 MiB navíc k mezipaměti a vykreslovacím plochám. Složité vícesnímkové objekty, vzájemně posunuté řezy a série s neúplnou geometrií zůstávají ve 2D.
+
 ### Uložení při importu
 
 Volba platí pro nově přidané soubory i přetažené složky. Originály v zařízení zůstanou beze změny. Dříve uložené studie se nepřevádějí a opakovaný import přeskočí duplicity.

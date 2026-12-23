@@ -57,3 +57,15 @@ header{flex-wrap:wrap;gap:8px}
 .performance select,.repack select{min-width:0;background:#0d1822;color:#edf6fb;border:1px solid #476074;border-radius:5px;padding:5px}
 .performance p,.study small{display:block;color:#bbcddd;margin:7px 0;font-size:12px}
 .study .repack button{margin:0;color:#7be6d4}
+
+#planes{width:96vw;height:90dvh;max-width:none;max-height:none;box-sizing:border-box;border:1px solid #375363;border-radius:12px;background:#0b1118;color:#e8eef4}
+#planes[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
+#planes::backdrop{background:#03060be6}
+#planes h2{margin:0 auto 0 0}
+#plane-info,#panels small{font-size:13px;color:#b5cbd6}
+#panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;overflow:auto}
+#panels section{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;text-align:center;gap:10px;padding:12px;background:#14202b;border-radius:8px;min-width:0}
+#panels section div{container-type:size;display:grid;place-items:center;background:black;min-height:0;grid-template:100% / 100%}
+#panels canvas{touch-action:none;cursor:crosshair;height:auto;max-height:100%}
+#panels input{accent-color:#47c7b1;min-width:0}
+@media(max-width:850px){#panels{grid-template-columns:1fr;grid-auto-rows:55dvh}#planes{padding:9px}}

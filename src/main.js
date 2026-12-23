@@ -1,4 +1,5 @@
 import './style.css';
+import { openPlanes } from './mpr.js';
 import { setupTones } from './tones.js';
 import { setupViewport } from './viewport.js';
 import { droppedFiles } from './drop.js';
@@ -61,7 +62,7 @@ describeCompression();
 
 // Secondary captures can share a series UID with grayscale slices.
 function seriesKey(image) {
-  return JSON.stringify([image.seriesId, image.modality, image.photometric, image.kind]);
+  return JSON.stringify([image.seriesId, image.modality, image.photometric, image.kind, ['CT', 'MR'].includes(image.modality) ? image.spatial?.phase : null]);
 }
 
 const priority = group => ({ axial: 0, mpr: 1, sbi: 4 }[group[0].image.kind] ?? (group[0].image.report ? 3 : 2));
@@ -87,13 +88,15 @@ function renderList() {
     const groups = [...series.values()].sort((a, b) => priority(a) - priority(b));
     if (!firstGroup || priority(groups[0]) < priority(firstGroup)) firstGroup = groups[0];
     const alternative = groups.find(group => priority(group) < 2);
-    for (const group of groups) {
+    for (const [number, group] of groups.entries()) {
       group.sort((a, b) => (a.image.instanceNumber || 0) - (b.image.instanceNumber || 0));
       const button = document.createElement('button');
       const { modality, seriesLabel, photometric } = group[0].image;
       const kind = { axial: 'Příčné řezy', mpr: 'Rekonstrukce', sbi: 'SBI · podklady' }[group[0].image.kind];
-      const label = [kind || modality, seriesLabel, photometric === 'RGB' && 'RGB'].filter(Boolean).join(' · ');
-      button.textContent = `${label} (${group.reduce((sum, item) => sum + item.image.frames, 0)})`;
+      const phase = group[0].image.spatial?.phase;
+      const label = [kind || modality, seriesLabel, phase?.[0] && 'Fáze ' + phase[0],
+        phase?.[1] && 'Echo ' + phase[1], photometric === 'RGB' && 'RGB'].filter(Boolean).join(' · ');
+      button.textContent = `${groups.length > 1 ? (number + 1) + '. ' : ''}${label} (${group.reduce((sum, item) => sum + item.image.frames, 0)})`;
       button.onclick = () => select(group, alternative);
       section.append(button);
     }
@@ -143,6 +146,7 @@ function renderList() {
   }
 }
 function clearDisplay() {
+  $('planes').close();
   cache.clear();
   seriesIndex = null;
   $('spectral').hidden = true;
@@ -182,6 +186,7 @@ function select(group, alternative) {
   frameCount = seriesIndex.total;
   const image = group[0].image;
   $('image-area').classList.toggle('show-report', !!image.report);
+  $('mpr').hidden = !['CT', 'MR'].includes(image.modality) || !!image.report;
   $('report').hidden = !image.report;
   $('canvas').hidden = !!image.report;
 
@@ -261,6 +266,7 @@ function workerRequest(worker, data) {
 
 function setBusy(active) {
   busy = active;
+  $('mpr').disabled = active;
   compression.disabled = active || !canCompress;
   $('importing').hidden = !active;
   $('clear').disabled = active;
@@ -322,6 +328,10 @@ async function add(files, mode, choice = compression.value) {
       const record = queue[cursor];
       let file = mode === 'restore' || record.zipEntry ? null : record;
       let image = mode === 'restore' && record.indexVersion === 2 ? record.image : null;
+      if (image && !image.spatial && image.pixelOffset && ['CT', 'MR'].includes(image.modality)) {
+        worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
+        image.spatial = await workerRequest(worker, { file: await loadFile(record.key), header: image.pixelOffset });
+      }
       const needsIndex = !image;
       let packed;
       if (needsIndex) {
@@ -464,6 +474,12 @@ document.querySelector('.canvas-wrap').addEventListener('wheel', event => {
   });
 }, { passive: false });
 
+$('mpr').onclick = () => {
+  if (!current || !displayed || busy) return;
+  const source = displayed.item.image;
+  const group = items.filter(({ image }) => image.studyId === source.studyId && seriesKey(image) === seriesKey(source));
+  openPlanes(group, displayed.item, tones.settings(), profile.value);
+};
 $('previous').onclick = () => { index--; draw(); };
 $('next').onclick = () => { index++; draw(); };
 $('clear').onclick = async () => {
@@ -525,7 +541,7 @@ $('screen').onclick = async () => {
   screenLabel();
 };
 document.addEventListener('keydown', event => {
-  if (!current || area.hidden || event.ctrlKey || event.altKey || event.metaKey ||
+  if ($('planes').open || !current || area.hidden || event.ctrlKey || event.altKey || event.metaKey ||
       event.target.matches('input,select,textarea,[contenteditable]')) return;
   const key = event.key.toLowerCase();
   const actions = { arrowleft: 'previous', arrowright: 'next', f: 'screen' };

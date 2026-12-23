@@ -1,3 +1,4 @@
+import { spatialTags } from './geometry.js';
 import dicomParser from 'dicom-parser';
 import { frameSize, unpackBlock } from './compression.js';
 import { decodeRLE } from './rle.js';
@@ -87,7 +88,7 @@ export async function parseDicom(file) {
     throw new Error('Obrazová data jsou neúplná nebo poškozená.');
   }
   const image = {
-    ...common, rows, columns, frames, bitsAllocated, bitsStored, signed,
+    ...common, spatial: spatialTags(dataset), rows, columns, frames, bitsAllocated, bitsStored, signed,
     rescaleType: dataset.string('x00281054'),
     slope: numberValue(dataset, 'x00281053', 1),
     intercept: numberValue(dataset, 'x00281052', 0),

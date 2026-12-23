@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-24
+
+### Added
+
+- Explore regular single-frame CT and MR series in three linked orthogonal views with physical aspect ratios, a draggable crosshair, sliders and wheel navigation.
+- Group phases and sequences separately. Check spatial metadata, slice alignment, gaps, duplicate positions and memory limits before reconstruction.
+
 ## [0.8.0] - 2026-12-23
 
 ### Added

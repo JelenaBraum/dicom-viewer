@@ -14,6 +14,7 @@
   <button id="previous" aria-label="Předchozí snímek">←</button><span id="position"></span><button id="next" aria-label="Další snímek">→</button>
   <label class="zoom">Zvětšení <input id="zoom" type="range" min="25" max="500" step="5" value="100"></label>
   <button id="fit" title="Vycentrovat a obnovit orientaci (0)">Přizpůsobit</button>
+  <button id="mpr" title="Rekonstrukce ve třech rovinách">MPR · 3 roviny</button>
   <button id="screen" title="Celá obrazovka (F)">Celá obrazovka</button>
   <button id="more" aria-controls="extras" aria-expanded="false">Nástroje ▾</button>
 </div>
@@ -40,4 +41,8 @@
   <small>← → řezy · Ctrl + kolečko přiblížení · Pravé tlačítko a tah pro jas a kontrast · I inverze · L lupa · R obnovit okno · 0 přizpůsobit · F celá obrazovka</small>
 </div>
 </div>
+<dialog id="planes" aria-labelledby="plane-title">
+  <div class="tools"><h2 id="plane-title">MPR · Tři roviny</h2><button id="close-planes" autofocus>Zpět na 2D</button></div>
+  <p id="plane-info" role="status"></p><div id="panels"></div>
+</dialog>
 <div class="canvas-wrap"><span id="orientation" hidden></span><canvas id="lens" width="168" height="168" hidden></canvas><article id="report" hidden></article><canvas title="Táhnutím posunete snímek, kolečkem procházíte sérii" id="canvas" aria-label="DICOM snímek"></canvas></div></div></section></main><script type="module" src="/src/main.js"></script></body></html>

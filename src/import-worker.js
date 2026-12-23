@@ -1,10 +1,18 @@
+import dicomParser from 'dicom-parser';
+import { spatialTags } from './geometry.js';
 import { indexDicom } from './dicom.js';
 import { packFile, repackFile } from './compression.js';
 import { extractEntry, zipEntries } from './zip.js';
 
 let archive;
-self.onmessage = async ({ data: { file, mode, repack, zip, entry } }) => {
+self.onmessage = async ({ data: { file, mode, repack, zip, entry, header } }) => {
   try {
+    if (header) {
+      // Storage compression leaves the DICOM header intact.
+      const bytes = new Uint8Array(await file.slice(0, header).arrayBuffer());
+      self.postMessage(spatialTags(dicomParser.parseDicom(bytes, { untilTag: 'x7fe00010' })));
+      return;
+    }
     if (repack) {
       self.postMessage(await repackFile(file, repack, mode));
       return;
