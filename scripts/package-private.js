@@ -58,11 +58,12 @@ async function run() {
   for (const candidate of entries) {
     const bytes = await readFile(candidate);
     const file = new File([bytes], 'image.dcm', { type: 'application/dicom' });
-    try { await parseDicom(file); } catch { throw new Error('Vstup obsahuje nepodporovaný nebo neplatný DICOM soubor.'); }
+    try { if ((await parseDicom(file)).directory) continue; } catch { throw new Error('Vstup obsahuje nepodporovaný nebo neplatný DICOM soubor.'); }
     const name = `${String(manifest.files.length + 1).padStart(6, '0')}.dcm`;
     await writeFile(path.join(dataset, name), bytes, { flag: 'wx' });
     manifest.files.push({ path: `dataset/${name}`, name });
   }
+  if (!manifest.files.length) throw new Error('Chybí snímky.');
   await writeFile(path.join(dataset, 'manifest.json'), JSON.stringify(manifest));
   const indexPath = path.join(output, 'index.html');
   const html = await readFile(indexPath, 'utf8');

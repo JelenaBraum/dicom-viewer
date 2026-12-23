@@ -50,3 +50,10 @@ header{flex-wrap:wrap;gap:8px}
   #reset-tone{grid-column:2;grid-row:1}
 }
 @media(pointer:coarse){#extras small{display:none}.toolbar button{min-height:36px}}
+
+.performance{margin:12px 0;padding:10px 0;border-block:1px solid #304253;font-size:13px}
+.performance summary{cursor:pointer;color:#76e3cf;font-weight:600}
+.performance label,.repack{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.performance select,.repack select{min-width:0;background:#0d1822;color:#edf6fb;border:1px solid #476074;border-radius:5px;padding:5px}
+.performance p,.study small{display:block;color:#bbcddd;margin:7px 0;font-size:12px}
+.study .repack button{margin:0;color:#7be6d4}

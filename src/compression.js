@@ -64,7 +64,7 @@ async function inflate(blob, size) {
 }
 
 export async function packFile(file, image, mode) {
-  if (mode === 'full' || !canCompress) return { file, image };
+  if (mode === 'full' || !canCompress || image.fragments || image.directory) return { file, image };
   const whole = image.report || image.kind === 'sbi';
   const size = whole ? file.size : frameSize(image);
   const start = whole ? 0 : image.pixelOffset;
@@ -110,4 +110,42 @@ export async function unpackBlock(file, image, frame, size) {
   if (codec === 'delta') return undoPrediction(bytes, image);
   if (codec !== 'gzip') throw new Error('Neznámý formát úložiště.');
   return bytes;
+}
+
+// Reconstruct the exact input, including metadata and any trailing elements.
+// Never replace a stored record until all blocks have been decoded successfully.
+export async function restoreOriginal(file, image) {
+  if (!image.packing) return file;
+  const { originalSize, blocks } = image.packing;
+  const whole = image.report || image.kind === 'sbi';
+  const size = whole ? originalSize : frameSize(image);
+  let offset = whole ? 0 : image.pixelOffset;
+  const parts = [file.slice(0, offset)];
+  if (blocks.length !== image.frames) throw new Error('Neúplný index.');
+  for (let frame = 0; frame < blocks.length; frame++) {
+    if (blocks[frame].offset !== offset) throw new Error('Neplatná poloha dat.');
+    const bytes = await unpackBlock(file, image, frame, size);
+    if (bytes.length !== size) throw new Error('Neúplný snímek.');
+    parts.push(bytes);
+    offset += blocks[frame].length;
+  }
+  parts.push(file.slice(offset));
+  const result = new Blob(parts);
+  if (result.size !== originalSize) throw new Error('Neplatná velikost souboru.');
+  return result;
+}
+
+export async function repackFile(file, image, mode) {
+  const { packing, ...metadata } = image;
+  const original = await restoreOriginal(file, image);
+  const packed = await packFile(original, metadata, mode);
+  const restored = await restoreOriginal(packed.file, packed.image);
+  if (restored.size !== original.size) throw new Error('Kontrola velikosti selhala.');
+  const chunk = 1024 * 1024;
+  for (let i = 0; i < original.size; i += chunk) {
+    const a = new Uint8Array(await original.slice(i, i + chunk).arrayBuffer());
+    const b = new Uint8Array(await restored.slice(i, i + chunk).arrayBuffer());
+    if (a.length !== b.length || a.some((value, j) => value !== b[j])) throw new Error('Kontrola dat selhala.');
+  }
+  return packed;
 }

@@ -2,8 +2,10 @@ import './style.css';
 import { setupTones } from './tones.js';
 import { setupViewport } from './viewport.js';
 import { droppedFiles } from './drop.js';
-import { readReport, readFrame, renderDicom } from './dicom.js';
-import { loadFile, loadFiles, saveFile, deleteFiles, clearFiles } from './storage.js';
+import { FrameCache, frameIndex } from './cache.js';
+import { decodeFrame } from './decoder.js';
+import { readReport, renderDicom } from './dicom.js';
+import { loadRecord, loadFile, loadFiles, saveFile, replaceFile, deleteFiles, clearFiles } from './storage.js';
 import { canCompress } from './compression.js';
 
 const $ = id => document.getElementById(id);
@@ -15,6 +17,32 @@ let index = 0;
 let drawVersion = 0;
 let displayed;
 let frameCount = 0;
+let seriesIndex;
+const cache = new FrameCache(decodeFrame, state => {
+  $('cache-info').textContent = `Mezipaměť řezů: ${(state.bytes / 1048576).toFixed(1)} / ${state.limit / 1048576} MiB. ${state.radius ? 'Přednačtení až ' + state.radius + ' v obou směrech.' : 'Bez přednačítání.'}`;
+});
+const profile = $('profile');
+try {
+  const saved = localStorage.getItem('dicom-viewer.profile');
+  if (['low', 'balanced', 'high'].includes(saved)) profile.value = saved;
+} catch { /* Preferences are optional. */ }
+cache.setProfile(profile.value);
+profile.onchange = () => {
+  cache.setProfile(profile.value);
+  try { localStorage.setItem('dicom-viewer.profile', profile.value); } catch { /* Session only. */ }
+  if (displayed) cache.schedule(seriesIndex, index, displayed.image.bytes.length);
+};
+function formatBytes(bytes) {
+  const units = ['B', 'KiB', 'MiB', 'GiB'];
+  let unit = 0;
+  while (bytes >= 1024 && unit < 3) { bytes /= 1024; unit++; }
+  return bytes.toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' ' + units[unit];
+}
+function usage(records) {
+  const original = records.reduce((sum, item) => sum + (item.image.packing?.originalSize ?? item.size), 0);
+  const stored = records.reduce((sum, item) => sum + item.size, 0);
+  return formatBytes(stored) + (stored < original ? ' · ušetřeno ' + formatBytes(original - stored) : '');
+}
 let busy = false;
 let stopped = false;
 const status = message => { $('status').textContent = message; };
@@ -40,6 +68,7 @@ const priority = group => ({ axial: 0, mpr: 1, sbi: 4 }[group[0].image.kind] ?? 
 let firstGroup;
 function renderList() {
   firstGroup = null;
+  $('storage-info').textContent = 'Uloženo v prohlížeči: ' + usage(items.filter(item => item.persisted));
   const studies = new Map();
   for (const item of items) {
     if (!studies.has(item.image.studyId)) studies.set(item.image.studyId, new Map());
@@ -68,6 +97,35 @@ function renderList() {
       button.onclick = () => select(group, alternative);
       section.append(button);
     }
+    const saved = groups.flat().filter(item => item.persisted);
+    if (saved.length) {
+      const info = document.createElement('small');
+      info.textContent = usage(saved);
+      section.append(info);
+      if (canCompress && saved.some(item => !item.image.fragments)) {
+        const panel = document.createElement('div');
+        panel.className = 'repack';
+        const choice = document.createElement('select');
+        choice.setAttribute('aria-label', 'Nová komprese studie');
+        const levels = new Set(saved.filter(item => !item.image.fragments).map(item => item.image.packing?.mode || 'full'));
+        if (levels.size > 1) {
+          const mixed = new Option('Různé režimy', '');
+          mixed.disabled = true;
+          choice.add(mixed);
+        }
+        for (const [value, label] of [['full', 'Plná velikost'], ['medium', 'Střední'], ['strong', 'Silná']]) {
+          choice.add(new Option(label, value));
+        }
+        choice.value = levels.size === 1 ? [...levels][0] : '';
+        const change = document.createElement('button');
+        change.textContent = 'Změnit kompresi';
+        change.disabled = busy || !choice.value;
+        choice.onchange = () => { change.disabled = busy || !choice.value; };
+        change.onclick = () => recompress(saved, choice.value);
+        panel.append(choice, change);
+        section.append(panel);
+      }
+    }
     const remove = document.createElement('button');
     remove.textContent = 'Smazat studii';
     remove.disabled = busy;
@@ -85,6 +143,8 @@ function renderList() {
   }
 }
 function clearDisplay() {
+  cache.clear();
+  seriesIndex = null;
   $('spectral').hidden = true;
   $('open-series').onclick = null;
   current = null;
@@ -118,7 +178,8 @@ function select(group, alternative) {
   index = 0;
   $('empty').hidden = true;
   $('image-area').hidden = false;
-  frameCount = group.reduce((total, item) => total + item.image.frames, 0);
+  seriesIndex = frameIndex(current);
+  frameCount = seriesIndex.total;
   const image = group[0].image;
   $('image-area').classList.toggle('show-report', !!image.report);
   $('report').hidden = !image.report;
@@ -146,12 +207,7 @@ async function draw() {
 async function drawCurrent(version) {
   if (!current || current[0].image.kind === 'sbi') return;
   index = Math.max(0, Math.min(index, frameCount - 1));
-  let frame = index;
-  const item = current.find(({ image }) => {
-    if (frame < image.frames) return true;
-    frame -= image.frames;
-    return false;
-  });
+  const { item, frame } = seriesIndex.at(index);
 
   try {
     $('report').replaceChildren();
@@ -159,7 +215,8 @@ async function drawCurrent(version) {
       displayed = null;
       $('canvas').width = 0;
       $('position').textContent = (index + 1) + ' / ' + frameCount;
-      const lines = await readReport(item.file ?? await loadFile(item.key), item.image);
+      const record = item.file ? item : await loadRecord(item.key);
+      const lines = await readReport(record.file, record.image ?? item.image);
       if (version !== drawVersion || !current) return;
       for (const { depth, label, value } of lines) {
         const row = document.createElement('div');
@@ -173,11 +230,10 @@ async function drawCurrent(version) {
       return;
     }
     if (displayed?.item !== item || displayed.frame !== frame) {
-      const file = item.file ?? await loadFile(item.key);
-      if (version !== drawVersion) return;
-      const image = await readFrame(file, item.image, frame);
+      const image = await cache.get(index, { item, frame });
       if (version !== drawVersion || !current) return;
       displayed = { item, frame, image };
+      cache.schedule(seriesIndex, index, image.bytes.length);
     }
     tones.show(displayed.image);
     renderDicom($('canvas'), displayed.image, tones.settings());
@@ -195,10 +251,59 @@ const inputs = document.querySelectorAll('#files,.files');
 let restoring = true;
 $('stop').onclick = () => { stopped = true; };
 
+function workerRequest(worker, data) {
+  return new Promise((resolve, reject) => {
+    worker.onmessage = event => resolve(event.data);
+    worker.onerror = reject;
+    worker.postMessage(data);
+  });
+}
+
+function setBusy(active) {
+  busy = active;
+  compression.disabled = active || !canCompress;
+  $('importing').hidden = !active;
+  $('clear').disabled = active;
+  for (const input of inputs) input.disabled = active;
+  renderList();
+}
+
+async function recompress(records, mode) {
+  if (busy || scanning || restoring) return;
+  const targets = records.filter(({ image }) => !image.fragments && (image.packing?.mode || 'full') !== mode);
+  if (!targets.length) return status('Studie již používá zvolené uložení.');
+  if (!confirm('Změnit uložení místní kopie studie? Originály na disku se nezmění. Po zastavení zůstanou dokončené soubory převedené.')) return;
+  stopped = false;
+  setBusy(true);
+  const progress = $('progress');
+  progress.value = 0;
+  progress.max = targets.length;
+  let worker;
+  try {
+    worker = new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
+    for (const item of targets) {
+      if (stopped) break;
+      status(`Měním kompresi: ${progress.value + 1} z ${targets.length}.`);
+      const { file, image } = await loadRecord(item.key);
+      const result = await workerRequest(worker, { file, repack: image ?? item.image, mode });
+      if (!result?.file) throw new Error('Změna komprese selhala.');
+      await replaceFile({ key: item.key, file: result.file, image: result.image, indexVersion: 2 });
+      item.image = result.image;
+      item.size = result.file.size;
+      progress.value++;
+    }
+    status(`${stopped ? 'Zastaveno.' : 'Hotovo.'} Zpracováno ${progress.value} z ${targets.length}. Velikost studie: ${usage(records)}.`);
+  } catch {
+    status(`Převod se zastavil po ${progress.value} souborech. Ověřte volné místo. Nedokončené soubory se nezměnily.`);
+  } finally {
+    worker?.terminate();
+    setBusy(false);
+  }
+}
+
 async function add(files, mode, choice = compression.value) {
   if (busy || !files.length) return;
-  busy = true;
-  compression.disabled = true;
+  setBusy(true);
   const level = mode === 'import' ? choice : 'full';
   let originalSize = 0, storedSize = 0, fallbacks = 0;
   stopped = false;
@@ -208,14 +313,14 @@ async function add(files, mode, choice = compression.value) {
   progress.max = files.length;
   progress.value = 0;
   status(`Zpracováno 0 z ${files.length} souborů.`);
-  $('importing').hidden = false;
-  $('clear').disabled = true;
-  for (const input of inputs) input.disabled = true;
-  renderList();
+  const references = new Set();
+  let directories = 0, zipErrors = 0;
   try {
-    for (const record of files) {
+    const queue = Array.from(files);
+    for (let cursor = 0; cursor < queue.length; cursor++) {
       if (stopped) break;
-      let file = mode === 'restore' ? null : record;
+      const record = queue[cursor];
+      let file = mode === 'restore' || record.zipEntry ? null : record;
       let image = mode === 'restore' && record.indexVersion === 2 ? record.image : null;
       const needsIndex = !image;
       let packed;
@@ -227,16 +332,28 @@ async function add(files, mode, choice = compression.value) {
           file = new File([await previous.arrayBuffer()], previous.name, { lastModified: previous.lastModified });
         }
         worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
-        const result = await new Promise((resolve, reject) => {
-          worker.onmessage = event => resolve(event.data);
-          worker.onerror = reject;
-          worker.postMessage({ file, mode: level });
-        });
+        if (mode === 'import' && file && /\.zip$/i.test(file.name)) {
+          const result = await workerRequest(worker, { file, zip: true });
+          if (result?.entries?.length) {
+            queue.splice(cursor, 1, ...result.entries.map(zipEntry => ({ zipEntry })));
+            progress.max = queue.length;
+            cursor--;
+            continue;
+          }
+          zipErrors++;
+          progress.value++;
+          continue;
+        }
+        const result = await workerRequest(worker, { file, mode: level, entry: record.zipEntry });
+        if (result?.archiveError) zipErrors++;
         image = result?.image;
         packed = result?.packed;
         if (result?.fallback) fallbacks++;
       }
-      if (!image) failed++;
+      if (image?.directory) {
+        directories++;
+        for (const id of image.references) references.add(id);
+      } else if (!image) failed++;
       else if (keys.has(image.id)) duplicates++;
       else {
         const key = mode === 'restore' ? record.key : image.id;
@@ -245,22 +362,26 @@ async function add(files, mode, choice = compression.value) {
           catch { storageError = true; if (mode === 'import') break; }
         }
         if (mode === 'import') {
-          originalSize += file.size;
+          originalSize += record.zipEntry?.bytes ?? file.size;
           storedSize += (packed ?? file).size;
         }
         keys.add(key);
-        items.push({ key, file: mode === 'package' ? file : null, image, persisted: mode !== 'package' });
+        const size = mode === 'restore' ? record.size : (packed ?? file).size;
+        items.push({ key, file: mode === 'package' ? file : null, size, image, persisted: mode !== 'package' });
         added++;
       }
       progress.value++;
       if (progress.value === 1 || progress.value % 25 === 0) {
-        status(`Zpracováno ${progress.value} z ${files.length} souborů.`);
+        status(`Zpracováno ${progress.value} z ${queue.length} souborů.`);
         await new Promise(resolve => setTimeout(resolve, 0));
       }
     }
+    const missing = [...references].filter(id => !keys.has(id)).length;
     status([
       stopped ? 'Import zastaven.' : '',
-      `Načteno ${added} z ${files.length} souborů.`,
+      `Načteno ${added} z ${queue.length} souborů.`,
+      directories ? `DICOMDIR: ${references.size} odkazů, chybí ${missing}. ${missing || !added ? 'Vyberte celou složku se snímky.' : ''}` : '',
+      zipErrors ? 'Některá data ZIP nelze otevřít. Zkontrolujte velikost, šifrování a formát nebo archiv rozbalte.' : '',
       originalSize && level !== 'full' ? savings(originalSize, storedSize) : '',
       fallbacks ? `Komprese se nezdařila u ${fallbacks} souborů. Použita plná velikost.` : '',
       duplicates ? `Duplicitní soubory: ${duplicates}.` : '',
@@ -272,12 +393,7 @@ async function add(files, mode, choice = compression.value) {
     status('Zpracování na pozadí selhalo. Zkuste import zopakovat.');
   } finally {
     worker?.terminate();
-    busy = false;
-    compression.disabled = !canCompress;
-    $('importing').hidden = true;
-    $('clear').disabled = false;
-    for (const input of inputs) input.disabled = false;
-    renderList();
+    setBusy(false);
     if (!current && firstGroup) select(firstGroup);
     else if (current?.[0].image.kind === 'sbi') {
       const { studyId } = current[0].image;

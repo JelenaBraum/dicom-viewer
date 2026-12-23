@@ -22,18 +22,27 @@ export async function loadFiles() {
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) return;
-      const { key, image, indexVersion } = cursor.value;
-      records.push({ key, image, indexVersion });
+      const { key, image, indexVersion, file } = cursor.value;
+      records.push({ key, image, indexVersion, size: file.size });
       cursor.continue();
     };
   });
   return records;
 }
-export async function loadFile(key) {
+export async function loadRecord(key) {
   const record = await transaction('readonly', store => store.get(key));
   if (!record) throw new Error('Soubor nebyl nalezen.');
-  return record.file;
+  return record;
 }
+export const loadFile = async key => (await loadRecord(key)).file;
 export const saveFile = record => transaction('readwrite', store => store.put(record));
+// A conversion must never bring back a study deleted in another tab.
+export const replaceFile = record => transaction('readwrite', store => {
+  const request = store.getKey(record.key);
+  request.onsuccess = () => {
+    if (request.result === undefined) store.transaction.abort();
+    else store.put(record);
+  };
+});
 export const deleteFiles = keys => transaction('readwrite', store => keys.forEach(key => store.delete(key)));
 export const clearFiles = () => transaction('readwrite', store => store.clear());

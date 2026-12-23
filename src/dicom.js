@@ -1,5 +1,6 @@
 import dicomParser from 'dicom-parser';
 import { frameSize, unpackBlock } from './compression.js';
+import { decodeRLE } from './rle.js';
 
 const supportedSyntaxes = new Set([
   '1.2.840.10008.1.2',
@@ -21,8 +22,14 @@ export async function parseDicom(file) {
     throw new Error('Soubor se nepodařilo načíst jako DICOM.');
   }
   const syntax = dataset.string('x00020010');
-  if (syntax && !supportedSyntaxes.has(syntax)) {
+  const rle = syntax === '1.2.840.10008.1.2.5';
+  if (syntax && !rle && !supportedSyntaxes.has(syntax)) {
     throw new Error('Tento formát nebo komprese snímku zatím nejsou podporovány.');
+  }
+  if (dataset.string('x00020002') === '1.2.840.10008.1.3.10' || dataset.elements.x00041220) {
+    const records = dataset.elements.x00041220?.items || [];
+    const references = records.map(item => item.dataSet.string('x00041511')).filter(Boolean);
+    return { directory: true, references };
   }
   const studyId = dataset.string('x0020000d') || `study:${file.name}`;
   const seriesId = dataset.string('x0020000e') || `series:${studyId}`;
@@ -66,14 +73,14 @@ export async function parseDicom(file) {
   if (!rows || !columns || !Number.isInteger(frames) || frames < 1 || !(rgb || monochrome) ||
       ![8, 16].includes(bitsAllocated) || bitsStored < 1 || bitsStored > bitsAllocated ||
       (highBit != null && highBit !== bitsStored - 1) ||
-      !pixels || pixels.encapsulatedPixelData) {
+      !pixels || !!pixels.encapsulatedPixelData !== rle) {
     throw new Error('Uspořádání obrazových dat tohoto souboru není podporováno.');
   }
   const requiredBytes = rows * columns * frames * samples * (bitsAllocated / 8);
-  if (!Number.isSafeInteger(requiredBytes) || pixels.length < requiredBytes || pixels.dataOffset + requiredBytes > bytes.length) {
+  if (!Number.isSafeInteger(requiredBytes) || (!rle && (pixels.length < requiredBytes || pixels.dataOffset + requiredBytes > bytes.length))) {
     throw new Error('Obrazová data jsou neúplná nebo poškozená.');
   }
-  return {
+  const image = {
     ...common, rows, columns, frames, bitsAllocated, bitsStored, signed,
     rescaleType: dataset.string('x00281054'),
     slope: numberValue(dataset, 'x00281053', 1),
@@ -82,6 +89,17 @@ export async function parseDicom(file) {
     windowWidth: numberValue(dataset, 'x00281051', NaN),
     photometric, planar, bytes, pixelOffset: pixels.dataOffset,
   };
+  if (rle) {
+    if (pixels.fragments?.length !== frames || (rgb && planar !== 1)) throw new Error('Neplatné uspořádání DICOM RLE.');
+    image.fragments = pixels.fragments.map(({ position, length }) => {
+      if (position + length > bytes.length || length < 64) throw new Error('Neúplný blok RLE.');
+      return { position, length };
+    });
+    const first = image.fragments[0];
+    image.bytes = decodeRLE(bytes.subarray(first.position, first.position + first.length), image);
+    image.pixelOffset = 0;
+  }
+  return image;
 }
 
 export function pixelValue(image, index) {
@@ -164,6 +182,7 @@ export function renderDicom(canvas, image, { frame = 0, center, width, invert = 
 
 export async function indexDicom(file) {
   const image = await parseDicom(file);
+  if (image.directory) return image;
   if (image.kind === 'sbi') {
     const { file: source, ...metadata } = image;
     return metadata;
@@ -179,6 +198,12 @@ export async function indexDicom(file) {
 
 export async function readFrame(file, image, frame) {
   if (!Number.isInteger(frame) || frame < 0 || frame >= image.frames) throw new Error('Požadovaný snímek neexistuje.');
+  if (image.fragments) {
+    const { position, length } = image.fragments[frame];
+    const data = new Uint8Array(await file.slice(position, position + length).arrayBuffer());
+    if (data.length !== length) throw new Error('Neúplná data RLE.');
+    return { ...image, bytes: decodeRLE(data, image), frames: 1, pixelOffset: 0 };
+  }
   const size = frameSize(image);
   const start = image.pixelOffset + frame * size;
   const bytes = image.packing ? await unpackBlock(file, image, frame, size)

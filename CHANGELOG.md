@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
+### Added
+
+- Choose a cache budget and neighbor prefetch distance. View local study sizes and change lossless compression with a byte-for-byte check before replacing each file.
+- Import bounded ZIP archives, check DICOMDIR references and decode DICOM RLE Lossless frames.
+
+### Changed
+
+- Locate frames by binary search and decode them in a dedicated local worker. Clear cached pixels on series and profile changes.
+
 ## [0.6.0] - 2026-12-22
 
 ### Added

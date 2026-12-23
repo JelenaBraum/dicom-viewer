@@ -5,7 +5,7 @@
 Stačí vám webový prohlížeč. Nic nemusíte instalovat ani nastavovat.
 
 1. Otevřete odkaz výše, zvolte **Uložení při importu** a klikněte na **Vybrat soubory** nebo **Vybrat složku**.
-2. Složku včetně podsložek můžete také přetáhnout přímo do stránky. Vlastní server nepotřebujete. Vyberte jeden nebo více souborů DICOM ze svého zařízení. Pokud máte snímky v archivu ZIP, nejdřív ho rozbalte.
+2. Složku včetně podsložek můžete také přetáhnout přímo do stránky. Vlastní server nepotřebujete. Vyberte jeden nebo více souborů DICOM ze svého zařízení. Můžete vybrat i soubor ZIP. Pokud máte katalog DICOMDIR, přidejte celou složku včetně odkazovaných souborů.
 3. Import běží na pozadí. Tlačítkem **Zastavit** ho přerušíte po aktuálním souboru. Už uložené snímky zůstanou dostupné. Když stejnou složku vyberete znovu, prohlížeč přeskočí duplicity.
 4. První série se otevře automaticky. Další vyberete v seznamu **Studie**. Kolečkem nad obrazem nebo šipkami procházejte snímky, podle potřeby upravte jas, kontrast nebo zvětšení.
 
@@ -29,7 +29,26 @@ Volba platí pro nově přidané soubory i přetažené složky. Originály v za
 - **Střední komprese** (výchozí) používá bezeztrátový gzip pro každý snímek zvlášť.
 - **Silná komprese** navíc zkusí zakódovat rozdíly sousedních vzorků a vybere menší výsledek. Import je náročnější. U zpráv a dat SBI používají oba režimy gzip celého souboru.
 
-Rozlišení i hodnoty pixelů zůstávají stejné. Pokud se data kompresí nezmenší, uloží se bez ní. Po importu uvidíte úsporu bez režie indexu a databáze. Prohlížeč při procházení rozbaluje jen vybraný snímek. Komprese šetří místo v úložišti, vykreslení jednoho snímku vyžaduje stejnou paměť a rozbalení může na pomalejším počítači chvíli trvat.
+Rozlišení i hodnoty pixelů zůstávají stejné. Pokud se data kompresí nezmenší, uloží se bez ní. Po importu uvidíte úsporu bez režie indexu a databáze. Rozbalování jednotlivých snímků probíhá na pozadí. Komprese šetří místo v úložišti, vykreslení jednoho snímku vyžaduje stejnou paměť a rozbalení může na pomalejším počítači chvíli trvat.
+
+### Výkon a úložiště
+
+Rozbalte **Výkon a úložiště** nad seznamem studií. Prohlížeč si zapamatuje zvolený profil, pokud to místní nastavení dovolí.
+
+| Profil | Mezipaměť řezů | Přednačtení na každou stranu |
+| --- | ---: | ---: |
+| Úsporný | 8 MiB | žádné |
+| Vyvážený (výchozí) | 48 MiB | až 2 řezy |
+| Výkonný | 128 MiB | až 5 řezů |
+
+Limit se týká uložených rozbalených pixelů, nikoli celkové spotřeby paměti. Při změně série nebo profilu se mezipaměť vyprázdní. Panel ukazuje také součet velikostí místních kopií bez indexu a režie databáze.
+
+U studie zvolte požadovaný režim a **Změnit kompresi**. Prohlížeč obnoví a porovná obsah každého souboru před nahrazením místní kopie. Při přerušení zůstanou hotové převody uložené. Větší soubory mohou při převodu dočasně vyžadovat více místa a paměti. DICOM RLE už je komprimovaný a ukládá se beze změny.
+
+### Archivy a katalogy
+
+- Archiv ZIP se otevírá místně po jednotlivých položkách. Podporovány jsou běžné nešifrované archivy ZIP bez komprese nebo s Deflate. Limity na archiv jsou 20 000 položek, 256 MiB na rozbalený soubor, celkem 8 GiB po rozbalení a nejvýše tisícinásobná expanze jednotlivé položky. ZIP64 a vnořené archivy rozbalte předem.
+- DICOMDIR je katalog. Při importu prohlížeč porovná odkazy na instance s dostupnými soubory podle identifikátorů a ohlásí chybějící položky. Samotný katalog neposkytuje přístup k okolním souborům.
 
 ### Spektrální CT
 
@@ -38,9 +57,9 @@ Prohlížeč přednostně nabídne příčné řezy a rekonstrukce MPR. Soubory 
 ### Omezení webové verze
 
 - K načtení stránky potřebujete internet. Snímky vybíráte ze zařízení. Web neumí načíst soukromý balíček ze serveru.
-- Prohlížeč zobrazí nekomprimované černobílé snímky DICOM s 8 nebo 16 bity na vzorek (Implicit VR Little Endian a Explicit VR Little Endian). Umí také nekomprimované 8bitové RGB s prokládanými i oddělenými kanály. Vstupní DICOM soubory s komprimovanými pixely nepodporuje. Komprese při ukládání v prohlížeči je samostatná volba.
+- Prohlížeč zobrazí nekomprimované černobílé snímky DICOM s 8 nebo 16 bity na vzorek (Implicit VR Little Endian a Explicit VR Little Endian). Umí také nekomprimované 8bitové RGB s prokládanými i oddělenými kanály. Podporuje také DICOM RLE Lossless pro 8bitové a 16bitové černobílé obrazy a 8bitové planární RGB (jeden fragment na snímek). JPEG, JPEG-LS a JPEG 2000 zatím nepodporuje. Komprese při ukládání v prohlížeči je samostatná volba.
 - U strukturovaných zpráv o dávce rentgenového záření (X-Ray Radiation Dose SR) zobrazí strom položek včetně číselných hodnot a jednotek. Jde o základní textový náhled.
-- Při prvním importu prohlížeč uloží místní kopie souborů a index. Snímky seskupí podle studie, série, modality a typu obrazu. Při dalším otevření načte index a pro zobrazení čte jen vybraný snímek. Na disku potřebujete místo pro uložené kopie i index.
+- Při prvním importu prohlížeč uloží místní kopie souborů a index. Snímky seskupí podle studie, série, modality a typu obrazu. Při dalším otevření načte index a při procházení čte jednotlivé snímky podle výkonnostního profilu. Na disku potřebujete místo pro uložené kopie i index.
 - Velké studie se nemusí vejít do paměti nebo úložiště prohlížeče. Snímky se mezi zařízeními nesynchronizují. Vymazáním dat webu o uložené kopie přijdete, proto si původní soubory ponechte.
 - Ke snímkům se může dostat kdokoli, kdo používá stejný profil prohlížeče. Úložiště sdílejí i další weby na doméně `jelenabraum.github.io`.
 - Aplikace není určena k lékařské diagnostice. Správnost zobrazení ověřte v původním zdravotnickém softwaru.

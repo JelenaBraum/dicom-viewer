@@ -199,3 +199,37 @@ test('builds a private package from synthetic data with local launchers', async 
     await rm(output, { recursive: true, force: true });
   }
 });
+
+test('indexes a DICOMDIR without treating its references as image pixels', async () => {
+  const preamble = Buffer.alloc(132);
+  preamble.write('DICM', 128);
+  const file = new File([preamble, element(2, 2, 'UI', '1.2.840.10008.1.3.10'),
+    element(2, 16, 'UI', '1.2.840.10008.1.2.1'),
+    sequence(4, 0x1220, element(4, 0x1511, 'UI', '1.2.3.4.5'))], 'DICOMDIR');
+  assert.deepEqual(await indexDicom(file), { directory: true, references: ['1.2.3.4.5'] });
+});
+
+test('RLE DICOM decodes the selected frame using fragment offsets', async () => {
+  const base = Buffer.from(await makeFile({ syntax: '1.2.840.10008.1.2.5', frames: 2, rows: 1, columns: 2 }).arrayBuffer());
+  const prefix = base.subarray(0, -8);
+  prefix.write('OB', prefix.length - 8);
+  prefix.writeUInt32LE(0xffffffff, prefix.length - 4);
+  const item = (length, tag = 0xe000) => {
+    const h = Buffer.alloc(8);
+    h.writeUInt16LE(0xfffe);
+    h.writeUInt16LE(tag, 2);
+    h.writeUInt32LE(length, 4);
+    return h;
+  };
+  const fragment = value => {
+    const data = Buffer.alloc(68);
+    data.writeUInt32LE(2);
+    data.writeUInt32LE(64, 4);
+    data.writeUInt32LE(66, 8);
+    data.set([255, 0, 255, value], 64);
+    return data;
+  };
+  const file = new File([prefix, item(0), item(68), fragment(2), item(68), fragment(7), item(0, 0xe0dd)], 'synthetic');
+  const metadata = await indexDicom(file);
+  assert.deepEqual([...(await readFrame(file, metadata, 1)).bytes], [7, 0, 7, 0]);
+});
