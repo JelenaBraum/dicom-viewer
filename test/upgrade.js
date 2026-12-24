@@ -19,10 +19,10 @@ for (const dir of builds) {
 }
 let build;
 const server = createServer(({ url, method }, res) => {
-  const data = url === '/' ? readFileSync(build + '/index.html') : assets.get(url);
+  const data = url.split('?')[0] === '/' ? readFileSync(build + '/index.html') : assets.get(url);
   if (!data || method !== 'GET') return res.writeHead(404).end();
   res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Content-Type', url === '/' ? 'text/html' : url.endsWith('.js') ? 'text/javascript' : 'text/css');
+  res.setHeader('Content-Type', url.split('?')[0] === '/' ? 'text/html' : url.endsWith('.js') ? 'text/javascript' : 'text/css');
   res.end(data);
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -158,6 +158,55 @@ async function check(context) {
   assert.equal(await next.locator('.study').count(), 3);
   await next.locator('.study').filter({ hasText: '(1)' }).getByText('Smazat studii').click();
   await next.waitForFunction(() => document.querySelectorAll('.study').length === 2);
+  await next.addInitScript(() => {
+    if (!location.search.includes('mode=')) return;
+    window.storageCalls = 0;
+    for (const [object, method] of [[IDBFactory.prototype, 'open'], [Storage.prototype, 'setItem'], [Storage.prototype, 'removeItem']]) {
+      object[method] = () => { window.storageCalls++; throw new Error('Unexpected storage access'); };
+    }
+  });
+  const isolated = async () => {
+    assert.equal(await next.evaluate(() => window.storageCalls), 0);
+    assert.ok(await next.locator('#clear').isHidden());
+  };
+  await next.click('#temporary');
+  await next.waitForURL('**/?mode=temp');
+  await ready(next);
+  assert.equal(await next.locator('.study').count(), 0);
+  await upload(next, sample('series.zip', zip(multi)));
+  await position(next, '1 / 2');
+  await next.click('#next');
+  await position(next, '2 / 2');
+  await upload(next, slices);
+  assert.equal(await next.locator('.study').count(), 2);
+  await isolated();
+  await next.reload();
+  await ready(next);
+  assert.equal(await next.locator('.study').count(), 0);
+  await isolated();
+  await next.click('#temporary');
+  await next.waitForURL(origin + '/');
+  await ready(next);
+  assert.deepEqual(await inspect(next), before);
+  await next.click('#demo');
+  await next.waitForURL('**/?mode=demo');
+  await position(next, '55 / 109');
+  assert.equal(await next.locator('.study').count(), 1);
+  await next.click('#next');
+  await position(next, '56 / 109');
+  await next.click('#mpr');
+  await next.locator('#panels canvas').first().waitFor();
+  await next.click('#close-planes');
+  await next.click('#show3');
+  await next.selectOption('#mode3', 'surface');
+  await next.waitForFunction(() => document.querySelector('#volume-info').textContent.startsWith('Povrch'));
+  assert.ok(await next.locator('#save3').isHidden());
+  await next.click('#close-volume');
+  await isolated();
+  await next.click('#temporary');
+  await next.waitForURL(origin + '/');
+  await ready(next);
+  assert.deepEqual(await inspect(next), before);
   const rollback = await visit(0);
   assert.deepEqual(await inspect(rollback), before);
   assert.equal(await rollback.evaluate(() => localStorage.getItem('dicom-view-1')), view);

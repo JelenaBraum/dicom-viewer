@@ -8,6 +8,10 @@ Treat `_legacy_private/`, handover documents, local configuration, patient image
 
 Browser imports stay on the device in IndexedDB. Do not introduce analytics, remote image processing or requests containing image data. Handle storage failures and allow users to delete stored studies.
 
+## Roadmap and continuity
+
+For roadmap work, read the local `ROADMAP.md` at the project root first. It is intentionally ignored by Git. Update its progress after each milestone, distinguish preview from production and record the next step. If missing in another checkout, ask for the local plan. Never publish it or local samples.
+
 ## Development
 
 Run `npm install`, `npm run dev`, `npm run build` and `npm test` as appropriate. The app uses Vite, vanilla JavaScript and dicom-parser. Verify supported DICOM encodings and preserve clear errors for unsupported input.

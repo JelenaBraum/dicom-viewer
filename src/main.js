@@ -1,4 +1,5 @@
 import './style.css';
+import { extractEntry } from './zip.js';
 import { version } from '../package.json';
 import { importIssues } from './issues.js';
 import { openVolume } from './view3d.js';
@@ -13,6 +14,9 @@ import { loadRecord, loadFile, loadFiles, saveFile, replaceFile, deleteFiles, cl
 import { canCompress } from './compression.js';
 
 const $ = id => document.getElementById(id);
+const modeName = new URLSearchParams(location.search).get('mode');
+const demo = modeName === 'demo';
+const temporary = demo || modeName === 'temp';
 const help = $('help');
 $('open-help').onclick = $('start-help').onclick = () => {
   help.showModal();
@@ -33,13 +37,13 @@ const cache = new FrameCache(decodeFrame, state => {
 });
 const profile = $('profile');
 try {
-  const saved = localStorage.getItem('dicom-viewer.profile');
+  const saved = !temporary && localStorage.getItem('dicom-viewer.profile');
   if (['low', 'balanced', 'high'].includes(saved)) profile.value = saved;
 } catch { /* Preferences are optional. */ }
 cache.setProfile(profile.value);
 profile.onchange = () => {
   cache.setProfile(profile.value);
-  try { localStorage.setItem('dicom-viewer.profile', profile.value); } catch { /* Session only. */ }
+  try { if (!temporary) localStorage.setItem('dicom-viewer.profile', profile.value); } catch { /* Session only. */ }
   if (displayed) cache.schedule(seriesIndex, index, displayed.image.bytes.length);
 };
 function formatBytes(bytes) {
@@ -161,6 +165,10 @@ function renderList() {
         section.append(panel);
       }
     }
+    if (temporary) {
+      $('studies').append(section);
+      continue;
+    }
     const remove = document.createElement('button');
     remove.textContent = 'Smazat studii';
     remove.disabled = busy;
@@ -257,7 +265,7 @@ async function drawCurrent(version) {
       $('canvas').width = 0;
       $('position').textContent = (index + 1) + ' / ' + frameCount;
       const record = item.file ? item : await loadRecord(item.key);
-      const lines = await readReport(record.file, record.image ?? item.image);
+      const lines = await readReport(record.entry ? await extractEntry(record.file, record.entry) : record.file, record.image ?? item.image);
       if (version !== drawVersion || !current) return;
       for (const { depth, label, value } of lines) {
         const row = document.createElement('div');
@@ -302,6 +310,7 @@ function workerRequest(worker, data) {
 
 function setBusy(active) {
   busy = active;
+  if (!temporary) $('temporary').disabled = $('demo').disabled = active;
   $('show3').disabled = $('mpr').disabled = active;
   compression.disabled = active || !canCompress;
   $('importing').hidden = !active;
@@ -344,9 +353,9 @@ async function recompress(records, mode) {
 }
 
 async function add(files, mode, choice = compression.value) {
-  if (busy || !files.length) return;
+  if (demo || busy || !files.length) return;
   setBusy(true);
-  const level = mode === 'import' ? choice : 'full';
+  const level = mode === 'import' && !temporary ? choice : 'full';
   let originalSize = 0, storedSize = 0, fallbacks = 0;
   stopped = false;
   const keys = new Map(items.map(item => [item.key, item]));
@@ -396,7 +405,7 @@ async function add(files, mode, choice = compression.value) {
         if (mode === 'import' && file && /\.zip$/i.test(file.name)) {
           const result = await workerRequest(worker, { file, zip: true });
           if (result?.entries?.length) {
-            queue.splice(cursor, 1, ...result.entries.map(zipEntry => ({ zipEntry })));
+            queue.splice(cursor, 1, ...result.entries.map(zipEntry => ({ zipEntry, archive: file })));
             progress.max = queue.length;
             cursor--;
             continue;
@@ -422,7 +431,7 @@ async function add(files, mode, choice = compression.value) {
         } catch { issues.add('UNVERIFIED'); }
       } else if (image) {
         const key = mode === 'restore' ? record.key : image.id;
-        if (mode !== 'package' && needsIndex) {
+        if (!temporary && mode !== 'package' && needsIndex) {
           try {
             const save = mode === 'restore' ? replaceFile : saveFile;
             await save({ key, file: packed ?? file, image, indexVersion: 2 });
@@ -441,7 +450,9 @@ async function add(files, mode, choice = compression.value) {
           storedSize += (packed ?? file).size;
         }
         const size = mode === 'restore' ? record.size : (packed ?? file).size;
-        const item = { key, file: mode === 'package' ? file : null, size, image, persisted: mode !== 'package' };
+        const persisted = !temporary && mode !== 'package';
+        const item = { key, size, image, persisted, file: persisted ? null : record.archive ?? file,
+          entry: temporary ? record.zipEntry : undefined };
         items.push(item);
         keys.set(key, item);
         added++;
@@ -505,8 +516,8 @@ let scanning = false;
 document.addEventListener('dragover', event => {
   if (!event.dataTransfer.types.includes('Files')) return;
   event.preventDefault();
-  event.dataTransfer.dropEffect = help.open || busy || scanning || restoring ? 'none' : 'copy';
-  document.body.classList.toggle('dropping', !help.open && !busy && !scanning && !restoring);
+  event.dataTransfer.dropEffect = demo || help.open || busy || scanning || restoring ? 'none' : 'copy';
+  document.body.classList.toggle('dropping', !demo && !help.open && !busy && !scanning && !restoring);
 });
 document.addEventListener('dragleave', event => {
   if (!event.relatedTarget) document.body.classList.remove('dropping');
@@ -514,7 +525,7 @@ document.addEventListener('dragleave', event => {
 document.addEventListener('drop', async event => {
   event.preventDefault();
   document.body.classList.remove('dropping');
-  if (help.open || busy || scanning || restoring) return;
+  if (demo || help.open || busy || scanning || restoring) return;
   scanning = true;
   const choice = compression.value;
   compression.disabled = true;
@@ -563,11 +574,58 @@ $('show3').onclick = $('mpr').onclick = event => {
 $('previous').onclick = () => { index--; draw(); };
 $('next').onclick = () => { index++; draw(); };
 $('clear').onclick = async () => {
+  if (temporary) return;
   if (!confirm('Smazat všechny uložené studie?')) return;
   try { await clearFiles(); showIssues(); items.length = 0; clearDisplay(); renderList(); $('empty').hidden = false; $('image-area').hidden = true; status('Studie byly smazány.'); }
   catch { status('Studie se nepodařilo smazat.'); }
 };
+function switchMode(mode) {
+  const url = new URL(location.href);
+  if (mode) url.searchParams.set('mode', mode);
+  else url.searchParams.delete('mode');
+  location.replace(url);
+}
+
+async function startDemo() {
+  status('Připravuji Fifinku…');
+  let worker;
+  try {
+    worker = new Worker(new URL('./demo-worker.js', import.meta.url), { type: 'module' });
+    const data = await new Promise((resolve, reject) => {
+      worker.onmessage = event => resolve(event.data);
+      worker.onerror = worker.onmessageerror = reject;
+    });
+    items.push(...data);
+    renderList();
+    select(firstGroup, null, { item: items[54], frame: 0 });
+    status('Listujte kolečkem nebo šipkami. Pro model zvolte 3D → Povrch. Míček vlevo má průměr 20 mm.');
+  } catch {
+    status('Ukázku se nepodařilo otevřít. Zkuste obnovit stránku.');
+  } finally { worker?.terminate(); }
+}
+
 async function initialize() {
+  $('temporary').onclick = () => switchMode(temporary ? '' : 'temp');
+  $('demo').onclick = () => switchMode('demo');
+  if (temporary) {
+    document.body.classList.add('temporary');
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) location.reload();
+    });
+    $('temporary').textContent = demo ? 'Zavřít ukázku' : 'Zpět k uloženým studiím';
+    $('mode-note').textContent = demo ? 'Ukázka · umělý model' : 'Jen teď · bez uložení';
+    document.querySelector('.privacy').textContent = 'Snímky se neukládají. Obnovením nebo zavřením stránky zmizí. Návrat do běžného režimu otevře uložené studie.';
+    $('demo').hidden = $('clear').hidden = true;
+    $('clear').disabled = true;
+    restoring = false;
+    if (demo) {
+      document.body.classList.add('demo');
+      for (const input of inputs) input.disabled = true;
+      return startDemo();
+    }
+    status('Vyberte soubory nebo složku.');
+    return;
+  }
   for (const input of inputs) input.disabled = true;
   $('clear').disabled = true;
   try {

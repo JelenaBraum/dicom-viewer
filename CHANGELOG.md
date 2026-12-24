@@ -6,8 +6,13 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Open files and ZIP entries in a temporary session without loading or saving studies in IndexedDB. Generate a separate interactive toy with 109 slices and a 20 mm calibration ball on demand.
 - Show indexed frame counts and explain skipped files, unsupported encodings, incomplete images, limits, archives and storage failures. Offer a manual copy of fixed technical codes without source metadata.
 - Exercise upgrades from 0.13.1 and rollback on one local origin using synthetic studies, a stored view, simultaneous tabs and simulated storage failures.
+
+### Changed
+
+- Shorten Czech controls and help, including the technical codes label.
 
 ### Fixed
 

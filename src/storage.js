@@ -1,4 +1,5 @@
-const database = new Promise((resolve, reject) => {
+let database;
+const openDatabase = () => database ??= new Promise((resolve, reject) => {
   const request = indexedDB.open('dicom-viewer', 1);
   request.onupgradeneeded = () => request.result.createObjectStore('files', { keyPath: 'key' });
   request.onsuccess = () => resolve(request.result);
@@ -6,7 +7,7 @@ const database = new Promise((resolve, reject) => {
 });
 
 async function transaction(mode, action) {
-  const db = await database;
+  const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction('files', mode);
     const result = action(tx.objectStore('files'));

@@ -13,6 +13,12 @@ Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu D
 
 Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Uloží je do místního úložiště (IndexedDB). Pro odstranění kopií zavřete ostatní karty s aplikací, v poslední klikněte na **Smazat vše** a potvrďte. Originály na disku zůstanou beze změny.
 
+### Vývojový náhled
+
+- [Fifinka](https://jelenalab.github.io/dicom-viewer/?mode=demo) je umělá hračka ze 109 řezů. Začněte na řezu 55, listujte kolečkem nebo šipkami a vyzkoušejte **3D → Povrch**. Míček vlevo má průměr 20 mm. Intenzity jsou umělé.
+- [Jen teď](https://jelenalab.github.io/dicom-viewer/?mode=temp) umožňuje prohlížení bez zápisu studií do databáze. Pro přímé otevření bez načtení uložených studií použijte tento odkaz. Na testovacím webu zkoušejte jen syntetické soubory.
+- Při importu se zpracovává vždy jeden soubor. Dočasný režim si ponechá odkazy na vybrané soubory a položky ZIP rozbaluje podle potřeby. Listování archivem proto může být pomalejší. Obnovením stránky se dočasná série zavře. Návrat do běžného režimu znovu načte uložené studie. Ostatní karty se nemění. Nejde o záruku bezpečného vymazání dat ze zařízení.
+
 ### Když se něco nenačte ve vývojové verzi
 
 V části **Studie** otevřete **Podrobnosti importu**. Najdete tam důvody přeskočení souborů a doporučený postup. **Kopírovat kódy** přenese do schránky jen verzi aplikace, kódy potíží a případně rozpoznané kódování. Pokud prohlížeč kopírování nepovolí, označený text zkopírujte ručně. Aplikace sama žádné hlášení neposílá.

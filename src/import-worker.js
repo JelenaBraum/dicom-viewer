@@ -9,6 +9,7 @@ let archive, lastInput;
 self.onmessage = async ({ data: { file, mode, repack, zip, entry, header, legacySbi, compare } }) => {
   try {
     if (compare) {
+      if (compare.entry) compare.file = await extractEntry(compare.file, compare.entry);
       const match = lastInput.size === (compare.image.packing?.originalSize ?? compare.file.size) &&
         await sameBytes(lastInput, await restoreOriginal(compare.file, compare.image));
       self.postMessage(match ? 'DUPLICATE' : 'CONFLICT');

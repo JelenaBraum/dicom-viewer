@@ -120,3 +120,11 @@ header{flex-wrap:wrap;gap:8px}
 #issues textarea { display: block; width: 100%; margin: 6px 0; resize: vertical; font-size: 12px }
 #issues button { padding: 6px 9px }
 #issues small { display: block }
+
+.modes { display: flex; flex-wrap: wrap; gap: 6px }
+.modes button { background: #294354; color: #eef5f8 }
+#demo { color: #80e2d0 }
+.temporary #mode-note { color: #ffda84 }
+.temporary .compression, .temporary #storage-info, .temporary .performance small,
+.temporary #views-title, .temporary .tools:has(#slot),
+.demo .upload, .demo #empty { display: none }

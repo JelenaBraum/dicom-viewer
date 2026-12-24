@@ -26,7 +26,7 @@ export async function decodeFrame({ item, frame }) {
   }
   const bytes = await new Promise((resolve, reject) => {
     const id = ++serial;
-    decoder.postMessage({ id, file: record.file, image, frame });
+    decoder.postMessage({ id, file: record.file, entry: record.entry, image, frame });
     jobs.set(id, { resolve, reject });
   });
   return { ...image, bytes, frames: 1, pixelOffset: 0 };
