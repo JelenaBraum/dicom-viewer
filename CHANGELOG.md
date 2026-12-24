@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-24
+
+### Added
+
+- Experimental 2D, MPR and 3D viewing of the CT-like channel in a specific Philips SBI 6.1 container. Keep unsupported SBI variants in the information view.
+- Recheck previously imported SBI files locally, including packed records. Preserve original containers and distinguish experimental results from conventional CT.
+
 ## [0.12.0] - 2026-12-24
 
 ### Changed

@@ -66,7 +66,7 @@ function seriesKey(image) {
   return JSON.stringify([image.seriesId, image.modality, image.photometric, image.kind, ['CT', 'MR'].includes(image.modality) ? image.spatial?.phase : null]);
 }
 
-const priority = group => ({ axial: 0, mpr: 1, sbi: 4 }[group[0].image.kind] ?? (group[0].image.report ? 3 : 2));
+const priority = group => ({ axial: 0, mpr: 1, sbiCT: 2, sbi: 4 }[group[0].image.kind] ?? (group[0].image.report ? 3 : 2));
 let firstGroup;
 function renderList() {
   firstGroup = null;
@@ -93,7 +93,7 @@ function renderList() {
       group.sort((a, b) => (a.image.instanceNumber || 0) - (b.image.instanceNumber || 0));
       const button = document.createElement('button');
       const { modality, seriesLabel, photometric } = group[0].image;
-      const kind = { axial: 'Příčné řezy', mpr: 'Rekonstrukce', sbi: 'SBI · podklady' }[group[0].image.kind];
+      const kind = { axial: 'Příčné řezy', mpr: 'Rekonstrukce', sbiCT: 'SBI · experimentální CT', sbi: 'SBI · podklady' }[group[0].image.kind];
       const phase = group[0].image.spatial?.phase;
       const label = [kind || modality, seriesLabel, phase?.[0] && 'Fáze ' + phase[0],
         phase?.[1] && 'Echo ' + phase[1], photometric === 'RGB' && 'RGB'].filter(Boolean).join(' · ');
@@ -188,6 +188,7 @@ function select(group, alternative) {
   frameCount = seriesIndex.total;
   const image = group[0].image;
   $('image-area').classList.toggle('show-report', !!image.report);
+  for (const badge of document.querySelectorAll('.sbi-warning')) badge.hidden = image.kind !== 'sbiCT';
   $('show3').hidden = $('mpr').hidden = !['CT', 'MR'].includes(image.modality) || !!image.report;
   $('report').hidden = !image.report;
   $('canvas').hidden = !!image.report;
@@ -330,6 +331,19 @@ async function add(files, mode, choice = compression.value) {
       const record = queue[cursor];
       let file = mode === 'restore' || record.zipEntry ? null : record;
       let image = mode === 'restore' && record.indexVersion === 2 ? record.image : null;
+      if (image?.kind === 'sbi' && !image.checkedSbi) {
+        worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
+        try {
+          const saved = await loadRecord(record.key);
+          const updated = await workerRequest(worker, { file: saved.file, legacySbi: saved.image });
+          if (updated) {
+            // Detach the stored Blob before replacing its own IndexedDB entry.
+            const copy = new Blob([await saved.file.arrayBuffer()]);
+            await replaceFile({ key: record.key, file: copy, image: updated, indexVersion: 2 });
+            image = updated;
+          }
+        } catch { storageError = true; }
+      }
       if (image && !image.spatial && image.pixelOffset && ['CT', 'MR'].includes(image.modality)) {
         worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
         image.spatial = await workerRequest(worker, { file: await loadFile(record.key), header: image.pixelOffset });

@@ -268,3 +268,72 @@ test('native YBR color and paired 4:2:2 frames use the correct offsets', async (
   assert.deepEqual([...canvas.data], [10, 10, 10, 255, 90, 90, 90, 255]);
   await assert.rejects(parseDicom(makeFile({ ...paired, columns: 1 })), /Uspořádání/);
 });
+
+function syntheticSbi(z = 0) {
+  const header = Buffer.alloc(156);
+  header.writeUInt32LE(39,0);
+  header.writeUInt32LE(61,4);
+  header.writeUInt32LE(6,8);
+  header.writeFloatLE(1,28);
+  header.writeFloatLE(-1024,32);
+  const bytes = [];
+  for (let y=0;y<512;y++) {
+    // Each row has a raised central plateau, surrounded by air.
+    const level = y>=96 && y<416 ? 1500+z*80 : 0;
+    bytes.push(0xa5,127,0,0x5a,level&255,level>>8,0xa5,254,0,0x5a,0,0,0xa5,126,0);
+  }
+  [4,11,12,13,26,27].forEach((id,i) => {
+    header.writeUInt32LE(i ? 1 : bytes.length,12+24*i);
+    header.writeUInt32LE(id,16+24*i);
+  });
+  const preamble = Buffer.alloc(132);
+  preamble.write('DICM',128);
+  const payload = Buffer.alloc(8192);
+  header.copy(payload);
+  Buffer.from(bytes).copy(payload,156);
+  return Buffer.concat([preamble,
+    element(2,16,'UI','1.2.840.10008.1.2.1'),
+    element(8,8,'CS','DERIVED\\SECONDARY\\SBI'),
+    element(8,22,'UI','1.2.840.10008.5.1.4.1.1.7'),
+    element(8,24,'UI','1.2.3.4.'+(z+1)), element(8,96,'CS','CT'), element(8,112,'LO','Philips'),
+    element(32,13,'UI','1.2.3'), element(32,14,'UI','1.2.3.4'), element(32,19,'IS',String(z+1)),
+    element(32,50,'DS','0\\0\\'+2*z), element(32,55,'DS','1\\0\\0\\0\\1\\0'), element(32,82,'UI','1.2.3'),
+    element(40,2,'US',us(1)), element(40,4,'CS','MONOCHROME2'),
+    element(40,16,'US',us(8)), element(40,17,'US',us(512)), element(40,48,'DS','0.5\\0.5'),
+    element(40,256,'US',us(16)), element(40,257,'US',us(16)), element(40,258,'US',us(15)),
+    element(40,259,'US',us(0)), element(0x7fe0,16,'OW',payload),
+  ]);
+}
+
+test('SBI channel 4 remains readable after packing, re-packing and restoration', async () => {
+  const { packFile, repackFile, restoreOriginal } = await import('../src/compression.js');
+  const raw = syntheticSbi();
+  const file = new File([raw],'test.dcm');
+  const m = await indexDicom(file);
+  assert.equal(m.kind,'sbiCT');
+  assert.equal(m.rows,512);
+  assert.equal('bytes' in m,false);
+  let record = await packFile(file,m,'medium');
+  for (const mode of ['strong','full']) {
+    const frame = await readFrame(record.file,record.image,0);
+    const pixels = new DataView(frame.bytes.buffer);
+    assert.equal(pixels.getInt16(0,true),-1024);
+    assert.equal(pixels.getInt16(2*(256*512+200),true),476);
+    assert.equal(pixels.getInt16(2*(256*512+420),true),-1024);
+    record = await repackFile(record.file,record.image,mode);
+  }
+  assert.deepEqual(Buffer.from(await (await restoreOriginal(record.file,record.image)).arrayBuffer()),raw);
+  raw.writeUInt32LE(62,raw.length-8192+4);
+  assert.equal((await indexDicom(new File([raw],'test.dcm'))).kind,'sbi');
+});
+
+test('SBI rejects overflows and truncated escapes, and expands runs inside literals', async () => {
+  const { decodeSbi } = await import('../src/sbi.js');
+  const packed = Buffer.from([0x5a,0xa5,255,0,1, ...Array(1023).fill([0xa5,255,0]).flat()]);
+  // 255 output zeros followed by a delta and 1023 complete runs.
+  const frame = decodeSbi(packed);
+  assert.equal(new DataView(frame.buffer).getInt16(510,true),-1023);
+  for (const bad of [[0xa5],[0x5a,0],[255],[0x5a,0,16],[...packed,0],packed.subarray(0,-3)]) {
+    assert.throws(() => decodeSbi(bad),/SBI/);
+  }
+});

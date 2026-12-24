@@ -9,8 +9,9 @@
 <p id="cache-info"></p><p id="storage-info"></p>
 <small>Velikost kopií bez indexu. Změnu komprese najdete u uložené studie.</small>
 </details><p id="status" role="status">Načítání…</p><div id="importing" hidden><progress id="progress"></progress> <button id="stop" class="quiet">Zastavit</button></div><div id="studies"></div></aside>
-<section class="viewer"><div id="spectral" hidden><h2>Spektrální data CT (SBI)</h2><p>Tyto soubory slouží k výpočtu snímků. Při přímém zobrazení vypadají jako šum. Pro rekonstrukci je potřeba kompatibilní software pro spektrální CT.</p><p id="alternative"></p><button id="open-series">Otevřít řezy ze stejné studie</button></div><div id="empty"><h2>Vyberte snímky</h2><p>Přetáhněte sem soubory DICOM, archiv ZIP nebo celou složku včetně podsložek. Zůstanou v tomto prohlížeči, dokud je nesmažete.</p><label class="upload">Vybrat soubory<input class="files" type="file" multiple></label></div><div id="image-area" hidden><div class="toolbar">
+<section class="viewer"><div id="spectral" hidden><h2>Spektrální data CT (SBI)</h2><p>Tuto variantu SBI nelze bezpečně načíst. Může být nepodporovaná nebo poškozená. Zvolte běžné CT řezy.</p><p id="alternative"></p><button id="open-series">Otevřít řezy ze stejné studie</button></div><div id="empty"><h2>Vyberte snímky</h2><p>Přetáhněte sem soubory DICOM, archiv ZIP nebo celou složku včetně podsložek. Zůstanou v tomto prohlížeči, dokud je nesmažete.</p><label class="upload">Vybrat soubory<input class="files" type="file" multiple></label></div><div id="image-area" hidden><div class="toolbar">
 <div class="tools">
+  <strong class="sbi-warning" hidden>SBI · experimentální CT · pouze pro orientaci</strong>
   <button id="previous" aria-label="Předchozí snímek">←</button><span id="position"></span><button id="next" aria-label="Další snímek">→</button>
   <label class="zoom">Zvětšení <input id="zoom" type="range" min="25" max="500" step="5" value="100"></label>
   <button id="fit" title="Vycentrovat a obnovit orientaci (0)">Přizpůsobit</button>
@@ -43,7 +44,7 @@
 </div>
 </div>
 <dialog id="volume" aria-labelledby="volume-title">
-  <div class="tools"><h2 id="volume-title">3D · Objem série</h2><small id="grid3"></small><button id="close-volume" autofocus>Zpět na 2D</button></div>
+  <div class="tools"><h2 id="volume-title">3D · Objem série</h2><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><small id="grid3"></small><button id="close-volume" autofocus>Zpět na 2D</button></div>
   <p id="volume-info" role="status"></p>
   <div class="scene">
     <div><canvas id="projection" tabindex="0" hidden aria-label="3D náhled série"></canvas></div>
@@ -74,7 +75,7 @@
   </div>
 </dialog>
 <dialog id="planes" aria-labelledby="plane-title">
-  <div class="tools"><h2 id="plane-title">MPR · Tři roviny</h2><button id="close-planes" autofocus>Zpět na 2D</button></div>
+  <div class="tools"><h2 id="plane-title">MPR · Tři roviny</h2><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><button id="close-planes" autofocus>Zpět na 2D</button></div>
   <p id="plane-info" role="status"></p><div id="panels"></div>
 </dialog>
 <div class="canvas-wrap"><span id="orientation" hidden></span><canvas id="lens" width="168" height="168" hidden></canvas><article id="report" hidden></article><canvas title="Táhnutím posunete snímek, kolečkem procházíte sérii" id="canvas" aria-label="DICOM snímek"></canvas></div></div></section></main><script type="module" src="/src/main.js"></script></body></html>

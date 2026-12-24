@@ -1,3 +1,4 @@
+import { sbiChannel, decodeSbi } from './sbi.js';
 import { spatialTags } from './geometry.js';
 import dicomParser from 'dicom-parser';
 import { frameSize, unpackBlock } from './compression.js';
@@ -48,7 +49,22 @@ export async function parseDicom(file) {
   if (common.modality === 'CT') {
     if (imageType.some(part => part === 'SBI' || part.startsWith('SBI_')) ||
         (!imageType[2] && /^SBI\s*\(/i.test(common.seriesLabel))) {
-      return { ...common, kind: 'sbi', frames: 1 };
+      const pixels = dataset.elements.x7fe00010;
+      if (syntax === '1.2.840.10008.1.2.1' && /^Philips/i.test(dataset.string('x00080070') || '') &&
+          dataset.string('x00080016') === '1.2.840.10008.5.1.4.1.1.7' &&
+          dataset.uint16('x00280011') === 512 && dataset.uint16('x00280100') === 16 &&
+          dataset.string('x00280004') === 'MONOCHROME2' && numberValue(dataset,'x00280008',1) === 1 &&
+          pixels && !pixels.encapsulatedPixelData && pixels.dataOffset+pixels.length <= bytes.length) {
+        try {
+          const block = sbiChannel(bytes.subarray(pixels.dataOffset,pixels.dataOffset+pixels.length));
+          return { ...common, kind: 'sbiCT', spatial: spatialTags(dataset), frames: 1,
+            rows: 512, columns: 512, bitsAllocated: 16, bitsStored: 16, signed: true,
+            photometric: 'MONOCHROME2', rescaleType: 'HU', slope: 1, intercept: 0,
+            windowCenter: 400, windowWidth: 1800, bytes: decodeSbi(block), pixelOffset: 0,
+            channelOffset: pixels.dataOffset+156, channelLength: block.length };
+        } catch { /* Leave unverified containers in the existing information view. */ }
+      }
+      return { ...common, kind: 'sbi', frames: 1, checkedSbi: true };
     }
     if (imageType[2] === 'AXIAL') common.kind = 'axial';
     if (imageType[2] === 'MPR') common.kind = 'mpr';
@@ -224,6 +240,14 @@ export async function indexDicom(file) {
 
 export async function readFrame(file, image, frame) {
   if (!Number.isInteger(frame) || frame < 0 || frame >= image.frames) throw new Error('Požadovaný snímek neexistuje.');
+  if (image.kind === 'sbiCT') {
+    const start = image.channelOffset, end = start+image.channelLength;
+    const block = image.packing
+      ? (await unpackBlock(file,image,0,image.packing.originalSize)).subarray(start,end)
+      : new Uint8Array(await file.slice(start,end).arrayBuffer());
+    if (block.length !== image.channelLength) throw new Error('Neúplný blok SBI.');
+    return { ...image, bytes: decodeSbi(block) };
+  }
   if (image.fragments) {
     const { position, length } = image.fragments[frame];
     const data = new Uint8Array(await file.slice(position, position + length).arrayBuffer());

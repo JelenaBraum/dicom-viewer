@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layout, insert, renderer, interpolate, sampleLimit } from '../src/volume.js';
+import { layout, insert, renderer, interpolate, sampleLimit, averageSbi } from '../src/volume.js';
 
 test('bounded sampling preserves physical extent and reverses the sagittal stack', () => {
   const { size, extent, map } = layout([
@@ -53,4 +53,18 @@ test('trilinear reconstruction respects sample centres, boundaries and signed da
   assert.equal(interpolate(data,2,2,2,0.5,0.5,0.5),-1);
   assert.equal(interpolate(data,2,2,2,1,0,0.25),-6);
   assert.equal(interpolate(data,2,2,2,-1,3,1),8);
+});
+
+test('SBI reduction weights partial voxels, reverses slices and reads each plane once', async () => {
+  const axes = [0,1,2].map(source => ({ source, length:3, mm:1, step:source===2 ? -9 : 1 }));
+  const { map } = layout(axes,2);
+  const data = new Int16Array(8), calls = [];
+  await averageSbi(data,map,[3,3,3],async z => {
+    calls.push(z);
+    const bytes = new Uint8Array(18);
+    for (let i=0;i<9;i++) new DataView(bytes.buffer).setInt16(i*2,27*z+3*i-39,true);
+    return bytes;
+  });
+  assert.deepEqual(calls,[0,1,2]);
+  assert.deepEqual([...data],[10,14,22,26,-26,-22,-14,-10]);
 });

@@ -120,3 +120,50 @@ export function renderer({ data, size, extent, gain = 1, bias = 0 }, view, side)
   }
   return { rgba, row };
 }
+
+// Separable area resampling of signed, little-endian SBI channel 4.
+// Keep only one source slice and one accumulator, including at bin boundaries.
+export async function averageSbi(data, map, dimensions, read) {
+  const [xs,ys,zs] = map.map((axis,d) => axis.map(({ offset },i) => {
+    const n = dimensions[d], m = axis.length;
+    const start = i*n, end = start+n;
+    const parts = [];
+    for (let j=Math.floor(start/m); j*m<end; j++) {
+      parts.push({ index:j, weight:(Math.min(end,(j+1)*m)-Math.max(start,j*m))/n });
+    }
+    return { offset, parts };
+  }));
+  const plane = new Float64Array(xs.length*ys.length);
+  const sum = new Float64Array(plane.length);
+  const row = new Float64Array(xs.length);
+  let previous = -1;
+  for (const z of zs) {
+    sum.fill(0);
+    for (const { index, weight } of z.parts) {
+      if (index !== previous) {
+        const bytes = await read(index);
+        if (!bytes) return false;
+        const pixels = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+        plane.fill(0);
+        let y = 0;
+        for (const bin of ys) {
+          for (const source of bin.parts) {
+            const start = source.index*dimensions[0];
+            for (let x=0; x<xs.length; x++) {
+              let value = 0;
+              for (const part of xs[x].parts) value += part.weight*pixels.getInt16(2*(start+part.index),true);
+              row[x] = value;
+            }
+            for (let x=0; x<xs.length; x++) plane[y+x] += source.weight*row[x];
+          }
+          y += xs.length;
+        }
+        previous = index;
+      }
+      for (let i=0; i<sum.length; i++) sum[i] += weight*plane[i];
+    }
+    let i = 0;
+    for (const y of ys) for (const x of xs) data[z.offset+y.offset+x.offset] = Math.round(sum[i++]);
+  }
+  return true;
+}

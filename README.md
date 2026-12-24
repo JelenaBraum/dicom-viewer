@@ -76,7 +76,9 @@ U studie zvolte požadovaný režim a **Změnit kompresi**. Prohlížeč obnoví
 
 ### Spektrální CT
 
-Prohlížeč přednostně nabídne příčné řezy a rekonstrukce MPR. Soubory SBI obsahují podklady pro výpočet obrazů. Pokud máte pouze SBI, požádejte pracoviště o export běžných CT řezů nebo použijte kompatibilní software pro spektrální CT. Jiná série ze stejné studie může zobrazovat jinou oblast.
+Prohlížeč dává přednost běžným řezům CT. U podporované varianty Philips SBI 6.1 můžete v seznamu zvolit **SBI · experimentální CT**. Při prvním otevření se znovu prověří i dříve uložené soubory SBI. Počítejte s delším načítáním. Originální soubory zůstávají beze změny.
+
+Experimentální dekodér čte pouze kanál 4 ze šestikanálové varianty 6.1 s mřížkou 512 × 512. Výsledkem je obraz podobný CT, který lze prohlížet po řezech, v MPR i ve 3D. Nejde o diagnosticky ověřené hodnoty HU ani o výpočet spektrálních map. Ověření je omezené na dostupné série. Zkontrolujte výsledek proti odpovídajícímu běžnému CT. Neznámé nebo nečitelné varianty se zobrazí jako podklady bez obrazového náhledu.
 
 ### Omezení webové verze
 

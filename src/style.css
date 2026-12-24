@@ -93,3 +93,5 @@ header{flex-wrap:wrap;gap:8px}
 #surface-options button{margin-top:8px}
 #surface-options p{font-size:12px;line-height:1.45}
 #volume-controls label[hidden],#volume-controls button[hidden]{display:none}
+
+.sbi-warning{font-size:13px;color:#ffd392}

@@ -1,7 +1,7 @@
 import { geometry } from './geometry.js';
 import { decodeFrame } from './decoder.js';
 import { supportsCT } from './tones.js';
-import { layout, insert, sampleLimit } from './volume.js';
+import { layout, insert, sampleLimit, averageSbi } from './volume.js';
 
 const get = id => document.getElementById(id);
 const dialog = get('volume'), canvas = get('projection'), info = get('volume-info');
@@ -223,11 +223,24 @@ export async function openVolume(items, settings, profile) {
       get('grid3').textContent = (native && size.every((n,i) => n === grid.axes[i].length)
         ? 'Plné rozlišení' : 'Zmenšený náhled') + ' · ' + size.join(' × ');
       let count = 0;
-      for (const { index, offset } of map[2]) {
-        info.textContent = (ready ? 'Zpřesňuji objem' : 'Načítám náhled') + ' · ' + (++count) + ' / ' + map[2].length;
-        const frame = await decodeFrame({ item: grid.sorted[index], frame: 0 });
-        if (signal.aborted) return;
-        insert(data, map, frame, offset, low, width);
+      const average = native && image.kind === 'sbiCT' && size.some((n,i) => n < grid.axes[i].length);
+      const total = average ? grid.sorted.length : map[2].length;
+      const read = index => {
+        info.textContent = (ready ? 'Zpřesňuji objem' : 'Načítám náhled') + ' · ' + (++count) + ' / ' + total;
+        return decodeFrame({ item: grid.sorted[index], frame: 0 });
+      };
+      if (average) {
+        const dimensions = [image.columns,image.rows,grid.sorted.length];
+        if (!await averageSbi(data,map,dimensions,async index => {
+          const frame = await read(index);
+          return signal.aborted ? null : frame.bytes;
+        })) return;
+      } else {
+        for (const { index, offset } of map[2]) {
+          const frame = await read(index);
+          if (signal.aborted) return;
+          insert(data, map, frame, offset, low, width);
+        }
       }
       seed = point = null;
       ready = true;

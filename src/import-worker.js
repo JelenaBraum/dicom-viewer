@@ -1,12 +1,19 @@
 import dicomParser from 'dicom-parser';
 import { spatialTags } from './geometry.js';
 import { indexDicom } from './dicom.js';
-import { packFile, repackFile } from './compression.js';
+import { packFile, repackFile, restoreOriginal } from './compression.js';
 import { extractEntry, zipEntries } from './zip.js';
 
 let archive;
-self.onmessage = async ({ data: { file, mode, repack, zip, entry, header } }) => {
+self.onmessage = async ({ data: { file, mode, repack, zip, entry, header, legacySbi } }) => {
   try {
+    if (legacySbi) {
+      const original = await restoreOriginal(file, legacySbi);
+      const image = await indexDicom(original);
+      if (image.id !== legacySbi.id || !['sbi','sbiCT'].includes(image.kind)) throw new Error();
+      self.postMessage({ ...image, packing: legacySbi.packing });
+      return;
+    }
     if (header) {
       // Storage compression leaves the DICOM header intact.
       const bytes = new Uint8Array(await file.slice(0, header).arrayBuffer());

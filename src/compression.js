@@ -66,7 +66,7 @@ async function inflate(blob, size) {
 
 export async function packFile(file, image, mode) {
   if (mode === 'full' || !canCompress || image.fragments || image.directory) return { file, image };
-  const whole = image.report || image.kind === 'sbi';
+  const whole = image.report || image.kind === 'sbi' || image.kind === 'sbiCT';
   const size = whole ? file.size : frameSize(image);
   const start = whole ? 0 : image.pixelOffset;
   const parts = [file.slice(0, start)];
@@ -118,7 +118,7 @@ export async function unpackBlock(file, image, frame, size) {
 export async function restoreOriginal(file, image) {
   if (!image.packing) return file;
   const { originalSize, blocks } = image.packing;
-  const whole = image.report || image.kind === 'sbi';
+  const whole = image.report || image.kind === 'sbi' || image.kind === 'sbiCT';
   const size = whole ? originalSize : frameSize(image);
   let offset = whole ? 0 : image.pixelOffset;
   const parts = [file.slice(0, offset)];
