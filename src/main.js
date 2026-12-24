@@ -604,10 +604,23 @@ async function startDemo() {
       worker.onmessage = event => resolve(event.data);
       worker.onerror = worker.onmessageerror = reject;
     });
-    items.push(...data);
+    items.push(...data.items);
     renderList();
+    const { size, rgba } = data.portrait;
+    const portrait = document.createElement('canvas');
+    portrait.width = portrait.height = size;
+    portrait.className = 'portrait';
+    portrait.setAttribute('role', 'img');
+    portrait.setAttribute('aria-label', 'Fifinka s přimhouřenýma očima, křivými zuby a beruškou v čupřině');
+    portrait.getContext('2d').putImageData(new ImageData(rgba, size, size), 0, 0);
+    const details = document.createElement('details');
+    details.open = window.matchMedia('(min-width: 701px) and (min-height: 760px)').matches;
+    const summary = document.createElement('summary');
+    summary.textContent = 'Barevný model';
+    details.append(summary, portrait);
+    $('studies').append(details);
     select(firstGroup, null, { item: items[54], frame: 0 });
-    status('Přepínejte série na stejném řezu. V CT zkuste Kosti, Měkké tkáně a 3D → Povrch. V MR porovnejte tuk pod kůží a tekutinu v očích. Kontrast je simulovaný.');
+    status('Přepínejte série na stejném řezu. V CT zkuste Kosti, Měkké tkáně a 3D → Povrch. V MR porovnejte tuk a tekutinu v břiše. Kontrast je simulovaný.');
   } catch {
     status('Ukázku se nepodařilo otevřít. Zkuste obnovit stránku.');
   } finally { worker?.terminate(); }

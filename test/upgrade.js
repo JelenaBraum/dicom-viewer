@@ -191,6 +191,10 @@ async function check(context) {
   await next.click('#demo');
   await next.waitForURL('**/?mode=demo');
   await position(next, '55 / 109');
+  await next.locator('#studies details').evaluate(el => { el.open = true; });
+  await next.locator('.portrait').waitFor();
+  await next.locator('#studies summary').click();
+  assert.equal(await next.locator('.portrait').isVisible(), false);
   assert.equal(await next.locator('.study').count(), 1);
   await next.click('#next');
   await position(next, '56 / 109');
