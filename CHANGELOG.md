@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.2] - 2026-12-24
+
+### Added
+
+- Offer a discreet, optional link to support development in the viewer and repository.
+
 ## Deployment changes — 2026-12-24
 
 - Separate development previews from the stable GitHub Pages site. Label preview builds and use a separate browser origin. Publishing production now requires an explicit stable tag selected from main history. This does not change the released viewer.

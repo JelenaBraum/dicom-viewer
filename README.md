@@ -13,6 +13,8 @@ Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu D
 
 Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Uloží je do místního úložiště (IndexedDB). Pro odstranění kopií zavřete ostatní karty s aplikací, v poslední klikněte na **Smazat vše** a potvrďte. Originály na disku zůstanou beze změny.
 
+Pokud vám prohlížeč pomohl, můžete [podpořit jeho další vývoj](https://buymeacoffee.com/jelenabraum). Příspěvek je dobrovolný a nemá vliv na používání aplikace.
+
 Snímek posunete tažením myší nebo prstem. Posuvníkem **Zvětšení** přiblížíte oblast uprostřed obrazu. Tlačítko **Přizpůsobit** vrátí celý snímek do středu a upraví jeho velikost podle okna.
 
 ### Ovládání obrazu

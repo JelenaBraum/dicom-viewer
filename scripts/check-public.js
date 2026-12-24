@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = new URL('../', import.meta.url);
 const allowed = [
   /^(?:\.gitignore|\.gitattributes|LICENSE|README\.md|AGENTS\.md|CHANGELOG\.md|package(?:-lock)?\.json|vite\.config\.js|index\.html)$/,
-  /^\.github\/(?:CODEOWNERS|workflows\/[a-zA-Z0-9_-]+\.yml)$/,
+  /^\.github\/(?:CODEOWNERS|FUNDING\.yml|workflows\/[a-zA-Z0-9_-]+\.yml)$/,
   /^docs\/decisions\/\d{4} [\w -]+\.md$/,
   /^docs\/self-hosting\.md$/,
   /^(?:src|scripts|test)\/[a-zA-Z0-9_.-]+\.(?:js|css|py|cmd|sh)$/,
