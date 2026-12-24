@@ -37,14 +37,15 @@ const cases = Array.from({ length: 256 }, (_, mask) => {
 });
 
 // Filter connected regions before smoothing. Never change the source volume.
-export function segment({ data, size }, { threshold, upper, crop, clean, seed, smooth }) {
+export function segment({ data, size, gain = 1, bias = 0, extent = size }, { threshold, upper, crop, clean, seed, smooth }) {
   const [nx,ny,nz] = size, slice = nx*ny;
   const field = new Uint8Array(data.length);
   const bounds = crop.map((p,i) => Math.round(size[i>>1]*p/100));
   for (let z=bounds[4]; z<bounds[5]; z++) for (let y=bounds[2]; y<bounds[3]; y++) {
     for (let x=bounds[0]; x<bounds[1]; x++) {
       const i = x+y*nx+z*slice;
-      if (data[i]>threshold && data[i]<=upper) field[i] = 255;
+      const value = data[i]*gain+bias;
+      if (value>threshold && (upper===255 || value<=upper)) field[i] = 255;
     }
   }
   if (clean || seed != null) {
@@ -65,13 +66,30 @@ export function segment({ data, size }, { threshold, upper, crop, clean, seed, s
     }
     for (let i=0; i<field.length; i++) field[i] = field[i] === 1 ? 255 : 0;
   }
-  // Separable binomial blur with zero padding.
+  // Keep the continuous threshold crossing within each edge. Excluded
+  // components and cropped voxels must stay outside the surface.
+  if (data.BYTES_PER_ELEMENT > 1) {
+    for (let z=bounds[4]; z<bounds[5]; z++) for (let y=bounds[2]; y<bounds[3]; y++) {
+      for (let x=bounds[0]; x<bounds[1]; x++) {
+        const i = x+y*nx+z*slice, value = data[i]*gain+bias;
+        const margin = Math.min(value-threshold, upper===255 ? Infinity : upper-value);
+        if (!field[i] && margin >= 0) continue;
+        field[i] = Math.max(0, Math.min(255, Math.round(127.5+margin*3)));
+      }
+    }
+  }
+  // Soften the densely sampled directions more than the thick-slice axis.
+  const pitch = extent.map((mm,i) => mm/size[i]);
+  const finest = Math.min(...pitch);
+  const filters = [[1,nx],[nx,ny],[slice,nz]].map(([step,n],i) =>
+    [step,n,Math.max(0.06,0.25*finest/pitch[i])]);
   let src = field, dst = smooth ? new Uint8Array(data.length) : null;
   for (let pass=0; pass<smooth; pass++) {
-    for (const [step,n] of [[1,nx],[nx,ny],[slice,nz]]) {
+    for (const [step,n,weight] of filters) {
       for (let i=0; i<src.length; i++) {
         const k = Math.floor(i/step)%n;
-        dst[i] = (2*src[i] + (k ? src[i-step] : 0) + (k+1<n ? src[i+step] : 0) + 2)>>2;
+        const neighbors = (k ? src[i-step] : 0) + (k+1<n ? src[i+step] : 0);
+        dst[i] = Math.round(src[i]+weight*(neighbors-2*src[i]));
       }
       [src,dst] = [dst,src];
     }
@@ -126,7 +144,7 @@ export function mesh(volume, options) {
         norm = Math.sqrt(norm) || 1;
         for (let d=3; d<6; d++) vertices[e*6+d] /= norm;
       }
-      if (count >= 3000000) throw new Error('Model je příliš složitý. Zmenšete výřez nebo zvyšte práh.');
+      if (count >= 7500000) throw new Error('Model je příliš složitý. Zmenšete výřez nebo zvyšte práh.');
       if (count%12288===0) { chunk = new Float32Array(12288*6); chunks.push(chunk); }
       for (let d=0; d<6; d++) chunk[(count%12288)*6+d] = vertices[e*6+d];
       count++;
@@ -136,7 +154,7 @@ export function mesh(volume, options) {
 }
 
 export function project(model, volume, view, side) {
-  const { extent, size } = volume;
+  const { extent, size, gain = 1, bias = 0 } = volume;
   const { yaw, pitch, zoom, color } = view;
   const [r,g,b] = { ivory:[255,220,178], ice:[132,221,255], gray:[238,241,245], copper:[255,145,98] }[color];
   const c=Math.cos(yaw), s=Math.sin(yaw), a=Math.cos(pitch), h=Math.sin(pitch);
@@ -153,8 +171,11 @@ export function project(model, volume, view, side) {
       v[q+1] = side/2+scale*(h*m+a*z);
       v[q+2] = a*m-h*z;
       const u=data[p+3], w=data[p+4], l=data[p+5], n=-s*u+c*w;
-      const light = Math.max(0,-0.36*(c*u+s*w)-0.43*(h*n+a*l)-0.82*(a*n-h*l));
-      v[q+3] = 0.19+0.78*light+0.17*light**18;
+      const horizontal=c*u+s*w, vertical=h*n+a*l, facing=h*l-a*n;
+      const key = Math.max(0,-0.38*horizontal-0.48*vertical+0.79*facing);
+      const fill = Math.max(0,0.8*horizontal-0.2*vertical+0.45*facing);
+      const highlight = Math.max(0,-0.2*horizontal-0.25*vertical+0.945*facing);
+      v[q+3] = 0.16+0.70*key+0.19*fill+0.13*highlight**20;
     }
     const ax=v[4]-v[0], ay=v[5]-v[1], bx=v[8]-v[0], by=v[9]-v[1];
     const det = ax*by-ay*bx;
@@ -182,7 +203,8 @@ export function project(model, volume, view, side) {
     for (let k=z-2;k<=z+2;k++) for (let l=y-2;l<=y+2;l++) for (let m=x-2;m<=x+2;m++) {
       if ([m,l,k].some((q,f) => q<view.crop[2*f]*size[f]/100 || q>=view.crop[2*f+1]*size[f]/100)) continue;
       const p=m+size[0]*(l+size[1]*k);
-      if (volume.data[p]<=view.threshold || volume.data[p]>view.upper) continue;
+      const value = volume.data[p]*gain+bias;
+      if (value<=view.threshold || (view.upper!==255 && value>view.upper)) continue;
       const delta=[m,l,k].reduce((sum,q,f) => sum+((q+0.5-size[f]/2)*extent[f]/size[f]-point[f])**2,0);
       if (delta<dist) { best=p; dist=delta; }
     }

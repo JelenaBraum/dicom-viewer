@@ -36,3 +36,11 @@ test('surface interpolation responds to smoothing and empty selections', () => {
   assert.equal(mesh(volume,{ ...view, threshold:253 }).count,0);
   assert.ok(soft.chunks[0].every(Number.isFinite));
 });
+
+test('raw CT threshold uses the intercept and retains sub-window differences', () => {
+  const raw = { size:[3,1,1], extent:[3,1,1], data:Uint16Array.of(1024,1249,1250),
+    gain:255/2500, bias:-24*255/2500 };
+  const field = segment(raw,{ ...view, threshold:125, clean:false });
+  assert.ok(field[0]<128);
+  assert.ok(field[1]<128 && field[2]>=128);
+});

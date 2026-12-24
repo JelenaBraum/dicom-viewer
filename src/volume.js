@@ -14,11 +14,27 @@ export function layout(axes, limit) {
   return { size, map, extent: axes.map(a => a.length * a.mm) };
 }
 
+// The final grid is limited by total samples, not the longest axis.
+// Keep thin stacks at native resolution whenever the memory profile permits.
+export function sampleLimit(axes, profile) {
+  const budget = { low: 4, balanced: 28, high: 56 }[profile] * 1024 ** 2;
+  let lo = 1, hi = Math.max(...axes.map(a => a.length));
+  while (lo < hi) {
+    const mid = Math.ceil((lo+hi)/2);
+    if (axes.reduce((n,a) => n*Math.min(mid,a.length),1) <= budget) lo = mid;
+    else hi = mid-1;
+  }
+  return lo;
+}
+
 export function insert(data, map, frame, offset, low, width) {
+  const raw = data.BYTES_PER_ELEMENT === 2;
+  const source = raw ? { ...frame, slope: 1, intercept: 0 } : frame;
   for (const y of map[1]) {
     const row = y.index * frame.columns;
     for (const x of map[0]) {
-      data[offset + y.offset + x.offset] = (pixelValue(frame, row+x.index) - low) * 255 / width;
+      const value = pixelValue(source, row+x.index);
+      data[offset + y.offset + x.offset] = raw ? value : (value - low) * 255 / width;
     }
   }
 }
@@ -27,7 +43,20 @@ const colors = { ivory: [255,213,159], ice: [111,212,255], gray: [235,239,243], 
 
 // Orthographic front-to-back compositing. Intersect each ray with the six
 // clipping planes in millimetres before converting to voxel coordinates.
-export function renderer({ data, size, extent }, view, side) {
+export function interpolate(data, nx, ny, nz, x, y, z) {
+  x = Math.max(0, Math.min(nx-1, x));
+  y = Math.max(0, Math.min(ny-1, y));
+  z = Math.max(0, Math.min(nz-1, z));
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z);
+  const p = i+nx*(j+ny*k);
+  const a = i+1<nx ? 1 : 0, b = j+1<ny ? nx : 0, c = k+1<nz ? nx*ny : 0;
+  x -= i; y -= j; z -= k;
+  const u = (data[p]*(1-x)+data[p+a]*x)*(1-y)+(data[p+b]*(1-x)+data[p+b+a]*x)*y;
+  const v = (data[p+c]*(1-x)+data[p+c+a]*x)*(1-y)+(data[p+c+b]*(1-x)+data[p+c+b+a]*x)*y;
+  return u*(1-z)+v*z;
+}
+
+export function renderer({ data, size, extent, gain = 1, bias = 0 }, view, side) {
   const { yaw, pitch, zoom, threshold, opacity, color, crop } = view;
   const [nx,ny,nz] = size;
   const scale = size.map((v,i) => v / extent[i]);
@@ -40,6 +69,8 @@ export function renderer({ data, size, extent }, view, side) {
   const [dx,dy,dz] = direction.map((v,i) => v*step*scale[i]);
   const [r,g,blue] = colors[color];
   const rgba = new Uint8ClampedArray(side*side*4);
+  const fine = side > 144;
+  const sample = (x,y,z) => interpolate(data,nx,ny,nz,x-0.5,y-0.5,z-0.5);
   const alpha = Float32Array.from({ length: 256 }, (_,v) =>
     1 - Math.exp(-Math.max(0,v-threshold) * opacity * step / 9000));
   const origin = [0,0,0];
@@ -67,14 +98,15 @@ export function renderer({ data, size, extent }, view, side) {
       for (let h=0; h<count && remain>0.008 && start+h*step<end; h++, x+=dx,y+=dy,z+=dz) {
         const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
         if (ix<0 || iy<0 || iz<0 || ix>=nx || iy>=ny || iz>=nz) continue;
-        const p = ix+nx*(iy+ny*iz), value = data[p];
+        const p = ix+nx*(iy+ny*iz);
+        const value = Math.min(255, (fine ? sample(x,y,z) : data[p])*gain+bias);
         if (value <= threshold) continue;
-        const gx = ((ix ? data[p-1] : value)-(ix+1<nx ? data[p+1] : value))*scale[0];
-        const gy = ((iy ? data[p-nx] : value)-(iy+1<ny ? data[p+nx] : value))*scale[1];
-        const gz = ((iz ? data[p-nx*ny] : value)-(iz+1<nz ? data[p+nx*ny] : value))*scale[2];
+        const gx = (sample(x-1,y,z)-sample(x+1,y,z))*scale[0]*gain;
+        const gy = (sample(x,y-1,z)-sample(x,y+1,z))*scale[1]*gain;
+        const gz = (sample(x,y,z-1)-sample(x,y,z+1))*scale[2]*gain;
         const diffuse = Math.max(0,-(gx*direction[0]+gy*direction[1]+gz*direction[2]) /
           Math.sqrt(1+gx*gx+gy*gy+gz*gz));
-        const weight = remain*alpha[value];
+        const weight = remain*alpha[Math.round(value)];
         light += weight * (0.32+0.85*diffuse) * (0.55+value/450);
         remain -= weight;
       }

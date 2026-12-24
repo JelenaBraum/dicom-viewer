@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-24
+
+### Changed
+
+- Use native CT and MR samples for the refined 3D grid, applying rescale and window settings at render time. Display grid dimensions and indicate downsampling.
+- Allocate the grid by total voxel count. Use trilinear interpolation and physical gradients for volume shading.
+- Locate surface crossings from intensity differences, adapt smoothing to slice spacing and add fill lighting and highlights.
+
 ## [0.11.0] - 2026-12-24
 
 ### Added

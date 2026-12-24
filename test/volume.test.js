@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layout, insert, renderer } from '../src/volume.js';
+import { layout, insert, renderer, interpolate, sampleLimit } from '../src/volume.js';
 
 test('bounded sampling preserves physical extent and reverses the sagittal stack', () => {
   const { size, extent, map } = layout([
@@ -34,4 +34,23 @@ test('asymmetric phantom rotates, clips, changes opacity and disappears above th
   assert.notDeepEqual(draw({ opacity: 10 }), full);
   assert.ok(!draw({ threshold: 210 }).some(Boolean));
   assert.ok(!draw({ crop: [50,100,0,100,0,100] }).some(Boolean));
+});
+
+test('native grid follows the profile budget and preserves adjacent 12-bit samples', () => {
+  const axes = [512,512,80].map(length => ({ length }));
+  assert.equal(sampleLimit(axes,'balanced'),512);
+  const limit = sampleLimit(axes,'low');
+  assert.ok(limit*limit*80 <= 4*1024**2 && (limit+1)**2*80 > 4*1024**2);
+  const data = new Uint16Array(2);
+  const map = [[{ index:0, offset:0 },{ index:1, offset:1 }],[{ index:0, offset:0 }]];
+  insert(data,map,{ columns:2, bitsAllocated:16, bitsStored:12, pixelOffset:0,
+    bytes:Uint8Array.of(0,4,1,4), slope:1, intercept:-1024 },0,-1000,2500);
+  assert.deepEqual([...data],[1024,1025]);
+});
+
+test('trilinear reconstruction respects sample centres, boundaries and signed data', () => {
+  const data = Int16Array.of(-12,-10,-8,-6,4,6,8,10);
+  assert.equal(interpolate(data,2,2,2,0.5,0.5,0.5),-1);
+  assert.equal(interpolate(data,2,2,2,1,0,0.25),-6);
+  assert.equal(interpolate(data,2,2,2,-1,3,1),8);
 });

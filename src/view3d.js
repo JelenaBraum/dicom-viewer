@@ -1,7 +1,7 @@
 import { geometry } from './geometry.js';
 import { decodeFrame } from './decoder.js';
 import { supportsCT } from './tones.js';
-import { layout, insert } from './volume.js';
+import { layout, insert, sampleLimit } from './volume.js';
 
 const get = id => document.getElementById(id);
 const dialog = get('volume'), canvas = get('projection'), info = get('volume-info');
@@ -21,13 +21,14 @@ get('close-volume').onclick = () => dialog.close();
 
 export async function openVolume(items, settings, profile) {
   release();
+  get('grid3').textContent = '';
   dialog.showModal();
   const controller = session = new AbortController();
   const { signal } = controller;
   const on = (el, type, fn) => el.addEventListener(type, fn, { signal });
   const image = items[0].image;
   const ct = supportsCT(image);
-  const [limit, resolution] = { low: [144,320], balanced: [256,512], high: [384,720] }[profile];
+  const resolution = { low: 320, balanced: 512, high: 720 }[profile];
   let grid;
   try {
     grid = geometry(items, 1024);
@@ -213,9 +214,14 @@ export async function openVolume(items, settings, profile) {
     });
     const low = ct ? -1000 : settings.center-settings.width/2;
     const width = ct ? 2500 : settings.width;
-    for (const cap of [56,limit]) {
+    const limit = sampleLimit(grid.axes, profile);
+    const Raw = image.signed ? Int16Array : Uint16Array;
+    for (const cap of limit > 56 ? [56,limit] : [limit]) {
       const { size, map, extent } = layout(grid.axes, cap);
-      const data = new Uint8ClampedArray(size[0]*size[1]*size[2]);
+      const native = cap === limit;
+      const data = new (native ? Raw : Uint8ClampedArray)(size[0]*size[1]*size[2]);
+      get('grid3').textContent = (native && size.every((n,i) => n === grid.axes[i].length)
+        ? 'Plné rozlišení' : 'Zmenšený náhled') + ' · ' + size.join(' × ');
       let count = 0;
       for (const { index, offset } of map[2]) {
         info.textContent = (ready ? 'Zpřesňuji objem' : 'Načítám náhled') + ' · ' + (++count) + ' / ' + map[2].length;
@@ -227,7 +233,8 @@ export async function openVolume(items, settings, profile) {
       ready = true;
       complete = cap === limit;
       get('volume-controls').disabled = false;
-      refresh({ data, size, extent });
+      refresh({ data, size, extent, gain: native ? image.slope*255/width : 1,
+        bias: native ? (image.intercept-low)*255/width : 0 });
     }
   } catch { failed(); }
 }
