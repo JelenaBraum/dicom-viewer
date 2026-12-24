@@ -81,8 +81,15 @@ header{flex-wrap:wrap;gap:8px}
 #projection:active{cursor:grabbing}
 #volume-controls{border:0;background:#14202b;padding:12px;overflow:auto;min-width:0;margin:0;border-radius:8px}
 #volume-controls label{display:grid;grid-template-columns:90px 1fr 30px;align-items:center;margin:10px 0;gap:5px}
-#volume-controls input{min-width:0;width:100%;accent-color:#47c7b1}
+#volume-controls input[type=range]{min-width:0;width:100%;accent-color:#47c7b1}
 #volume-controls output{text-align:right;font-variant-numeric:tabular-nums}
 #volume-controls button,#volume-controls select{padding:7px;border-radius:5px}
 #volume-controls h3{margin:18px 0 8px;color:#8ce4d6;font-size:13px}
 @media(max-width:720px){.scene{grid-template-columns:1fr;grid-template-rows:52% minmax(0,1fr)}#volume{padding:8px}}
+
+.model-mode{margin-top:12px}
+#surface-options{border-block:1px solid #375363;padding:5px 0}
+#surface-options label[for]{display:inline}
+#surface-options button{margin-top:8px}
+#surface-options p{font-size:12px;line-height:1.45}
+#volume-controls label[hidden],#volume-controls button[hidden]{display:none}

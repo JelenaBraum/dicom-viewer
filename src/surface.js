@@ -1,0 +1,192 @@
+// Marching Cubes. Trace the contours on each cube face once for all 256
+// cases. On ambiguous faces keep diagonally touching foreground separate.
+const corners = Array.from({ length: 8 }, (_, i) => [i&1, (i>>1)&1, i>>2]);
+const edges = [];
+for (let i=0; i<8; i++) for (const bit of [1,2,4]) if (!(i&bit)) edges.push([i,i+bit]);
+const faces = [[0,1,3,2],[4,5,7,6],[0,1,5,4],[2,3,7,6],[0,2,6,4],[1,3,7,5]];
+const cases = Array.from({ length: 256 }, (_, mask) => {
+  const links = edges.map(() => []);
+  function connect(a,b) { links[a].push(b); links[b].push(a); }
+  for (const face of faces) {
+    const cuts = [];
+    face.forEach((v,i) => {
+      const w = face[(i+1)%4];
+      if (!!(mask & (1<<v)) !== !!(mask & (1<<w)))
+        cuts.push(edges.findIndex(e => e.includes(v) && e.includes(w)));
+    });
+    if (cuts.length === 4) {
+      if (mask & (1<<face[0])) cuts.unshift(cuts.pop());
+      connect(cuts[2],cuts[3]);
+    }
+    if (cuts.length) connect(cuts[0],cuts[1]);
+  }
+  const triangles = [], used = new Set();
+  for (let first=0; first<12; first++) {
+    if (!links[first].length || used.has(first)) continue;
+    let prev = first, cur = links[first][0];
+    used.add(first);
+    while (cur !== first) {
+      used.add(cur);
+      const next = links[cur].find(e => e !== prev);
+      if (next !== first) triangles.push(first,cur,next);
+      prev = cur;
+      cur = next;
+    }
+  }
+  return triangles;
+});
+
+// Filter connected regions before smoothing. Never change the source volume.
+export function segment({ data, size }, { threshold, upper, crop, clean, seed, smooth }) {
+  const [nx,ny,nz] = size, slice = nx*ny;
+  const field = new Uint8Array(data.length);
+  const bounds = crop.map((p,i) => Math.round(size[i>>1]*p/100));
+  for (let z=bounds[4]; z<bounds[5]; z++) for (let y=bounds[2]; y<bounds[3]; y++) {
+    for (let x=bounds[0]; x<bounds[1]; x++) {
+      const i = x+y*nx+z*slice;
+      if (data[i]>threshold && data[i]<=upper) field[i] = 255;
+    }
+  }
+  if (clean || seed != null) {
+    const work = new Uint32Array(data.length);
+    for (let i=0; i<data.length; i++) {
+      if (field[i] !== 255 || (seed != null && i !== seed)) continue;
+      let tail = 1;
+      field[i] = 1;
+      work[0] = i;
+      for (let j=0; j<tail; j++) {
+        const p = work[j], x = p%nx, y = Math.floor(p/nx)%ny;
+        for (const q of [x ? p-1 : -1,x+1<nx ? p+1 : -1,y ? p-nx : -1,y+1<ny ? p+nx : -1,p-slice,p+slice]) {
+          if (field[q] === 255) { field[q] = 1; work[tail++] = q; }
+        }
+      }
+      if (seed == null && tail<64) for (let j=0; j<tail; j++) field[work[j]] = 0;
+      if (seed != null) break;
+    }
+    for (let i=0; i<field.length; i++) field[i] = field[i] === 1 ? 255 : 0;
+  }
+  // Separable binomial blur with zero padding.
+  let src = field, dst = smooth ? new Uint8Array(data.length) : null;
+  for (let pass=0; pass<smooth; pass++) {
+    for (const [step,n] of [[1,nx],[nx,ny],[slice,nz]]) {
+      for (let i=0; i<src.length; i++) {
+        const k = Math.floor(i/step)%n;
+        dst[i] = (2*src[i] + (k ? src[i-step] : 0) + (k+1<n ? src[i+step] : 0) + 2)>>2;
+      }
+      [src,dst] = [dst,src];
+    }
+  }
+  return src;
+}
+
+export function mesh(volume, options) {
+  const { size, extent } = volume;
+  const [nx,ny,nz] = size, slice = nx*ny;
+  const field = segment(volume, options);
+  const pitch = extent.map((v,i) => v/size[i]);
+  const offsets = corners.map(([x,y,z]) => x+y*nx+z*slice);
+  const chunks = [];
+  let chunk, count = 0;
+  const step = [1,nx,slice];
+  const vertices = new Float32Array(12*6);
+  const origin = [0,0,0];
+  const at = (x,y,z) => x<0 || y<0 || z<0 || x>=nx || y>=ny || z>=nz ? 0 : field[x+y*nx+z*slice];
+  for (let z=-1; z<nz; z++) for (let y=-1; y<ny; y++) for (let x=-1; x<nx; x++) {
+    const base = x+y*nx+z*slice;
+    const inside = x>=0 && y>=0 && z>=0 && x+1<nx && y+1<ny && z+1<nz;
+    let mask = 0;
+    for (let k=0; k<8; k++) {
+      const v = inside ? field[base+offsets[k]] : at(x+(k&1),y+((k>>1)&1),z+(k>>2));
+      if (v>=128) mask |= 1<<k;
+    }
+    if (!mask || mask===255) continue;
+    origin[0]=x; origin[1]=y; origin[2]=z;
+    let seen = 0;
+    for (const e of cases[mask]) {
+      if (!(seen & (1<<e))) {
+        seen |= 1<<e;
+        const [i,j] = edges[e], a = corners[i], b = corners[j];
+        const va = at(x+a[0],y+a[1],z+a[2]), vb = at(x+b[0],y+b[1],z+b[2]);
+        const t = (127.5-va)/(vb-va);
+        let norm = 0;
+        for (let d=0; d<3; d++) {
+          vertices[e*6+d] = (origin[d]+a[d]+t*(b[d]-a[d])+0.5-size[d]/2)*pitch[d];
+          const gradient = (k,c) => {
+            const p = base+offsets[k], coord = origin[d]+c[d];
+            if (!inside) {
+              const u=x+c[0], v=y+c[1], w=z+c[2];
+              return at(u-(d===0),v-(d===1),w-(d===2))-at(u+(d===0),v+(d===1),w+(d===2));
+            }
+            return (coord ? field[p-step[d]] : 0)-(coord+1<size[d] ? field[p+step[d]] : 0);
+          };
+          const g = ((1-t)*gradient(i,a)+t*gradient(j,b))/pitch[d];
+          vertices[e*6+3+d] = g;
+          norm += g*g;
+        }
+        norm = Math.sqrt(norm) || 1;
+        for (let d=3; d<6; d++) vertices[e*6+d] /= norm;
+      }
+      if (count >= 3000000) throw new Error('Model je příliš složitý. Zmenšete výřez nebo zvyšte práh.');
+      if (count%12288===0) { chunk = new Float32Array(12288*6); chunks.push(chunk); }
+      for (let d=0; d<6; d++) chunk[(count%12288)*6+d] = vertices[e*6+d];
+      count++;
+    }
+  }
+  return { chunks, count };
+}
+
+export function project(model, volume, view, side) {
+  const { extent, size } = volume;
+  const { yaw, pitch, zoom, color } = view;
+  const [r,g,b] = { ivory:[255,220,178], ice:[132,221,255], gray:[238,241,245], copper:[255,145,98] }[color];
+  const c=Math.cos(yaw), s=Math.sin(yaw), a=Math.cos(pitch), h=Math.sin(pitch);
+  const scale = side*zoom/Math.hypot(...extent);
+  const depth = new Float32Array(side*side).fill(Infinity);
+  const rgba = new Uint8ClampedArray(side*side*4);
+  const v = new Float32Array(12);
+  for (let k=0; k<model.count; k+=3) {
+    const data = model.chunks[Math.floor(k/12288)];
+    for (let j=0; j<3; j++) {
+      const p = (k%12288+j)*6, q = j*4;
+      const x=data[p], y=data[p+1], z=data[p+2], m=-s*x+c*y;
+      v[q] = side/2+scale*(c*x+s*y);
+      v[q+1] = side/2+scale*(h*m+a*z);
+      v[q+2] = a*m-h*z;
+      const u=data[p+3], w=data[p+4], l=data[p+5], n=-s*u+c*w;
+      const light = Math.max(0,-0.36*(c*u+s*w)-0.43*(h*n+a*l)-0.82*(a*n-h*l));
+      v[q+3] = 0.19+0.78*light+0.17*light**18;
+    }
+    const ax=v[4]-v[0], ay=v[5]-v[1], bx=v[8]-v[0], by=v[9]-v[1];
+    const det = ax*by-ay*bx;
+    if (Math.abs(det)<1e-8) continue;
+    const x0=Math.max(0,Math.floor(Math.min(v[0],v[4],v[8]))), x1=Math.min(side,Math.ceil(Math.max(v[0],v[4],v[8])));
+    const y0=Math.max(0,Math.floor(Math.min(v[1],v[5],v[9]))), y1=Math.min(side,Math.ceil(Math.max(v[1],v[5],v[9])));
+    for (let y=y0; y<y1; y++) for (let x=x0; x<x1; x++) {
+      const dx=x+0.5-v[0], dy=y+0.5-v[1];
+      const u=(dx*by-dy*bx)/det, w=(dy*ax-dx*ay)/det, t=1-u-w;
+      if (u<0 || w<0 || t<0) continue;
+      const d=t*v[2]+u*v[6]+w*v[10], i=y*side+x;
+      if (d>=depth[i]) continue;
+      depth[i]=d;
+      const light=t*v[3]+u*v[7]+w*v[11];
+      rgba[i*4]=r*light; rgba[i*4+1]=g*light; rgba[i*4+2]=b*light; rgba[i*4+3]=255;
+    }
+  }
+  function pick(px,py) {
+    const i=Math.floor(px*side), j=Math.floor(py*side), d=depth[j*side+i];
+    if (!Number.isFinite(d)) return null;
+    const u=(i+0.5-side/2)/scale, w=(j+0.5-side/2)/scale;
+    const point=[c*u-s*(h*w+a*d),s*u+c*(h*w+a*d),a*w-h*d];
+    const [x,y,z]=point.map((p,k) => Math.floor((p/extent[k]+0.5)*size[k]));
+    let best=null, dist=Infinity;
+    for (let k=z-2;k<=z+2;k++) for (let l=y-2;l<=y+2;l++) for (let m=x-2;m<=x+2;m++) {
+      if ([m,l,k].some((q,f) => q<view.crop[2*f]*size[f]/100 || q>=view.crop[2*f+1]*size[f]/100)) continue;
+      const p=m+size[0]*(l+size[1]*k);
+      if (volume.data[p]<=view.threshold || volume.data[p]>view.upper) continue;
+      const delta=[m,l,k].reduce((sum,q,f) => sum+((q+0.5-size[f]/2)*extent[f]/size[f]-point[f])**2,0);
+      if (delta<dist) { best=p; dist=delta; }
+    }
+    return best;
+  }
+  return { rgba, pick };
+}

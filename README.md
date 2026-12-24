@@ -27,7 +27,15 @@ V pravidelné sérii samostatných řezů vyberte **3D**. Tažením nebo šipkam
 
 Šesti hranicemi v procentech vymezíte výřez. **Výchozí** obnoví celý objem. Do tří míst v prohlížeči lze uložit natočení, zvětšení, ořez a vzhled. Pohledy jsou společné pro všechny série a neobsahují snímky ani identifikátory. Zvolený pohled odstraníte tlačítkem **Smazat**.
 
-Prohlížeč nejprve sestaví malý náhled a po zastavení pohybu obraz zpřesní. Úsporný, vyvážený a výkonný profil vzorkují nejvýše 144, 256 a 384 bodů na osu. Jemné struktury se mohou ztratit. Jde o orientační objemové zobrazení, bez segmentace a exportu modelu. Po zavření se paměť objemu uvolní. Pokud série nesplňuje podmínky rekonstrukce, můžete dál prohlížet jednotlivé řezy.
+Prohlížeč nejprve sestaví malý náhled a po zastavení pohybu obraz zpřesní. Úsporný, vyvážený a výkonný profil vzorkují nejvýše 144, 256 a 384 bodů na osu. Jemné struktury se mohou ztratit. Jde o orientační objemové zobrazení, bez exportu modelu. Po zavření se paměť objemu uvolní. Pokud série nesplňuje podmínky rekonstrukce, můžete dál prohlížet jednotlivé řezy.
+
+### Povrchový model
+
+V režimu **3D** přepněte **Objem** na **Povrch**. U CT s rozpoznanou škálou HU můžete zkusit **Kosti CT**. Předvolba vybírá vysoké intenzity přibližně od 230 HU a může zahrnout i jiné struktury. U MR nastavte okno ve 2D a upravte obě meze podle obrazu.
+
+Kliknutím na povrch ponecháte souvislou oblast. Tlačítko **Zobrazit všechny části** výběr zruší. Pokud se struktury dotýkají, zkuste zvýšit práh nebo změnit ořez. Filtr skrývá oblasti menší než 64 vzorků. Vyhlazení 0 až 3 ovlivňuje tvar a může odstranit i tenké části. Porovnejte výsledek s původními řezy. Povrch je neprůhledný a na hranicích ořezu se uzavírá.
+
+Model vzniká metodou Marching Cubes z prostorově omezeného náhledu. Uložený pohled zachová nastavení povrchu bez výběru konkrétní části. Při překročení milionu trojúhelníků zmenšete výřez nebo použijte úsporný profil.
 
 ### MPR – tři propojené roviny
 

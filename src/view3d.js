@@ -47,7 +47,19 @@ export async function openVolume(items, settings, profile) {
     worker.onerror = failed;
     const values = () => sliders.map(key => get(key).valueAsNumber);
     const palette = get('palette');
+    const mode = get('mode3'), smooth = get('smooth3'), upper = get('upper3'), clean = get('clean3');
+    let seed = null, point = null;
+    const surface = () => mode.value === 'surface';
+    get('bone3').hidden = !ct;
+    function modelSettings() {
+      return { surface: surface(), smooth: smooth.valueAsNumber, upper: upper.valueAsNumber, clean: clean.checked };
+    }
     function restore(state) {
+      mode.value = state?.surface ? 'surface' : 'volume';
+      smooth.value = state?.smooth ?? 1;
+      upper.value = state?.upper ?? 255;
+      clean.checked = state?.clean ?? true;
+      point = seed = null;
       yaw = state?.yaw ?? 0.35;
       pitch = state?.pitch ?? -0.15;
       palette.value = state?.color ?? (ct ? 'ivory' : 'ice');
@@ -56,7 +68,8 @@ export async function openVolume(items, settings, profile) {
     }
     function send(side, next) {
       const [threshold, opacity, zoom, ...crop] = values();
-      const view = { yaw, pitch, threshold, opacity, zoom: zoom/100, crop, color: palette.value };
+      const view = { yaw, pitch, threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
+      point = null;
       worker.postMessage({ next, view, side, id: ++id }, next ? [next.data.buffer] : []);
     }
     // Finish one fast preview during continuous dragging. Only the newest
@@ -64,6 +77,10 @@ export async function openVolume(items, settings, profile) {
     let previewBusy = false, pending = false;
     function refresh(next) {
       clearTimeout(timer);
+      get('surface-options').hidden = !surface();
+      get('opacity').parentElement.hidden = surface();
+      get('all3').disabled = seed == null;
+      for (const field of [smooth,upper]) field.nextElementSibling.value = field.value;
       for (const key of sliders) get(key).nextElementSibling.value = get(key).value;
       if (!ready) return;
       if (previewBusy && !next) {
@@ -72,10 +89,22 @@ export async function openVolume(items, settings, profile) {
       }
       previewBusy = true;
       pending = false;
-      send(144, next);
+      if (surface()) info.textContent = 'Sestavuji povrch…';
+      send(surface() ? 256 : 144, next);
     }
     worker.onmessage = ({ data }) => {
       if (signal.aborted || data.id !== id) return;
+      if (data.error) {
+        previewBusy = false;
+        canvas.hidden = true;
+        info.textContent = 'Povrch se nepodařilo sestavit. Zmenšete výřez, zvyšte práh nebo přepněte na objem.';
+        if (pending) refresh();
+        return;
+      }
+      if (!pending && data.triangles != null) {
+        seed = data.seed;
+        get('all3').disabled = seed == null;
+      }
       canvas.width = canvas.height = data.side;
       canvas.getContext('2d').putImageData(new ImageData(data.rgba, data.side), 0, 0);
       canvas.hidden = false;
@@ -83,6 +112,12 @@ export async function openVolume(items, settings, profile) {
       if (pending) return refresh();
       if (!complete) return;
       if (data.side === resolution) {
+        if (surface()) {
+          info.textContent = data.triangles ? (seed == null ? 'Povrch' : 'Vybraná část') + ' · ' +
+            data.triangles.toLocaleString('cs-CZ') + ' trojúhelníků · Tažením otáčíte, kliknutím vybíráte.'
+            : 'Výběr je prázdný. Snižte práh nebo vyhlazení, případně obnovte výřez.';
+          return;
+        }
         info.textContent = '3D · ' + resolution + ' px · Tažením otáčíte, kolečkem přibližujete.';
       } else if (!dragging) {
         info.textContent = 'Zpřesňuji náhled…';
@@ -93,6 +128,9 @@ export async function openVolume(items, settings, profile) {
     on(get('volume-controls'), 'input', event => {
       const i = sliders.indexOf(event.target.id);
       if (event.target === get('slot')) return;
+      if (i === 0 || i >= 3 || event.target === upper || event.target === clean) seed = point = null;
+      if (event.target === upper) get('threshold').value = Math.min(get('threshold').valueAsNumber, upper.valueAsNumber-1);
+      else upper.value = Math.max(upper.valueAsNumber, get('threshold').valueAsNumber+1);
       if (i >= 3) {
         const pair = get(sliders[i%2 ? i+1 : i-1]);
         const limit = pair.valueAsNumber + (i%2 ? -1 : 1);
@@ -109,10 +147,21 @@ export async function openVolume(items, settings, profile) {
       if (e.key === 'ArrowDown') pitch = Math.min(Math.PI/2, pitch+0.1);
       refresh();
     });
-    let last;
+    on(get('bone3'), 'click', () => {
+      mode.value = 'surface';
+      get('threshold').value = 125;
+      upper.value = 255;
+      smooth.value = 1;
+      clean.checked = true;
+      palette.value = 'ivory';
+      seed = point = null;
+      refresh();
+    });
+    on(get('all3'), 'click', () => { seed = point = null; refresh(); });
+    let last, start;
     on(canvas, 'pointerdown', e => {
       canvas.setPointerCapture(e.pointerId);
-      last = e;
+      start = last = e;
       dragging = true;
     });
     on(canvas, 'pointermove', e => {
@@ -121,6 +170,11 @@ export async function openVolume(items, settings, profile) {
       pitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, pitch+(e.clientY-last.clientY)*0.012));
       last = e;
       refresh();
+    });
+    on(canvas, 'pointerup', e => {
+      if (!surface() || !complete || !start || Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>3) return;
+      const rect = canvas.getBoundingClientRect();
+      point = [(e.clientX-rect.left)/rect.width, (e.clientY-rect.top)/rect.height];
     });
     on(canvas, 'lostpointercapture', () => { dragging = false; refresh(); });
     on(canvas, 'wheel', e => {
@@ -142,7 +196,7 @@ export async function openVolume(items, settings, profile) {
     });
     on(get('save3'), 'click', () => {
       try {
-        localStorage.setItem(slot(), JSON.stringify({ yaw, pitch, color: palette.value, values: values() }));
+        localStorage.setItem(slot(), JSON.stringify({ yaw, pitch, color: palette.value, values: values(), ...modelSettings() }));
         note.textContent = 'Pohled uložen v prohlížeči.';
       } catch { note.textContent = 'Uložení není dostupné.'; }
     });
@@ -169,6 +223,7 @@ export async function openVolume(items, settings, profile) {
         if (signal.aborted) return;
         insert(data, map, frame, offset, low, width);
       }
+      seed = point = null;
       ready = true;
       complete = cap === limit;
       get('volume-controls').disabled = false;

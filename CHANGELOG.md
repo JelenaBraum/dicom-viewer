@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-24
+
+### Added
+
+- Switch between volume rendering and a shaded Marching Cubes surface with adjustable smoothing and intensity bounds.
+- Apply a bone preset to CT series with a known HU scale, filter small components and click to isolate a connected region.
+- Retain surface display settings in saved views without storing the selected region or image data.
+
 ## [0.10.0] - 2026-12-24
 
 ### Added

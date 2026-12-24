@@ -49,7 +49,15 @@
     <div><canvas id="projection" tabindex="0" hidden aria-label="3D náhled série"></canvas></div>
     <fieldset id="volume-controls" disabled>
       <div class="tools"><select id="palette" aria-label="Barva"><option value="ivory">Slonová kost</option><option value="ice">Ledová modř</option><option value="copper">Měď</option><option value="gray">Šedá</option></select><button id="reset3">Výchozí</button></div>
+      <div class="tools model-mode"><select id="mode3" aria-label="Zobrazení"><option value="volume">Objem</option><option value="surface">Povrch</option></select><button id="bone3">Kosti CT</button></div>
       <label>Práh intenzity<input id="threshold" type="range" min="0" max="254"><output></output></label>
+      <div id="surface-options" hidden>
+        <label>Horní mez<input id="upper3" type="range" min="1" max="255" value="255"><output></output></label>
+        <label>Vyhlazení<input id="smooth3" type="range" min="0" max="3" value="1"><output></output></label>
+        <div><input id="clean3" type="checkbox" checked> <label for="clean3">Skrýt drobné části</label></div>
+        <button id="all3">Zobrazit všechny části</button>
+        <p>Kliknutím vyberete souvislou část. Dotýkající se kosti mohou zůstat spojené.</p>
+      </div>
       <label>Krytí (%)<input id="opacity" type="range" min="1" max="100"><output></output></label>
       <label>Zvětšení (%)<input id="zoom3" type="range" min="50" max="350"><output></output></label>
       <h3>Ořez · hranice v %</h3>
