@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="description" content="Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM přímo v prohlížeči. Bez instalace a registrace."><title>DICOM prohlížeč – snímky z vyšetření bez instalace</title></head>
 <body><header><div><h1>DICOM prohlížeč</h1><p id="mode-note">Snímky se ukládají do tohoto prohlížeče.</p></div>
-<div class="modes"><button id="temporary">Jen teď</button><button id="demo">Vyzkoušet na Fifince</button></div>
+<div class="modes"><button id="temporary">Jen teď</button></div>
 <label class="compression">Komprese<select id="compression" aria-describedby="compression-hint"><option value="full">Plná velikost</option><option value="medium" selected>Střední (doporučeno)</option><option value="strong">Silná</option></select><small id="compression-hint"></small></label>
 <label class="upload">Přidat snímky<input id="files" type="file" multiple></label><label class="upload">Vybrat složku<input class="files" type="file" webkitdirectory multiple></label><button id="open-help" aria-haspopup="dialog">Nápověda</button></header>
 <dialog id="help" aria-labelledby="help-title">

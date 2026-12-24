@@ -144,12 +144,5 @@ export function setupViewport(canvas, zoom, fitButton, startToneDrag) {
   zoom.oninput = layout;
   fitButton.onclick = reset;
   new ResizeObserver(layout).observe(box);
-  function focus(cx, cy, percent) {
-    reset();
-    x = clamp(0.5 - cx);
-    y = clamp(0.5 - cy);
-    zoom.value = percent;
-    layout();
-  }
-  return { clear, layout, focus };
+  return { clear, layout };
 }

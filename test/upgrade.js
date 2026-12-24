@@ -13,7 +13,7 @@ for (const dir of builds) {
   assert.ok(html.includes("connect-src 'none'"));
   assert.equal(html.includes('id="preview-label"'), dir === builds[1]);
   for (const file of readdirSync(dir + '/assets')) {
-    assert.match(file, /^[\w.-]+\.(js|css|png)$/);
+    assert.match(file, /^[\w.-]+\.(js|css)$/);
     assets.set('/assets/' + file, readFileSync(dir + '/assets/' + file));
   }
 }
@@ -22,7 +22,7 @@ const server = createServer(({ url, method }, res) => {
   const data = url.split('?')[0] === '/' ? readFileSync(build + '/index.html') : assets.get(url);
   if (!data || method !== 'GET') return res.writeHead(404).end();
   res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Content-Type', url.split('?')[0] === '/' ? 'text/html' : url.endsWith('.png') ? 'image/png' : url.endsWith('.js') ? 'text/javascript' : 'text/css');
+  res.setHeader('Content-Type', url.split('?')[0] === '/' ? 'text/html' : url.endsWith('.js') ? 'text/javascript' : 'text/css');
   res.end(data);
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -188,29 +188,14 @@ async function check(context) {
   await next.waitForURL(origin + '/');
   await ready(next);
   assert.deepEqual(await inspect(next), before);
-  await next.click('#demo');
-  await next.waitForURL('**/?mode=demo');
-  await position(next, '55 / 109');
-  await next.locator('#studies details').evaluate(el => { el.open = true; });
-  await next.locator('.portrait').waitFor();
-  await next.locator('#studies summary').click();
-  for (const [label, number] of [['Beruška',78],['Vrásky',91],['Zuby',97],['Hrudník',55]]) {
-    await next.locator('.landmarks button').filter({ hasText: label }).click();
-    await position(next, number + ' / 109');
-    assert.equal(await next.locator('#zoom').inputValue(), number === 55 ? '100' : number === 91 ? '450' : '500');
-  }
-  assert.equal(await next.locator('.portrait').isVisible(), false);
-  assert.equal(await next.locator('.study').count(), 1);
-  await next.click('#next');
-  await position(next, '56 / 109');
-  await next.selectOption('#preset', 'bone');
-  for (const label of ['T1', 'T2', 'CT']) {
-    await next.locator('.study button').filter({ hasText: label }).click();
-    await position(next, '56 / 109');
-    await next.waitForFunction(ct => document.querySelector('#ct-presets').disabled !== ct, label === 'CT');
-    assert.ok((await next.locator('.study [aria-pressed=true]').textContent()).includes(label));
-  }
-  await next.selectOption('#preset', 'soft');
+  assert.equal(await next.locator('#demo').count(), 0);
+  await next.goto(origin + '/?mode=demo');
+  await ready(next);
+  await isolated();
+  assert.equal(await next.locator('.study, #demo, .portrait').count(), 0);
+  assert.match(await next.textContent('#mode-note'), /Jen teď/);
+  await upload(next, slices);
+  await position(next, '1 / 3');
   await next.click('#mpr');
   await next.locator('#panels canvas').first().waitFor();
   await next.click('#close-planes');

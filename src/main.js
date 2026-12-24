@@ -15,8 +15,8 @@ import { canCompress } from './compression.js';
 
 const $ = id => document.getElementById(id);
 const modeName = new URLSearchParams(location.search).get('mode');
-const demo = modeName === 'demo';
-const temporary = demo || modeName === 'temp';
+// Old bookmarks must never reveal stored studies.
+const temporary = modeName === 'temp' || modeName === 'demo';
 const help = $('help');
 $('open-help').onclick = $('start-help').onclick = () => {
   help.showModal();
@@ -133,16 +133,7 @@ function renderList() {
       const label = [kind || modality, seriesLabel, phase?.[0] && 'Fáze ' + phase[0],
         phase?.[1] && 'Echo ' + phase[1], photometric === 'RGB' && 'RGB'].filter(Boolean).join(' · ');
       button.textContent = `${groups.length > 1 ? (number + 1) + '. ' : ''}${label} (${group.reduce((sum, item) => sum + item.image.frames, 0)})`;
-      if (demo) {
-        button.setAttribute('aria-pressed', String(group === firstGroup));
-        button.onclick = () => {
-          const anchor = { item: group[index], frame: 0 };
-          select(group, null, anchor);
-          for (const other of section.querySelectorAll('button')) {
-            other.setAttribute('aria-pressed', String(other === button));
-          }
-        };
-      } else button.onclick = () => select(group, alternative);
+      button.onclick = () => select(group, alternative);
       section.append(button);
     }
     const saved = groups.flat().filter(item => item.persisted);
@@ -319,7 +310,7 @@ function workerRequest(worker, data) {
 
 function setBusy(active) {
   busy = active;
-  if (!temporary) $('temporary').disabled = $('demo').disabled = active;
+  if (!temporary) $('temporary').disabled = active;
   $('show3').disabled = $('mpr').disabled = active;
   compression.disabled = active || !canCompress;
   $('importing').hidden = !active;
@@ -362,7 +353,7 @@ async function recompress(records, mode) {
 }
 
 async function add(files, mode, choice = compression.value) {
-  if (demo || busy || !files.length) return;
+  if (busy || !files.length) return;
   setBusy(true);
   const level = mode === 'import' && !temporary ? choice : 'full';
   let originalSize = 0, storedSize = 0, fallbacks = 0;
@@ -525,8 +516,8 @@ let scanning = false;
 document.addEventListener('dragover', event => {
   if (!event.dataTransfer.types.includes('Files')) return;
   event.preventDefault();
-  event.dataTransfer.dropEffect = demo || help.open || busy || scanning || restoring ? 'none' : 'copy';
-  document.body.classList.toggle('dropping', !demo && !help.open && !busy && !scanning && !restoring);
+  event.dataTransfer.dropEffect = help.open || busy || scanning || restoring ? 'none' : 'copy';
+  document.body.classList.toggle('dropping', !help.open && !busy && !scanning && !restoring);
 });
 document.addEventListener('dragleave', event => {
   if (!event.relatedTarget) document.body.classList.remove('dropping');
@@ -534,7 +525,7 @@ document.addEventListener('dragleave', event => {
 document.addEventListener('drop', async event => {
   event.preventDefault();
   document.body.classList.remove('dropping');
-  if (demo || help.open || busy || scanning || restoring) return;
+  if (help.open || busy || scanning || restoring) return;
   scanning = true;
   const choice = compression.value;
   compression.disabled = true;
@@ -595,77 +586,19 @@ function switchMode(mode) {
   location.replace(url);
 }
 
-async function startDemo() {
-  status('Připravuji Fifinku…');
-  let worker;
-  try {
-    const portrait = new Image();
-    portrait.className = 'portrait';
-    portrait.alt = 'Fifinka s přimhouřenýma očima, křivými zuby a beruškou v čupřině';
-    portrait.src = new URL('./fifinka.png', import.meta.url).href;
-    await portrait.decode();
-    const grid = document.createElement('canvas');
-    grid.width = 300;
-    grid.height = 328;
-    const context = grid.getContext('2d');
-    context.drawImage(portrait, 0, 0, grid.width, grid.height);
-    const pixels = context.getImageData(0, 0, grid.width, grid.height).data;
-    worker = new Worker(new URL('./demo-worker.js', import.meta.url), { type: 'module' });
-    const data = await new Promise((resolve, reject) => {
-      worker.onmessage = event => resolve(event.data);
-      worker.onerror = worker.onmessageerror = reject;
-      worker.postMessage(pixels, [pixels.buffer]);
-    });
-    items.push(...data);
-    renderList();
-    const landmarks = document.createElement('div');
-    landmarks.className = 'landmarks';
-    for (const [label, slice, x, y, zoom] of [
-      ['Hrudník',55,150,164,100], ['Beruška',78,202,56,500],
-      ['Vrásky',91,190,103,450], ['Zuby',97,222,124,500],
-    ]) {
-      const button = document.createElement('button');
-      button.textContent = label;
-      button.onclick = () => {
-        index = slice - 1;
-        viewport.focus(x / 300, y / 328, zoom);
-        draw();
-      };
-      landmarks.append(button);
-    }
-    $('studies').append(landmarks);
-    const details = document.createElement('details');
-    details.open = window.matchMedia('(min-width: 701px) and (min-height: 760px)').matches;
-    const summary = document.createElement('summary');
-    summary.textContent = 'Předloha · ilustrace';
-    details.append(summary, portrait);
-    $('studies').append(details);
-    select(firstGroup, null, { item: items[54], frame: 0 });
-    status('Simulace podle ilustrace. Hloubka a orgány jsou odhadnuté. Přepínejte CT a MR na stejném řezu. V CT zkuste Kosti nebo 3D → Povrch.');
-  } catch {
-    status('Ukázku se nepodařilo otevřít. Zkuste obnovit stránku.');
-  } finally { worker?.terminate(); }
-}
-
 async function initialize() {
   $('temporary').onclick = () => switchMode(temporary ? '' : 'temp');
-  $('demo').onclick = () => switchMode('demo');
   if (temporary) {
     document.body.classList.add('temporary');
     window.addEventListener('pageshow', event => {
       if (event.persisted) location.reload();
     });
-    $('temporary').textContent = demo ? 'Zavřít ukázku' : 'Zpět k uloženým studiím';
-    $('mode-note').textContent = demo ? 'Ukázka · umělý model' : 'Jen teď · bez uložení';
+    $('temporary').textContent = 'Zpět k uloženým studiím';
+    $('mode-note').textContent = 'Jen teď · bez uložení';
     document.querySelector('.privacy').textContent = 'Snímky se neukládají. Obnovením nebo zavřením stránky zmizí. Návrat do běžného režimu otevře uložené studie.';
-    $('demo').hidden = $('clear').hidden = true;
+    $('clear').hidden = true;
     $('clear').disabled = true;
     restoring = false;
-    if (demo) {
-      document.body.classList.add('demo');
-      for (const input of inputs) input.disabled = true;
-      return startDemo();
-    }
     status('Vyberte soubory nebo složku.');
     return;
   }

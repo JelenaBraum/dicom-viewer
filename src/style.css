@@ -128,14 +128,6 @@ header{flex-wrap:wrap;gap:8px}
 
 .modes { display: flex; flex-wrap: wrap; gap: 6px }
 .modes button { background: #294354; color: #eef5f8 }
-#demo { color: #80e2d0 }
-.landmarks { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px }
-.landmarks button { padding: 6px 8px; background: #304556; color: #edf5fa }
-.demo #studies summary { cursor: pointer; color: #80e2d0 }
-.demo .portrait { display: block; width: min(100%, 256px); margin: 8px auto }
-.demo .study button { display: block; width: 100%; text-align: left }
-.demo .study button[aria-pressed=true] { color: #082a27; background: #47c7b1 }
 .temporary #mode-note { color: #ffda84 }
 .temporary .compression, .temporary #storage-info, .temporary .performance small,
-.temporary #views-title, .temporary .tools:has(#slot),
-.demo .upload, .demo #empty { display: none }
+.temporary #views-title, .temporary .tools:has(#slot) { display: none }
