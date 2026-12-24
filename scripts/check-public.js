@@ -3,8 +3,19 @@ import { readFile, readdir, lstat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { createHash } from 'node:crypto';
+
+// Only the reviewed, generated dog portrait may be distributed with the viewer.
+async function checkPortrait(file) {
+  const digest = createHash('sha256').update(await readFile(file)).digest('hex');
+  if (digest !== '887473a0baa2b7e9fe37a8ed0af5d43ec1a4da7bbb1b67434aea01c3b23fbc77')
+    throw new Error('Unreviewed illustration');
+}
+
 const root = new URL('../', import.meta.url);
+await checkPortrait(new URL('src/fifinka.png', root));
 const allowed = [
+  /^src\/fifinka\.png$/,
   /^(?:\.gitignore|\.gitattributes|LICENSE|README\.md|AGENTS\.md|CHANGELOG\.md|package(?:-lock)?\.json|vite\.config\.js|index\.html)$/,
   /^\.github\/(?:CODEOWNERS|workflows\/[a-zA-Z0-9_-]+\.yml)$/,
   /^docs\/decisions\/\d{4} [\w -]+\.md$/,
@@ -29,6 +40,8 @@ async function checkDist(directory, prefix = '') {
     const relative = `${prefix}${name}`;
     if (entry.isDirectory() && relative === 'assets') {
       await checkDist(resolve(directory, name), 'assets/');
+    } else if (entry.isFile() && /^assets\/fifinka-[\w-]+\.png$/.test(relative)) {
+      await checkPortrait(resolve(directory, name));
     } else if (!entry.isFile() || (pages && /\.(py|cmd|sh)$/.test(relative)) ||
         !/^(?:index\.html|local-server\.py|start-local\.(?:cmd|sh)|assets\/[\w.-]+\.(?:js|css))$/.test(relative)) {
       throw new Error('Public build check failed: unexpected artifact. Review the build locally.');

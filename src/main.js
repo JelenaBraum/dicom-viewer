@@ -599,28 +599,49 @@ async function startDemo() {
   status('Připravuji Fifinku…');
   let worker;
   try {
+    const portrait = new Image();
+    portrait.className = 'portrait';
+    portrait.alt = 'Fifinka s přimhouřenýma očima, křivými zuby a beruškou v čupřině';
+    portrait.src = new URL('./fifinka.png', import.meta.url).href;
+    await portrait.decode();
+    const grid = document.createElement('canvas');
+    grid.width = 300;
+    grid.height = 328;
+    const context = grid.getContext('2d');
+    context.drawImage(portrait, 0, 0, grid.width, grid.height);
+    const pixels = context.getImageData(0, 0, grid.width, grid.height).data;
     worker = new Worker(new URL('./demo-worker.js', import.meta.url), { type: 'module' });
     const data = await new Promise((resolve, reject) => {
       worker.onmessage = event => resolve(event.data);
       worker.onerror = worker.onmessageerror = reject;
+      worker.postMessage(pixels, [pixels.buffer]);
     });
-    items.push(...data.items);
+    items.push(...data);
     renderList();
-    const { size, rgba } = data.portrait;
-    const portrait = document.createElement('canvas');
-    portrait.width = portrait.height = size;
-    portrait.className = 'portrait';
-    portrait.setAttribute('role', 'img');
-    portrait.setAttribute('aria-label', 'Fifinka s přimhouřenýma očima, křivými zuby a beruškou v čupřině');
-    portrait.getContext('2d').putImageData(new ImageData(rgba, size, size), 0, 0);
+    const landmarks = document.createElement('div');
+    landmarks.className = 'landmarks';
+    for (const [label, slice, x, y, zoom] of [
+      ['Hrudník',55,150,164,100], ['Beruška',78,202,56,500],
+      ['Vrásky',91,190,103,450], ['Zuby',97,222,124,500],
+    ]) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.onclick = () => {
+        index = slice - 1;
+        viewport.focus(x / 300, y / 328, zoom);
+        draw();
+      };
+      landmarks.append(button);
+    }
+    $('studies').append(landmarks);
     const details = document.createElement('details');
     details.open = window.matchMedia('(min-width: 701px) and (min-height: 760px)').matches;
     const summary = document.createElement('summary');
-    summary.textContent = 'Barevný model';
+    summary.textContent = 'Předloha · ilustrace';
     details.append(summary, portrait);
     $('studies').append(details);
     select(firstGroup, null, { item: items[54], frame: 0 });
-    status('Přepínejte série na stejném řezu. V CT zkuste Kosti, Měkké tkáně a 3D → Povrch. V MR porovnejte tuk a tekutinu v břiše. Kontrast je simulovaný.');
+    status('Simulace podle ilustrace. Hloubka a orgány jsou odhadnuté. Přepínejte CT a MR na stejném řezu. V CT zkuste Kosti nebo 3D → Povrch.');
   } catch {
     status('Ukázku se nepodařilo otevřít. Zkuste obnovit stránku.');
   } finally { worker?.terminate(); }

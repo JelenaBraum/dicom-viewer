@@ -1,3 +1,3 @@
 import { toy } from './demo.js';
 
-self.postMessage(toy());
+self.onmessage = ({ data }) => self.postMessage(toy(data));
