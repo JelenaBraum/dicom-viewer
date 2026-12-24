@@ -22,3 +22,5 @@ jobs:
       - run: npm run check:public
       - run: npm run build -- --mode pages
       - run: npm run check:public -- --pages
+      - run: node scripts/build-preview.js
+      - run: node scripts/check-public.js --preview

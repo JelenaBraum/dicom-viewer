@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { readFile, readdir, lstat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,18 +18,22 @@ if (files.some(file => !allowed.some(pattern => pattern.test(file)))) {
   throw new Error('Public source check failed: an unexpected file is present. Review the Git file list locally.');
 }
 
-const dist = fileURLToPath(new URL('../dist', import.meta.url));
-const pages = process.argv.includes('--pages');
+const preview = process.argv.includes('--preview');
+const dist = fileURLToPath(new URL(preview ? '../build/preview' : '../dist', import.meta.url));
+const pages = preview || process.argv.includes('--pages');
 async function checkDist(directory, prefix = '') {
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const relative = `${prefix}${entry.name}`;
+  for (const name of await readdir(directory)) {
+    // Windows directory entries can report synced files as links. Inspect the
+    // path without following links and accept only regular files/directories.
+    const entry = await lstat(resolve(directory, name));
+    const relative = `${prefix}${name}`;
     if (entry.isDirectory() && relative === 'assets') {
-      await checkDist(resolve(directory, entry.name), 'assets/');
+      await checkDist(resolve(directory, name), 'assets/');
     } else if (!entry.isFile() || (pages && /\.(py|cmd|sh)$/.test(relative)) ||
         !/^(?:index\.html|local-server\.py|start-local\.(?:cmd|sh)|assets\/[\w.-]+\.(?:js|css))$/.test(relative)) {
       throw new Error('Public build check failed: unexpected artifact. Review the build locally.');
     } else if (pages && relative.endsWith('.js')) {
-      const code = await readFile(resolve(directory, entry.name), 'utf8');
+      const code = await readFile(resolve(directory, name), 'utf8');
       if (/\bfetch\s*\(|manifest\.json|dicom-viewer-dataset/.test(code)) {
         throw new Error('Unexpected network or dataset code in Pages build.');
       }
@@ -38,12 +42,17 @@ async function checkDist(directory, prefix = '') {
 }
 
 try {
-  if ((await stat(dist)).isDirectory()) await checkDist(dist);
+  if (!(await lstat(dist)).isDirectory()) throw new Error('Invalid public build directory.');
+  await checkDist(dist);
 } catch (error) {
   if (pages || error.code !== 'ENOENT') throw error;
 }
 if (pages) {
   const html = await readFile(resolve(dist, 'index.html'), 'utf8');
+  if (preview !== html.includes('id="preview-label"') ||
+      preview !== html.includes('<meta name="robots" content="noindex,nofollow">')) {
+    throw new Error('Incorrect preview markers for this deployment.');
+  }
   if (!html.includes("connect-src 'none'") || html.includes('dicom-viewer-dataset')) {
     throw new Error('Pages must allow local imports only.');
   }

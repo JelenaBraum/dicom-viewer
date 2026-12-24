@@ -1,54 +1,68 @@
 name: Publish Pages
 
 on:
-  push:
-    tags: ['**']
   workflow_dispatch:
     inputs:
-      revision:
-        description: Tagged commit SHA (leave empty for main)
-        required: false
+      release:
+        description: Stable release tag on main (for example v0.13.1)
+        required: true
         type: string
+  push:
+    branches: [develop]
 
 permissions:
   contents: read
 
-jobs:
-  # The github-pages environment accepts deployments from main only.
-  dispatch:
-    if: github.event_name == 'push' && !github.event.deleted && !github.event.repository.private
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Start Pages on main for the tagged commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main -f revision="$GITHUB_SHA"
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
+jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' && !github.event.repository.private && github.ref == 'refs/heads/main'
+    if: >-
+      !github.event.repository.private &&
+      ((github.event_name == 'workflow_dispatch' && github.repository == 'JelenaBraum/dicom-viewer' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'push' && !github.event.deleted && github.repository_owner != 'JelenaBraum' && vars.DICOM_PREVIEW == 'enabled' && github.ref == 'refs/heads/develop'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.revision || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Require a stable tag in the history of the selected main commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          commit=$(git rev-parse --verify "refs/tags/$RELEASE^{commit}")
+          git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
+          git checkout --detach "$commit"
+          test "v$(node -p "require('./package.json').version")" = "$RELEASE"
+          echo "Publishing $RELEASE at $commit"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build -- --mode pages
-      - run: npm run check:public -- --pages
+      - name: Build production
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          npm run build -- --mode pages
+          npm run check:public -- --pages
+      - name: Build isolated preview
+        if: github.event_name == 'push'
+        run: |
+          node scripts/build-preview.js
+          node scripts/check-public.js --preview
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: dist
+          path: ${{ github.event_name == 'push' && 'build/preview' || 'dist' }}
 
   deploy:
     needs: build
-    if: github.event_name == 'workflow_dispatch' && !github.event.repository.private && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -58,6 +72,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy public build
+      - name: Deploy reviewed build
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

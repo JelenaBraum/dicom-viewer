@@ -106,9 +106,11 @@ Adresu aplikace zobrazí terminál. Produkční sestavení vytvoříte příkaze
 
 ## Nasazení na GitHub Pages
 
-Po odeslání tagu libovolného názvu spustí GitHub workflow **Publish Pages** na větvi `main`. Workflow sestaví a otestuje commit označený tagem, zkontroluje obsah sestavení a zveřejní ho. Tagy posílejte jednotlivě. Smazání tagu ani běžný push na větev web nezmění.
+**Vývoj.** Změny vznikají ve větvi `develop`. Po instalaci závislostí ve Windows spusťte `scripts\vyvoj.cmd` (Node.js a Python 3.10+). Náhled aktuální pracovní kopie se otevře na `http://127.0.0.1:8766/`. Po změně zdrojů ho ukončete pomocí Ctrl+C a spusťte znovu. Na ostatních systémech použijte `node scripts/build-preview.js`, `node scripts/check-public.js --preview` a `python3 scripts/local-server.py build/preview --port 8766`.
 
-Pro ruční nasazení aktuální verze zvolte **Actions → Publish Pages → Run workflow**, vyberte `main` a pole `revision` nechte prázdné.
+**Veřejný náhled.** Po kontrole odešlete stejnou větev do repozitáře jiné organizace s GitHub Pages nastavenými na GitHub Actions a proměnnou repozitáře `DICOM_PREVIEW=enabled`. Aktualizace větve `develop` tam sestaví náhled se žlutým označením TEST a zkráceným číslem revize. Používejte pouze umělé ukázky. Náhled musí mít jinou doménu než běžná verze, aby nesdílely úložiště.
+
+**Ostrá verze.** Samotný push ani tag veřejnou aplikaci nezmění. Po ověření verze začleňte změny do `main` a označte vydání stabilním tagem. V původním repozitáři vyberte **Actions → Publish Pages → Run workflow**, větev `main` a do pole `release` zadejte přesný tag ve tvaru `vX.Y.Z`. Workflow ověří, že daná revize patří do historie `main` a verze v balíčku odpovídá tagu. Pro návrat vyberte dřívější kompatibilní vydání. Před návratem ověřte, že umí číst nově uložené studie.
 
 Sestavení pro Pages ověříte příkazy `npm run build -- --mode pages` a `npm run check:public -- --pages`. Obsahuje pouze HTML, CSS a JavaScript. Načítání soukromých balíčků je v něm vypnuté.
 
