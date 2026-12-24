@@ -23,6 +23,12 @@ The repository and production GitHub Pages site are public. Use `develop` for ro
 5. Push the reviewed `develop` to `origin`, check Validate, then push the same commit to `preview develop` on the separate GitHub organization. Verify the TEST label, revision, distinct hostname, functionality and unchanged production. Local preview on Windows uses `scripts/vyvoj.cmd`. Never publish a preview under the production origin.
 6. Only for a requested production release, integrate the tested revision into `main`, repeat checks and audits, push the reviewed main and stable tag, then explicitly run Publish Pages on main with the exact `release` tag. Monitor validation, compare the live files with the reviewed production build and report the link. To roll back use the previous compatible stable tag after checking storage compatibility. If blocked, explain what remains unpublished.
 
+## User testing after each update
+
+Include a short Czech section titled “Jak to otestovat” in the final reply after each update. Write for someone unfamiliar with GitHub. Give the version and direct link to the correct environment, a safe synthetic sample when useful, and numbered steps using the actual Czech control labels. For each changed feature, say what success looks like and which symptoms indicate a problem. Include one relevant check that existing behavior still works and safe cleanup if needed. Never ask users to clear unrelated studies or send patient data. Suggest what to report if a check fails, such as the step, browser and safe technical codes.
+
+Keep these instructions separate from the automated test results. For a documentation or process-only change, say that the viewer is unchanged and explain how to verify the change itself.
+
 ## Private deployment
 
 Run `npm run package:private -- --input <directory> --output exports/<package>` with an explicitly chosen source directory. The output contains private images. Serve the resulting files from a server configured to require authentication for every path, including direct image and manifest URLs. Review server access rules before sharing its address. Never include a private package in a public deployment, repository, CI artifact or log. The package uses `?dataset=1` to load its relative dataset manifest.

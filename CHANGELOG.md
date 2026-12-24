@@ -14,6 +14,10 @@ All notable changes to this project will be documented in this file. The format 
 - Compare matching instance identifiers against the stored original in the import worker. Preserve the existing record on conflicting contents and concurrent inserts.
 - Clear the previous frame number while switching series.
 
+## Project workflow — 2026-12-24
+
+- Include Czech manual testing steps, expected results and warning signs in each update report.
+
 ## Deployment changes — 2026-12-24
 
 - Separate development previews from the stable GitHub Pages site. Label preview builds and use a separate browser origin. Publishing production now requires an explicit stable tag selected from main history. This does not change the released viewer.
