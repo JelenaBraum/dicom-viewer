@@ -124,6 +124,8 @@ header{flex-wrap:wrap;gap:8px}
 .modes { display: flex; flex-wrap: wrap; gap: 6px }
 .modes button { background: #294354; color: #eef5f8 }
 #demo { color: #80e2d0 }
+.demo .study button { display: block; width: 100%; text-align: left }
+.demo .study button[aria-pressed=true] { color: #082a27; background: #47c7b1 }
 .temporary #mode-note { color: #ffda84 }
 .temporary .compression, .temporary #storage-info, .temporary .performance small,
 .temporary #views-title, .temporary .tools:has(#slot),

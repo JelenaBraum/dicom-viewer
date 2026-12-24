@@ -194,6 +194,14 @@ async function check(context) {
   assert.equal(await next.locator('.study').count(), 1);
   await next.click('#next');
   await position(next, '56 / 109');
+  await next.selectOption('#preset', 'bone');
+  for (const label of ['T1', 'T2', 'CT']) {
+    await next.locator('.study button').filter({ hasText: label }).click();
+    await position(next, '56 / 109');
+    await next.waitForFunction(ct => document.querySelector('#ct-presets').disabled !== ct, label === 'CT');
+    assert.ok((await next.locator('.study [aria-pressed=true]').textContent()).includes(label));
+  }
+  await next.selectOption('#preset', 'soft');
   await next.click('#mpr');
   await next.locator('#panels canvas').first().waitFor();
   await next.click('#close-planes');

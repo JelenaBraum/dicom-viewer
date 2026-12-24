@@ -15,7 +15,7 @@ Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Ul
 
 ### Vývojový náhled
 
-- [Fifinka](https://jelenalab.github.io/dicom-viewer/?mode=demo) je umělá hračka ze 109 řezů. Začněte na řezu 55, listujte kolečkem nebo šipkami a vyzkoušejte **3D → Povrch**. Míček vlevo má průměr 20 mm. Intenzity jsou umělé.
+- [Fifinka](https://jelenalab.github.io/dicom-viewer/?mode=demo) má tři série po 109 řezech. V CT vyzkoušejte **Kosti**, **Měkké tkáně** a **3D → Povrch**. Na stejném řezu porovnejte MR T1 a T2. Míček vlevo má průměr 20 mm. Anatomie i kontrast jsou schematické.
 - [Jen teď](https://jelenalab.github.io/dicom-viewer/?mode=temp) umožňuje prohlížení bez zápisu studií do databáze. Pro přímé otevření bez načtení uložených studií použijte tento odkaz. Na testovacím webu zkoušejte jen syntetické soubory.
 - Při importu se zpracovává vždy jeden soubor. Dočasný režim si ponechá odkazy na vybrané soubory a položky ZIP rozbaluje podle potřeby. Listování archivem proto může být pomalejší. Obnovením stránky se dočasná série zavře. Návrat do běžného režimu znovu načte uložené studie. Ostatní karty se nemění. Nejde o záruku bezpečného vymazání dat ze zařízení.
 

@@ -133,7 +133,16 @@ function renderList() {
       const label = [kind || modality, seriesLabel, phase?.[0] && 'Fáze ' + phase[0],
         phase?.[1] && 'Echo ' + phase[1], photometric === 'RGB' && 'RGB'].filter(Boolean).join(' · ');
       button.textContent = `${groups.length > 1 ? (number + 1) + '. ' : ''}${label} (${group.reduce((sum, item) => sum + item.image.frames, 0)})`;
-      button.onclick = () => select(group, alternative);
+      if (demo) {
+        button.setAttribute('aria-pressed', String(group === firstGroup));
+        button.onclick = () => {
+          const anchor = { item: group[index], frame: 0 };
+          select(group, null, anchor);
+          for (const other of section.querySelectorAll('button')) {
+            other.setAttribute('aria-pressed', String(other === button));
+          }
+        };
+      } else button.onclick = () => select(group, alternative);
       section.append(button);
     }
     const saved = groups.flat().filter(item => item.persisted);
@@ -598,7 +607,7 @@ async function startDemo() {
     items.push(...data);
     renderList();
     select(firstGroup, null, { item: items[54], frame: 0 });
-    status('Listujte kolečkem nebo šipkami. Pro model zvolte 3D → Povrch. Míček vlevo má průměr 20 mm.');
+    status('Přepínejte série na stejném řezu. V CT zkuste Kosti, Měkké tkáně a 3D → Povrch. V MR porovnejte tuk pod kůží a tekutinu v očích. Kontrast je simulovaný.');
   } catch {
     status('Ukázku se nepodařilo otevřít. Zkuste obnovit stránku.');
   } finally { worker?.terminate(); }
