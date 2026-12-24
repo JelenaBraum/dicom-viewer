@@ -17,6 +17,7 @@
       <p>Vyberte sérii alespoň tří pravidelně rozmístěných řezů se shodnou orientací a potřebnými údaji o poloze. Zkuste MPR pro pohled ze tří stran nebo 3D pro otáčení tažením. U jednotlivého rentgenu tyto možnosti nejsou dostupné.</p>
       <p>Rekonstrukce může vynechat jemné detaily. Zobrazení spektrálních dat SBI je experimentální. Pokud jsou dostupné běžné řezy CT, začněte jimi.</p></details>
     <details><summary>Proč se část souborů nezobrazila?</summary>
+      <p>V části Studie otevřete <b>Podrobnosti importu</b>. Tlačítko <b>Kopírovat kódy</b> zkopíruje jen verzi aplikace, kódy potíží a případně známé kódování. Nic se automaticky neodesílá.</p>
       <p>Na CD bývají také programy a jiné soubory. Prohlížeč nepodporuje všechny varianty DICOM, například kompresi JPEG, JPEG-LS a JPEG 2000. Zaheslovaný ZIP nejprve rozbalte v zařízení. Jeden soubor DICOM může mít nejvýše 256 MiB a jeden obraz 16 777 216 pixelů.</p>
       <p>Pokud dochází místo, zkuste menší složku. Na pomalém zařízení zvolte v nabídce Výkon a úložiště profil Úsporný. Při potížích sdílejte pouze popis chyby bez osobních údajů, snímků a lékařských zpráv.</p></details>
     <details><summary>Kdo snímky uvidí a jak je smažu?</summary>
@@ -30,7 +31,17 @@
 <label>Profil <select id="profile"><option value="low">Úsporný</option><option value="balanced" selected>Vyvážený</option><option value="high">Výkonný</option></select></label>
 <p id="cache-info"></p><p id="storage-info"></p>
 <small>Velikost kopií bez indexu. Změnu komprese najdete u uložené studie.</small>
-</details><p id="status" role="status">Načítání…</p><div id="importing" hidden><progress id="progress"></progress> <button id="stop" class="quiet">Zastavit</button></div><div id="studies"></div></aside>
+</details><p id="status" role="status">Načítání…</p>
+<details id="issues" hidden>
+  <summary>Podrobnosti importu</summary>
+  <ul id="reasons"></ul>
+  <label>Technické kódy bez osobních údajů
+    <textarea id="codes" readonly rows="3"></textarea>
+  </label>
+  <button id="copy-codes">Kopírovat kódy</button>
+  <small id="copy-state" role="status"></small>
+</details>
+<div id="importing" hidden><progress id="progress"></progress> <button id="stop" class="quiet">Zastavit</button></div><div id="studies"></div></aside>
 <section class="viewer"><div id="spectral" hidden><h2>Spektrální data CT (SBI)</h2><p>Tuto variantu SBI nelze bezpečně načíst. Může být nepodporovaná nebo poškozená. Zvolte běžné CT řezy.</p><p id="alternative"></p><button id="open-series">Otevřít řezy ze stejné studie</button></div><div id="empty">
   <h2>Otevřete snímky z vyšetření</h2>
   <p>DICOM je formát, ve kterém můžete dostat snímky z CT, magnetické rezonance nebo rentgenu. Přetáhněte sem celou složku, soubory nebo ZIP.</p>

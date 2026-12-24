@@ -8,14 +8,20 @@ Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu D
 
 1. Otevřete odkaz výše, zvolte **Uložení při importu** a klikněte na **Vybrat soubory** nebo **Vybrat složku**.
 2. Složku včetně podsložek můžete také přetáhnout přímo do stránky. Vlastní server nepotřebujete. Vyberte jeden nebo více souborů DICOM ze svého zařízení. Můžete vybrat i soubor ZIP. Pokud máte katalog DICOMDIR, přidejte celou složku včetně odkazovaných souborů.
-3. Import běží na pozadí. Tlačítkem **Zastavit** ho přerušíte po aktuálním souboru. Už uložené snímky zůstanou dostupné. Když stejnou složku vyberete znovu, prohlížeč přeskočí soubory se stejným identifikátorem.
+3. Import běží na pozadí. Tlačítkem **Zastavit** ho přerušíte po aktuálním souboru. Už uložené snímky zůstanou dostupné. Počet snímků zahrnuje jednotlivé obrazy ve vícesnímkových souborech. Zprávy, katalogy a nepodporované podklady SBI se do něj nepočítají. Jde o výsledek indexování, úplné dekódování probíhá při prohlížení.
 4. První série se otevře automaticky. Další vyberete v seznamu **Studie**. Kolečkem nad obrazem nebo šipkami procházejte snímky, podle potřeby upravte jas, kontrast nebo zvětšení.
 
 Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Uloží je do místního úložiště (IndexedDB). Pro odstranění kopií zavřete ostatní karty s aplikací, v poslední klikněte na **Smazat vše** a potvrďte. Originály na disku zůstanou beze změny.
 
-Snímek posunete tažením myší nebo prstem. Posuvníkem **Zvětšení** přiblížíte oblast uprostřed obrazu. Tlačítko **Přizpůsobit** vrátí celý snímek do středu a upraví jeho velikost podle okna.
+### Když se něco nenačte ve vývojové verzi
+
+V části **Studie** otevřete **Podrobnosti importu**. Najdete tam důvody přeskočení souborů a doporučený postup. **Kopírovat kódy** přenese do schránky jen verzi aplikace, kódy potíží a případně rozpoznané kódování. Pokud prohlížeč kopírování nepovolí, označený text zkopírujte ručně. Aplikace sama žádné hlášení neposílá.
+
+Při stejném identifikátoru prohlížeč porovná obsah celých souborů včetně hlaviček. Odlišné kódování může vyvolat konflikt i při stejných pixelech. Původní kopie zůstane uložená. Pokud ji mezitím přidala jiná karta, obnovte stránku a zkontrolujte studii. Při hlášení potíží neposílejte soubory ani snímky obrazovky.
 
 ### Ovládání obrazu
+
+Snímek posunete tažením myší nebo prstem. Posuvníkem **Zvětšení** přiblížíte oblast uprostřed obrazu. Tlačítko **Přizpůsobit** vrátí celý snímek do středu a upraví jeho velikost podle okna.
 
 - **Jas** a **Kontrast** upravíte posuvníky, zadáním středu a šířky okna nebo tažením pravým tlačítkem myši. Svislý pohyb mění střed, vodorovný šířku. Menší šířka znamená větší kontrast.
 - **Původní** použije okno uložené v souboru, případně výchozí rozsah snímku. **Automaticky** nastaví okno podle aktuálního řezu a omezí vliv krajních hodnot. U vhodných CT jsou dostupné také orientační předvolby pro kosti, plíce, mozek, měkké tkáně a cévy. Ruční nastavení zůstává při listování stejné.
@@ -103,6 +109,12 @@ npm run dev
 ```
 
 Adresu aplikace zobrazí terminál. Produkční sestavení vytvoříte příkazem `npm run build`. Testy spustíte pomocí `npm test`.
+
+### Zkouška aktualizace a návratu
+
+Pro test `node test/upgrade.js` připravte v samostatné pracovní kopii tag `v0.13.1` pomocí `npm ci` a `npm run build -- --mode pages`. Zkopírujte obsah jeho `dist` do `build/baseline-0131` v aktuální pracovní kopii. Nové sestavení vytvořte příkazem `node scripts/build-preview.js`. Použijte pouze vlastní zkontrolovaná sestavení bez dat.
+
+Test vyžaduje dostupný modul `playwright-core` (např. přes `NODE_PATH`), nainstalovaný Chrome a Edge a odpovídající prohlížeče Playwright Firefox a WebKit. Lze zadat výběr, například `node test/upgrade.js chrome firefox`. Volba `mobile` emuluje telefon v Chromu. Test spustí obě verze na stejné místní adrese v izolovaném profilu a používá výhradně umělé soubory.
 
 ## Nasazení na GitHub Pages
 

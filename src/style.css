@@ -112,3 +112,11 @@ header{flex-wrap:wrap;gap:8px}
 #help details { border-top: 1px solid #304253 }
 #help summary { padding: 12px 0; color: #80e2d0; cursor: pointer; font-weight: 600 }
 #help p { margin: 6px 0 16px }
+
+#issues { padding: 10px; margin-bottom: 12px; background: #1a2734; border-radius: 6px; font-size: 13px; line-height: 1.5 }
+#issues summary { cursor: pointer; font-weight: 650; color: #ffd392 }
+#issues ul { padding-left: 18px }
+#issues li { margin-bottom: 6px }
+#issues textarea { display: block; width: 100%; margin: 6px 0; resize: vertical; font-size: 12px }
+#issues button { padding: 6px 9px }
+#issues small { display: block }

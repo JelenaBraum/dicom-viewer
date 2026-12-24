@@ -1,0 +1,190 @@
+// Run from the repository root with playwright-core available to Node.
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { readFileSync, readdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { makeFile, syntheticSbi, zip } from './fixtures.js';
+
+const { chromium, firefox, webkit } = createRequire(import.meta.url)('playwright-core');
+const builds = ['build/baseline-0131', 'build/preview'];
+const assets = new Map();
+for (const dir of builds) {
+  const html = readFileSync(dir + '/index.html', 'utf8');
+  assert.ok(html.includes("connect-src 'none'"));
+  assert.equal(html.includes('id="preview-label"'), dir === builds[1]);
+  for (const file of readdirSync(dir + '/assets')) {
+    assert.match(file, /^[\w.-]+\.(js|css)$/);
+    assets.set('/assets/' + file, readFileSync(dir + '/assets/' + file));
+  }
+}
+let build;
+const server = createServer(({ url, method }, res) => {
+  const data = url === '/' ? readFileSync(build + '/index.html') : assets.get(url);
+  if (!data || method !== 'GET') return res.writeHead(404).end();
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Type', url === '/' ? 'text/html' : url.endsWith('.js') ? 'text/javascript' : 'text/css');
+  res.end(data);
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const origin = 'http://127.0.0.1:' + server.address().port;
+const sample = (name, buffer) => ({ name, buffer, mimeType: 'application/octet-stream' });
+const multi = Buffer.from(await makeFile({ study: '2.4', id: '2.4.1', frames: 2,
+  values: [0, 2047, 2048, 4095, 2047, 0, 2048, 4095] }).arrayBuffer());
+const slices = [2,0,1].map(z => sample(z + '.dcm', syntheticSbi(z)));
+
+async function check(context) {
+  const issues = [];
+  context.on('page', p => {
+    p.on('pageerror', () => issues.push('page error'));
+    p.on('dialog', d => d.accept());
+  });
+  await context.route('**/*', route => {
+    const req = route.request();
+    if ((req.url().startsWith(origin + '/') || req.url().startsWith('blob:' + origin + '/')) && req.method() === 'GET') return route.continue();
+    issues.push('unexpected request');
+    return route.abort();
+  });
+  const ready = p => p.waitForFunction(() => !document.querySelector('#files').disabled);
+  const position = (p, value) => p.waitForFunction(v => document.querySelector('#canvas').width > 0 && document.querySelector('#position').textContent === v, value);
+  const pixel = p => p.locator('#canvas').evaluate(c => c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[0]);
+  async function visit(version) {
+    build = builds[version];
+    const p = await context.newPage();
+    await p.bringToFront();
+    await p.goto(origin);
+    await ready(p);
+    assert.equal(await p.locator('#preview-label').count(), version);
+    return p;
+  }
+  async function upload(p, files) {
+    await p.bringToFront();
+    await p.setInputFiles('#files', files);
+    await p.waitForFunction(() => !document.querySelector('#files').files.length);
+    await ready(p);
+  }
+  async function inspect(p) {
+    await p.bringToFront();
+    assert.equal(await p.locator('.study').count(), 2);
+    await p.locator('.study button').filter({ hasText: '(3)' }).click();
+    const pixels = [];
+    for (let i=1; i<=3; i++) {
+      if (i>1) await p.click('#next');
+      await position(p, i+' / 3');
+      pixels.push(await pixel(p));
+    }
+    assert.ok(pixels[0] < pixels[1] && pixels[1] < pixels[2]);
+    await p.locator('.study button').filter({ hasText: '(2)' }).click();
+    await position(p, '1 / 2');
+    await p.click('#next');
+    await position(p, '2 / 2');
+    pixels.push(await p.locator('#canvas').evaluate(c => c.getContext('2d').getImageData(0,0,1,1).data[0]));
+    assert.ok(await p.evaluate(() => localStorage.getItem('dicom-view-1')));
+    return pixels;
+  }
+  const old = await visit(0);
+  await old.selectOption('#compression', 'medium');
+  await upload(old, slices);
+  assert.equal(await old.locator('.study').count(), 1, await old.textContent('#status'));
+  await position(old, '1 / 3');
+  await old.click('#show3');
+  await old.click('#save3');
+  await old.click('#close-volume');
+  await old.selectOption('#compression', 'full');
+  await upload(old, sample('series.zip', zip(multi)));
+  const view = await old.evaluate(() => localStorage.getItem('dicom-view-1'));
+  const before = await inspect(old);
+  const next = await visit(1);
+  assert.deepEqual(await inspect(next), before);
+  await next.reload();
+  await ready(next);
+  assert.deepEqual(await inspect(next), before);
+  assert.deepEqual(await inspect(old), before);
+  assert.match(await next.textContent('#status'), /Snímků: 5\./);
+  const dicom = async opts => Buffer.from(await makeFile(opts).arrayBuffer());
+  const jpeg = await dicom({ syntax: '1.2.840.10008.1.2.4.50' });
+  const changed = Buffer.from(multi);
+  changed[changed.length - 1] ^= 1;
+  await upload(next, [
+    slices[0], sample('copy.zip', zip(multi)), sample('changed.dcm', changed),
+    sample('other.txt', Buffer.from('not DICOM')),
+    sample('synthetic-secret.zip', zip(jpeg)),
+    sample('unknown.dcm', await dicom({ syntax: 'SYNTHETIC-SECRET' })),
+  ]);
+  const codes = next.locator('#codes');
+  const summary = await codes.inputValue();
+  assert.match(summary, /^DICOM Viewer [0-9.a-z-]+\nDUPLICATE\nCONFLICT\nOTHER\nCODEC \/ JPEG Baseline\nCODEC$/);
+  assert.match(await next.textContent('#reasons'), /přeskočeny\. \(2\)/);
+  await next.click('#issues summary');
+  // Check exactly what a copy would write without touching the system clipboard.
+  await next.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async text => { window.copiedCodes = text; } },
+  }));
+  await next.click('#copy-codes');
+  assert.equal(await next.evaluate(() => window.copiedCodes), summary);
+  await next.waitForFunction(() => document.querySelector('#copy-state').textContent.length > 0);
+  await next.reload();
+  await ready(next);
+  assert.deepEqual(await inspect(next), before);
+  // A file inserted in the still-open old tab is absent from the new tab's index.
+  const concurrent = await dicom({ id: '2.4.2', study: '2.5' });
+  await upload(old, sample('new.dcm', concurrent));
+  await upload(next, sample('collision.dcm', await dicom({ id: '2.4.2', study: '2.6' })));
+  assert.match(await codes.inputValue(), /UNVERIFIED/);
+  const extra = old.locator('.study').filter({ hasText: '(1)' });
+  await extra.getByText('Smazat studii').click();
+  await old.waitForFunction(() => document.querySelectorAll('.study').length === 2);
+  // Fail a write deterministically without filling a real disk.
+  await next.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function () {
+      IDBObjectStore.prototype.add = add;
+      throw new DOMException('Simulated quota', 'QuotaExceededError');
+    };
+  });
+  await upload(next, sample('quota.dcm', concurrent));
+  assert.match(await codes.inputValue(), /STORAGE/);
+  await next.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      IDBObjectStore.prototype.add = add;
+      document.querySelector('#stop').click();
+      return add.apply(this, args);
+    };
+  });
+  await upload(next, [sample('first.dcm', concurrent), sample('second.dcm', await dicom({ id: '2.4.3', study: '2.7' }))]);
+  assert.match(await next.textContent('#status'), /Import zastaven.*1 z 2/);
+  await next.reload();
+  await ready(next);
+  assert.equal(await next.locator('.study').count(), 3);
+  await next.locator('.study').filter({ hasText: '(1)' }).getByText('Smazat studii').click();
+  await next.waitForFunction(() => document.querySelectorAll('.study').length === 2);
+  const rollback = await visit(0);
+  assert.deepEqual(await inspect(rollback), before);
+  assert.equal(await rollback.evaluate(() => localStorage.getItem('dicom-view-1')), view);
+  await rollback.click('#clear');
+  await rollback.waitForFunction(() => !document.querySelector('.study'));
+  const empty = await visit(1);
+  assert.equal(await empty.locator('.study').count(), 0);
+  await empty.addInitScript(() => Object.defineProperty(window, 'indexedDB', { get() { throw new Error('Blocked'); } }));
+  await empty.reload();
+  await ready(empty);
+  assert.match(await empty.locator('#codes').inputValue(), /STORAGE/);
+  assert.deepEqual(issues, []);
+}
+
+const browsers = {
+  chrome: [chromium, { channel: 'chrome' }],
+  edge: [chromium, { channel: 'msedge' }],
+  firefox: [firefox, {}], webkit: [webkit, {}],
+  mobile: [chromium, { channel: 'chrome' }, { isMobile: true, hasTouch: true, viewport: { width: 384, height: 854 } }],
+};
+try {
+  for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(browsers)) {
+    const [engine, options, device] = browsers[name];
+    const browser = await engine.launchPersistentContext('', { ...options, ...device, headless: true });
+    try {
+      await check(browser);
+      console.log(name, 'OK');
+    } finally { await browser.close(); }
+  }
+} finally { server.close(); }

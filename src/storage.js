@@ -11,7 +11,7 @@ async function transaction(mode, action) {
     const tx = db.transaction('files', mode);
     const result = action(tx.objectStore('files'));
     tx.oncomplete = () => resolve(result?.result);
-    tx.onerror = () => reject(tx.error);
+    tx.onerror = event => reject(event.target.error ?? tx.error);
     tx.onabort = () => reject(tx.error);
   });
 }
@@ -35,7 +35,8 @@ export async function loadRecord(key) {
   return record;
 }
 export const loadFile = async key => (await loadRecord(key)).file;
-export const saveFile = record => transaction('readwrite', store => store.put(record));
+// A concurrent import from another tab must never overwrite an existing UID.
+export const saveFile = record => transaction('readwrite', store => store.add(record));
 // A conversion must never bring back a study deleted in another tab.
 export const replaceFile = record => transaction('readwrite', store => {
   const request = store.getKey(record.key);

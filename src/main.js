@@ -1,4 +1,6 @@
 import './style.css';
+import { version } from '../package.json';
+import { importIssues } from './issues.js';
 import { openVolume } from './view3d.js';
 import { openPlanes } from './mpr.js';
 import { setupTones } from './tones.js';
@@ -54,6 +56,29 @@ function usage(records) {
 let busy = false;
 let stopped = false;
 const status = message => { $('status').textContent = message; };
+function showIssues(issues) {
+  const panel = $('issues');
+  const codes = issues?.codes();
+  panel.hidden = !codes;
+  panel.open = false;
+  $('copy-state').textContent = '';
+  $('codes').value = codes ? 'DICOM Viewer ' + version + '\n' + codes : '';
+  $('reasons').replaceChildren(...(issues?.lines() ?? []).map(line => {
+    const item = document.createElement('li');
+    item.textContent = line;
+    return item;
+  }));
+}
+$('copy-codes').onclick = async () => {
+  const text = $('codes').value;
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copy-state').textContent = 'Zkopírováno.';
+  } catch {
+    $('codes').select();
+    $('copy-state').textContent = 'Zkopírujte označený text ručně.';
+  }
+};
 const compression = $('compression');
 function describeCompression() {
   $('compression-hint').textContent = !canCompress ? 'Tento prohlížeč podporuje pouze plnou velikost.' : {
@@ -162,6 +187,7 @@ function clearDisplay() {
   current = null;
   displayed = null;
   drawVersion++;
+  $('position').textContent = '—';
   $('canvas').width = 0;
   $('report').replaceChildren();
   tones.clear();
@@ -323,14 +349,16 @@ async function add(files, mode, choice = compression.value) {
   const level = mode === 'import' ? choice : 'full';
   let originalSize = 0, storedSize = 0, fallbacks = 0;
   stopped = false;
-  const keys = new Set(items.map(item => item.key));
-  let worker, added = 0, failed = 0, oversized = 0, duplicates = 0, storageError = false;
+  const keys = new Map(items.map(item => [item.key, item]));
+  const issues = importIssues();
+  showIssues();
+  let worker, added = 0, frames = 0, storageError = false;
   const progress = $('progress');
   progress.max = files.length;
   progress.value = 0;
   status(`Zpracováno 0 z ${files.length} souborů.`);
   const references = new Set();
-  let directories = 0, zipErrors = 0;
+  let directories = 0;
   try {
     const queue = Array.from(files);
     for (let cursor = 0; cursor < queue.length; cursor++) {
@@ -373,13 +401,12 @@ async function add(files, mode, choice = compression.value) {
             cursor--;
             continue;
           }
-          zipErrors++;
+          issues.add('ZIP');
           progress.value++;
           continue;
         }
         const result = await workerRequest(worker, { file, mode: level, entry: record.zipEntry });
-        if (result?.limit) { oversized++; progress.value++; continue; }
-        if (result?.archiveError) zipErrors++;
+        if (!result?.image) issues.add(result?.code, result?.encoding);
         image = result?.image;
         packed = result?.packed;
         if (result?.fallback) fallbacks++;
@@ -387,22 +414,38 @@ async function add(files, mode, choice = compression.value) {
       if (image?.directory) {
         directories++;
         for (const id of image.references) references.add(id);
-      } else if (!image) failed++;
-      else if (keys.has(image.id)) duplicates++;
-      else {
+      } else if (image && keys.has(image.id)) {
+        const existing = keys.get(image.id);
+        try {
+          const compare = existing.file ? existing : await loadRecord(existing.key);
+          issues.add(needsIndex ? await workerRequest(worker, { compare }) : 'UNVERIFIED');
+        } catch { issues.add('UNVERIFIED'); }
+      } else if (image) {
         const key = mode === 'restore' ? record.key : image.id;
         if (mode !== 'package' && needsIndex) {
-          try { await saveFile({ key, file: packed ?? file, image, indexVersion: 2 }); }
-          catch { storageError = true; if (mode === 'import') break; }
+          try {
+            const save = mode === 'restore' ? replaceFile : saveFile;
+            await save({ key, file: packed ?? file, image, indexVersion: 2 });
+          } catch (error) {
+            if (error?.name === 'ConstraintError') {
+              issues.add('UNVERIFIED');
+              progress.value++;
+              continue;
+            }
+            storageError = true;
+            if (mode === 'import') break;
+          }
         }
         if (mode === 'import') {
           originalSize += record.zipEntry?.bytes ?? file.size;
           storedSize += (packed ?? file).size;
         }
-        keys.add(key);
         const size = mode === 'restore' ? record.size : (packed ?? file).size;
-        items.push({ key, file: mode === 'package' ? file : null, size, image, persisted: mode !== 'package' });
+        const item = { key, file: mode === 'package' ? file : null, size, image, persisted: mode !== 'package' };
+        items.push(item);
+        keys.set(key, item);
         added++;
+        if (!image.report && image.kind !== 'sbi') frames += image.frames;
       }
       progress.value++;
       if (progress.value === 1 || progress.value % 25 === 0) {
@@ -411,20 +454,23 @@ async function add(files, mode, choice = compression.value) {
       }
     }
     const missing = [...references].filter(id => !keys.has(id)).length;
+    if (directories && (missing || !references.size)) issues.add('CATALOG');
+    if (storageError) issues.add('STORAGE');
+    showIssues(issues);
+    const reasons = issues.lines();
     status([
       stopped ? 'Import zastaven.' : '',
-      `Načteno ${added} z ${queue.length} souborů.`,
+      `Načteno ${added} z ${queue.length} souborů. Snímků: ${frames}.`,
+      reasons.length === 1 ? reasons[0] : reasons.length ? 'Přeskočené soubory najdete v podrobnostech importu.' : '',
       directories ? `DICOMDIR: ${references.size} odkazů, chybí ${missing}. ${missing || !added ? 'Vyberte celou složku se snímky.' : ''}` : '',
-      zipErrors ? 'Některá data ZIP nelze otevřít. Zkontrolujte velikost, šifrování a formát nebo archiv rozbalte.' : '',
       originalSize && level !== 'full' ? savings(originalSize, storedSize) : '',
       fallbacks ? `Komprese se nezdařila u ${fallbacks} souborů. Použita plná velikost.` : '',
-      duplicates ? `Duplicitní soubory: ${duplicates}.` : '',
-      oversized ? `Přes limit 256 MiB na soubor nebo 16 777 216 pixelů na obraz: ${oversized}.` : '',
-      failed ? `Nečitelné nebo nepodporované soubory: ${failed}.` : '',
-      storageError ? 'Ukládání selhalo. Zkontrolujte volné místo.' : '',
+      storageError && reasons.length > 1 ? 'Ukládání selhalo. Zkontrolujte volné místo.' : '',
       mode === 'package' ? 'Snímky z balíčku se neukládají.' : '',
     ].filter(Boolean).join(' '));
   } catch {
+    issues.add('UNKNOWN');
+    showIssues(issues);
     status('Zpracování na pozadí selhalo. Zkuste import zopakovat.');
   } finally {
     worker?.terminate();
@@ -518,7 +564,7 @@ $('previous').onclick = () => { index--; draw(); };
 $('next').onclick = () => { index++; draw(); };
 $('clear').onclick = async () => {
   if (!confirm('Smazat všechny uložené studie?')) return;
-  try { await clearFiles(); items.length = 0; clearDisplay(); renderList(); $('empty').hidden = false; $('image-area').hidden = true; status('Studie byly smazány.'); }
+  try { await clearFiles(); showIssues(); items.length = 0; clearDisplay(); renderList(); $('empty').hidden = false; $('image-area').hidden = true; status('Studie byly smazány.'); }
   catch { status('Studie se nepodařilo smazat.'); }
 };
 async function initialize() {
@@ -528,7 +574,12 @@ async function initialize() {
     const saved = await loadFiles();
     if (saved.length) await add(saved, 'restore');
     else status('Vyberte soubory nebo složku.');
-  } catch { status('Místní úložiště není dostupné. Zkontrolujte nastavení prohlížeče.'); }
+  } catch {
+    const issues = importIssues();
+    issues.add('STORAGE');
+    showIssues(issues);
+    status('Místní úložiště není dostupné. Zkontrolujte nastavení prohlížeče.');
+  }
   finally {
     restoring = false;
     for (const input of inputs) input.disabled = false;

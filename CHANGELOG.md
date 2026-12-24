@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Show indexed frame counts and explain skipped files, unsupported encodings, incomplete images, limits, archives and storage failures. Offer a manual copy of fixed technical codes without source metadata.
+- Exercise upgrades from 0.13.1 and rollback on one local origin using synthetic studies, a stored view, simultaneous tabs and simulated storage failures.
+
+### Fixed
+
+- Compare matching instance identifiers against the stored original in the import worker. Preserve the existing record on conflicting contents and concurrent inserts.
+- Clear the previous frame number while switching series.
+
 ## Deployment changes — 2026-12-24
 
 - Separate development previews from the stable GitHub Pages site. Label preview builds and use a separate browser origin. Publishing production now requires an explicit stable tag selected from main history. This does not change the released viewer.
