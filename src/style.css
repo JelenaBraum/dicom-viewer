@@ -95,3 +95,20 @@ header{flex-wrap:wrap;gap:8px}
 #volume-controls label[hidden],#volume-controls button[hidden]{display:none}
 
 .sbi-warning{font-size:13px;color:#ffd392}
+
+#open-help, #help button { background: #294354; color: #eef5f8 }
+#empty { max-width: 580px; max-height: 100%; overflow: auto; padding: clamp(16px, 4vw, 36px) }
+#empty .upload { display: inline-block }
+#start-help { margin: 8px; color: #80e2d0; text-decoration: underline; font: inherit }
+#empty .privacy { margin: 20px 0 12px; border-top: 1px solid #293849; padding-top: 16px; font-size: 14px }
+#empty strong, #help b { color: #eef5f8 }
+#help { width: min(94vw, 640px); max-height: 88vh; max-height: 88dvh; padding: 0; border: 1px solid #405669; border-radius: 12px; color: #cfdeeb; background: #121b25; line-height: 1.55 }
+#help::backdrop { background: #03080dc9 }
+.help-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: #1a2734 }
+.help-head h2 { margin: 0 }
+.help-body { padding: 0 20px 6px }
+#help ol { padding-left: 22px }
+#help li { margin-bottom: 12px }
+#help details { border-top: 1px solid #304253 }
+#help summary { padding: 12px 0; color: #80e2d0; cursor: pointer; font-weight: 600 }
+#help p { margin: 6px 0 16px }

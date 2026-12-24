@@ -2,7 +2,19 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.13.1] - 2026-12-24
+
+### Changed
+
+- Explain local storage, deletion, viewing controls and format limitations on the start screen and in Czech in-app help. Clarify the release history and README.
+
+### Fixed
+
+- Refresh navigation when importing more slices into the open series, keeping the current frame selected.
+
+### Security
+
+- Limit individual DICOM files to 256 MiB and frames to 16,777,216 pixels. Reject unsupported deflated datasets before inflation and malformed frame counts before decoding.
 
 ## [0.13.0] - 2026-12-24
 
@@ -124,7 +136,7 @@ All notable changes to this project will be documented in this file. The format 
 - Upgrade Vite from 7.3.1 to 8.4.4 and refresh the lockfile to address development server advisories in Vite and esbuild.
 - Exclude local launchers and dataset loading from Pages. Block browser connections with `connect-src 'none'` and validate the Pages build in CI before deployment.
 
-## [0.1.0] - Release candidate
+## Initial development before v0.2.0 (no v0.1.0 tag)
 
 ### Added
 
@@ -148,4 +160,3 @@ All notable changes to this project will be documented in this file. The format 
 - Keep the legacy archive, handover documents, local configuration, patient images, and private package outputs outside version control. Check public source and build paths against a list of permitted files.
 - Write private packages only to new directories under the ignored `exports/` directory, use numbered image filenames, and reject symbolic links in dataset inputs.
 - Bind the local server to the loopback interface, validate the HTTP host and requested paths, restrict available files, and disable directory listings and HTTP caching.
-- Start with a private GitHub repository and require manual review and approval before public release or Pages deployment.

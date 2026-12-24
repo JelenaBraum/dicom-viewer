@@ -16,12 +16,16 @@ function numberValue(dataset, tag, fallback) {
   return Number.isFinite(value) ? value : fallback;
 }
 
+export class ImageLimitError extends Error {}
+
 export async function parseDicom(file) {
+  if (file.size > 256 * 1024 ** 2) throw new ImageLimitError('Soubor DICOM přesahuje 256 MiB.');
   let bytes;
   let dataset;
   try {
     bytes = new Uint8Array(await file.arrayBuffer());
-    dataset = dicomParser.parseDicom(bytes);
+    // Deflated transfer syntax is unsupported. Reject before the parser inflates it.
+    dataset = dicomParser.parseDicom(bytes, { inflater() { throw new Error(); } });
   } catch {
     throw new Error('Soubor se nepodařilo načíst jako DICOM.');
   }
@@ -90,7 +94,8 @@ export async function parseDicom(file) {
   const rgb = (photometric === 'RGB' || ybr) && samples === 3 && bitsAllocated === 8 &&
     bitsStored === 8 && !signed && [0, 1].includes(planar);
   const monochrome = samples === 1 && ['MONOCHROME1', 'MONOCHROME2'].includes(photometric);
-  const frames = numberValue(dataset, 'x00280008', 1);
+  if (rows * columns > 2 ** 24) throw new ImageLimitError('Obraz přesahuje 16 777 216 pixelů.');
+  const frames = Number(dataset.string('x00280008') ?? 1);
   const pixels = dataset.elements.x7fe00010;
   if (!rows || !columns || !Number.isInteger(frames) || frames < 1 || !(rgb || monochrome) ||
       ![8, 16].includes(bitsAllocated) || bitsStored < 1 || bitsStored > bitsAllocated ||

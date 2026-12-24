@@ -70,6 +70,15 @@ function makeFile({ imageType, syntax = '1.2.840.10008.1.2.1', values = [0, 2047
   return { name: 'synthetic.dcm', size: bytes.length, lastModified: 0, arrayBuffer: async () => Uint8Array.from(bytes).buffer };
 }
 
+test('rejects excessive input before reading or decoding and invalid frame counts', async () => {
+  let read = false;
+  await assert.rejects(parseDicom({ size: 256 * 1024 ** 2 + 1, arrayBuffer() { read = true; } }), /256 MiB/);
+  assert.equal(read, false);
+  await assert.rejects(parseDicom(makeFile({ rows: 8192, columns: 8192 })), /pixelů/);
+  await assert.rejects(parseDicom(makeFile({ frames: '1x' })), /Uspořádání/);
+  await assert.rejects(parseDicom(makeFile({ syntax: '1.2.840.10008.1.2.1.99' })), /DICOM/);
+});
+
 function fakeCanvas() {
   const canvas = {};
   const context = {

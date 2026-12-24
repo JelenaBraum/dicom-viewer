@@ -11,6 +11,12 @@ import { loadRecord, loadFile, loadFiles, saveFile, replaceFile, deleteFiles, cl
 import { canCompress } from './compression.js';
 
 const $ = id => document.getElementById(id);
+const help = $('help');
+$('open-help').onclick = $('start-help').onclick = () => {
+  help.showModal();
+  help.scrollTop = 0;
+};
+$('close-help').onclick = () => help.close();
 const tones = setupTones(draw);
 const viewport = setupViewport($('canvas'), $('zoom'), $('fit'), tones.startDrag);
 const items = [];
@@ -165,7 +171,7 @@ function clearDisplay() {
   screenLabel();
 }
 
-function select(group, alternative) {
+function select(group, alternative, anchor) {
   clearDisplay();
   wheelDelta = 0;
   if (group[0].image.kind === 'sbi') {
@@ -181,7 +187,8 @@ function select(group, alternative) {
     return;
   }
   current = group.sort((a, b) => a.image.instanceNumber - b.image.instanceNumber);
-  index = 0;
+  index = anchor ? anchor.frame + current.slice(0, current.indexOf(anchor.item))
+    .reduce((n, it) => n + it.image.frames, 0) : 0;
   $('empty').hidden = true;
   $('image-area').hidden = false;
   seriesIndex = frameIndex(current);
@@ -317,7 +324,7 @@ async function add(files, mode, choice = compression.value) {
   let originalSize = 0, storedSize = 0, fallbacks = 0;
   stopped = false;
   const keys = new Set(items.map(item => item.key));
-  let worker, added = 0, failed = 0, duplicates = 0, storageError = false;
+  let worker, added = 0, failed = 0, oversized = 0, duplicates = 0, storageError = false;
   const progress = $('progress');
   progress.max = files.length;
   progress.value = 0;
@@ -371,6 +378,7 @@ async function add(files, mode, choice = compression.value) {
           continue;
         }
         const result = await workerRequest(worker, { file, mode: level, entry: record.zipEntry });
+        if (result?.limit) { oversized++; progress.value++; continue; }
         if (result?.archiveError) zipErrors++;
         image = result?.image;
         packed = result?.packed;
@@ -411,6 +419,7 @@ async function add(files, mode, choice = compression.value) {
       originalSize && level !== 'full' ? savings(originalSize, storedSize) : '',
       fallbacks ? `Komprese se nezdařila u ${fallbacks} souborů. Použita plná velikost.` : '',
       duplicates ? `Duplicitní soubory: ${duplicates}.` : '',
+      oversized ? `Přes limit 256 MiB na soubor nebo 16 777 216 pixelů na obraz: ${oversized}.` : '',
       failed ? `Nečitelné nebo nepodporované soubory: ${failed}.` : '',
       storageError ? 'Ukládání selhalo. Zkontrolujte volné místo.' : '',
       mode === 'package' ? 'Snímky z balíčku se neukládají.' : '',
@@ -421,6 +430,14 @@ async function add(files, mode, choice = compression.value) {
     worker?.terminate();
     setBusy(false);
     if (!current && firstGroup) select(firstGroup);
+    else if (added && seriesIndex) {
+      // Keep the same frame when additional slices sort before the current one.
+      const anchor = seriesIndex.at(Math.max(0, Math.min(index, frameCount - 1)));
+      const source = anchor.item.image;
+      const key = seriesKey(source);
+      const group = items.filter(({ image }) => image.studyId === source.studyId && seriesKey(image) === key);
+      if (group.length > current.length) select(group, null, anchor);
+    }
     else if (current?.[0].image.kind === 'sbi') {
       const { studyId } = current[0].image;
       const match = items.find(({ image }) => image.studyId === studyId && ['axial', 'mpr'].includes(image.kind));
@@ -442,8 +459,8 @@ let scanning = false;
 document.addEventListener('dragover', event => {
   if (!event.dataTransfer.types.includes('Files')) return;
   event.preventDefault();
-  event.dataTransfer.dropEffect = busy || scanning || restoring ? 'none' : 'copy';
-  document.body.classList.toggle('dropping', !busy && !scanning && !restoring);
+  event.dataTransfer.dropEffect = help.open || busy || scanning || restoring ? 'none' : 'copy';
+  document.body.classList.toggle('dropping', !help.open && !busy && !scanning && !restoring);
 });
 document.addEventListener('dragleave', event => {
   if (!event.relatedTarget) document.body.classList.remove('dropping');
@@ -451,7 +468,7 @@ document.addEventListener('dragleave', event => {
 document.addEventListener('drop', async event => {
   event.preventDefault();
   document.body.classList.remove('dropping');
-  if (busy || scanning || restoring) return;
+  if (help.open || busy || scanning || restoring) return;
   scanning = true;
   const choice = compression.value;
   compression.disabled = true;
@@ -558,7 +575,7 @@ $('screen').onclick = async () => {
   screenLabel();
 };
 document.addEventListener('keydown', event => {
-  if ($('volume').open || $('planes').open || !current || area.hidden || event.ctrlKey || event.altKey || event.metaKey ||
+  if (help.open || $('volume').open || $('planes').open || !current || area.hidden || event.ctrlKey || event.altKey || event.metaKey ||
       event.target.matches('input,select,textarea,[contenteditable]')) return;
   const key = event.key.toLowerCase();
   const actions = { arrowleft: 'previous', arrowright: 'next', f: 'screen' };

@@ -1,6 +1,6 @@
 import dicomParser from 'dicom-parser';
 import { spatialTags } from './geometry.js';
-import { indexDicom } from './dicom.js';
+import { ImageLimitError, indexDicom } from './dicom.js';
 import { packFile, repackFile, restoreOriginal } from './compression.js';
 import { extractEntry, zipEntries } from './zip.js';
 
@@ -41,7 +41,11 @@ self.onmessage = async ({ data: { file, mode, repack, zip, entry, header, legacy
     } catch {
       self.postMessage({ image, packed: entry ? file : null, fallback: true });
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof ImageLimitError) {
+      self.postMessage({ limit: true });
+      return;
+    }
     self.postMessage(zip || entry ? { archiveError: true } : null);
   }
 };

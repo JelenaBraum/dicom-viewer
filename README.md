@@ -2,21 +2,23 @@
 
 ## [Otevřít prohlížeč DICOM](https://jelenabraum.github.io/dicom-viewer/)
 
-Stačí vám webový prohlížeč. Nic nemusíte instalovat ani nastavovat.
+Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM bez instalace a registrace. Přímo na stránce najdete **Nápovědu**. Aplikace slouží k orientačnímu prohlížení, není určena k diagnostice.
+
+**Použijte vlastní zařízení.** Import uloží místní kopie včetně osobních údajů. I po zavření stránky je může otevřít každý se stejným profilem prohlížeče.
 
 1. Otevřete odkaz výše, zvolte **Uložení při importu** a klikněte na **Vybrat soubory** nebo **Vybrat složku**.
 2. Složku včetně podsložek můžete také přetáhnout přímo do stránky. Vlastní server nepotřebujete. Vyberte jeden nebo více souborů DICOM ze svého zařízení. Můžete vybrat i soubor ZIP. Pokud máte katalog DICOMDIR, přidejte celou složku včetně odkazovaných souborů.
-3. Import běží na pozadí. Tlačítkem **Zastavit** ho přerušíte po aktuálním souboru. Už uložené snímky zůstanou dostupné. Když stejnou složku vyberete znovu, prohlížeč přeskočí duplicity.
+3. Import běží na pozadí. Tlačítkem **Zastavit** ho přerušíte po aktuálním souboru. Už uložené snímky zůstanou dostupné. Když stejnou složku vyberete znovu, prohlížeč přeskočí soubory se stejným identifikátorem.
 4. První série se otevře automaticky. Další vyberete v seznamu **Studie**. Kolečkem nad obrazem nebo šipkami procházejte snímky, podle potřeby upravte jas, kontrast nebo zvětšení.
 
-Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Uloží je do místního úložiště (IndexedDB). **Na sdíleném zařízení po prohlížení klikněte na Smazat vše** a potvrďte smazání.
+Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Uloží je do místního úložiště (IndexedDB). Pro odstranění kopií zavřete ostatní karty s aplikací, v poslední klikněte na **Smazat vše** a potvrďte. Originály na disku zůstanou beze změny.
 
 Snímek posunete tažením myší nebo prstem. Posuvníkem **Zvětšení** přiblížíte oblast uprostřed obrazu. Tlačítko **Přizpůsobit** vrátí celý snímek do středu a upraví jeho velikost podle okna.
 
 ### Ovládání obrazu
 
 - **Jas** a **Kontrast** upravíte posuvníky, zadáním středu a šířky okna nebo tažením pravým tlačítkem myši. Svislý pohyb mění střed, vodorovný šířku. Menší šířka znamená větší kontrast.
-- **Původní** použije okno uložené v souboru, případně výchozí rozsah série. **Automaticky** nastaví okno podle aktuálního řezu a omezí vliv krajních hodnot. U vhodných CT jsou dostupné také orientační předvolby pro kosti, plíce, mozek, měkké tkáně a cévy. Ruční nastavení zůstává při listování stejné.
+- **Původní** použije okno uložené v souboru, případně výchozí rozsah snímku. **Automaticky** nastaví okno podle aktuálního řezu a omezí vliv krajních hodnot. U vhodných CT jsou dostupné také orientační předvolby pro kosti, plíce, mozek, měkké tkáně a cévy. Ruční nastavení zůstává při listování stejné.
 - **Nástroje** obsahují histogram vstupních intenzit, inverzi, otáčení, zrcadlení a lupu. Histogram a automatika využívají vzorek nejvýše 65 536 pixelů, u barevných snímků jasovou složku. Označení rotace a zrcadlení se vztahuje k původnímu obrazu, neurčuje anatomickou stranu.
 - Přibližujte pomocí Ctrl + kolečka nebo dvěma prsty. **Přizpůsobit** obnoví polohu, orientaci a velikost. **Obnovit** vrátí původní okno a vypne inverzi. Úpravy mění jen zobrazení.
 - Klávesy ← a → přepínají snímky. F přepíná celou obrazovku, I inverzi a L lupu. R obnoví okno a 0 přizpůsobí obraz.
@@ -27,7 +29,7 @@ V pravidelné sérii samostatných řezů vyberte **3D**. Tažením nebo šipkam
 
 Šesti hranicemi v procentech vymezíte výřez. **Výchozí** obnoví celý objem. Do tří míst v prohlížeči lze uložit natočení, zvětšení, ořez a vzhled. Pohledy jsou společné pro všechny série a neobsahují snímky ani identifikátory. Zvolený pohled odstraníte tlačítkem **Smazat**.
 
-Prohlížeč nejprve sestaví malý náhled a po zastavení pohybu obraz zpřesní. Po načtení ukáže velikost mřížky a označí, zda používá plné rozlišení. Úsporný, vyvážený a výkonný profil dovolují přibližně 4,2, 29,4 a 58,7 milionu vzorků. Větší série se prostorově zmenší. Zvoleným vzorkům zůstává původní přesnost. Mezi řezy prohlížeč interpoluje. Tím nelze obnovit chybějící detaily. Jemné struktury se mohou ztratit. Jde o orientační objemové zobrazení, bez exportu modelu. Po zavření se paměť objemu uvolní. Pokud série nesplňuje podmínky rekonstrukce, můžete dál prohlížet jednotlivé řezy.
+Prohlížeč nejprve sestaví malý náhled a po zastavení pohybu obraz zpřesní. Po načtení ukáže velikost mřížky a označí, zda používá plné rozlišení. Úsporný, vyvážený a výkonný profil dovolují přibližně 4,2, 29,4 a 58,7 milionu vzorků. Větší série se prostorově zmenší. Mezi řezy prohlížeč interpoluje. Tím nelze obnovit chybějící detaily. Jemné struktury se mohou ztratit. Jde o orientační objemové zobrazení, bez exportu modelu. Po zavření se paměť objemu uvolní. Pokud série nesplňuje podmínky rekonstrukce, můžete dál prohlížet jednotlivé řezy.
 
 ### Povrchový model
 
@@ -47,7 +49,7 @@ Objem vzniká jen v paměti. Podle profilu výkonu smí zabrat 64, 128 nebo 256 
 
 ### Uložení při importu
 
-Volba platí pro nově přidané soubory i přetažené složky. Originály v zařízení zůstanou beze změny. Dříve uložené studie se nepřevádějí a opakovaný import přeskočí duplicity.
+Volba platí pro nově přidané soubory i přetažené složky. Originály v zařízení zůstanou beze změny. Dříve uložené studie se nepřevádějí a opakovaný import přeskočí shodné identifikátory.
 
 - **Plná velikost** ukládá kopii bez komprese. Hodí se při pomalém procesoru a dostatku místa.
 - **Střední komprese** (výchozí) používá bezeztrátový gzip pro každý snímek zvlášť.
@@ -86,6 +88,7 @@ Experimentální dekodér čte pouze kanál 4 ze šestikanálové varianty 6.1 s
 - Prohlížeč zobrazí nekomprimované černobílé snímky DICOM s 8 nebo 16 bity na vzorek (Implicit VR Little Endian a Explicit VR Little Endian i Big Endian, u 8bitového Big Endian pouze OB). Umí také nekomprimované 8bitové RGB s prokládanými i oddělenými kanály. Zobrazí nekomprimované 8bitové YBR_FULL a YBR_FULL_422 s prokládanými kanály (u 4:2:2 se sudým počtem sloupců). Podporuje také DICOM RLE Lossless pro 8bitové a 16bitové černobílé obrazy a 8bitové planární RGB (jeden fragment na snímek). JPEG, JPEG-LS a JPEG 2000 zatím nepodporuje. Komprese při ukládání v prohlížeči je samostatná volba.
 - U strukturovaných zpráv o dávce rentgenového záření (X-Ray Radiation Dose SR) zobrazí strom položek včetně číselných hodnot a jednotek. Jde o základní textový náhled.
 - Při prvním importu prohlížeč uloží místní kopie souborů a index. Snímky seskupí podle studie, série, modality a typu obrazu. Při dalším otevření načte index a při procházení čte jednotlivé snímky podle výkonnostního profilu. Na disku potřebujete místo pro uložené kopie i index.
+- Při importu platí limit 256 MiB na jednotlivý soubor DICOM a 16 777 216 pixelů na jeden obraz. Celá složka může být větší.
 - Velké studie se nemusí vejít do paměti nebo úložiště prohlížeče. Snímky se mezi zařízeními nesynchronizují. Vymazáním dat webu o uložené kopie přijdete, proto si původní soubory ponechte.
 - Ke snímkům se může dostat kdokoli, kdo používá stejný profil prohlížeče. Úložiště sdílejí i další weby na doméně `jelenabraum.github.io`.
 - Aplikace není určena k lékařské diagnostice. Správnost zobrazení ověřte v původním zdravotnickém softwaru.
@@ -117,7 +120,7 @@ Z vybrané složky se snímky můžete vytvořit samostatný web pro vlastní se
 npm run package:private -- --input <slozka-se-snimky> --output exports/<balicek>
 ```
 
-Výstup obsahuje citlivé snímky. Na serveru nastavte přihlášení pro celý balíček včetně přímých adres souborů. Složku s výsledkem neposílejte do veřejného repozitáře. Postup může provést také vývojový agent podle souboru AGENTS.md.
+Výstup obsahuje citlivé snímky. Na serveru nastavte přihlášení pro celý balíček včetně přímých adres souborů. Složku s výsledkem neposílejte do veřejného repozitáře.
 
 Konkrétní nastavení přihlášení přes Apache (`.htaccess`), Nginx a kontrolu přístupu ke snímkům najdete v [návodu k zabezpečení soukromého balíčku](docs/self-hosting.md).
 
