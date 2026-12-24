@@ -13,6 +13,8 @@ Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu D
 
 Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Uloží je do místního úložiště (IndexedDB). Pro odstranění kopií zavřete ostatní karty s aplikací, v poslední klikněte na **Smazat vše** a potvrďte. Originály na disku zůstanou beze změny.
 
+Pokud vám prohlížeč pomohl, můžete [podpořit jeho další vývoj](https://buymeacoffee.com/jelenabraum). Příspěvek je dobrovolný a nemá vliv na používání aplikace.
+
 ### Vývojový náhled
 
 - [Fifinka](https://jelenalab.github.io/dicom-viewer/?mode=demo) má tři série po 109 řezech. V CT vyzkoušejte **Kosti**, **Měkké tkáně** a **3D → Povrch**. Na stejném řezu porovnejte MR T1 a T2. Míček vpravo má průměr 20 mm. Anatomie i kontrast jsou schematické. **Předloha · ilustrace** ukáže výchozí portrét. Obrys vychází z ilustrace, hloubka, orgány i kontrast jsou modelované. Tlačítka **Hrudník**, **Beruška**, **Vrásky** a **Zuby** vedou na příslušné řezy.

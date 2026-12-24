@@ -121,6 +121,11 @@ header{flex-wrap:wrap;gap:8px}
 #issues button { padding: 6px 9px }
 #issues small { display: block }
 
+.support { border-top: 1px solid #293849; margin-top: 24px; padding-top: 14px; font-size: 13px }
+.support a { color: #a7bac8; text-underline-offset: 3px }
+.support a:focus-visible { outline: 2px solid white; outline-offset: 3px }
+.support small { display: block; color: #8599a9; margin-top: 5px }
+
 .modes { display: flex; flex-wrap: wrap; gap: 6px }
 .modes button { background: #294354; color: #eef5f8 }
 #demo { color: #80e2d0 }

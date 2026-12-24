@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Offer a discreet, optional link to support development in the viewer and repository.
 - Open files and ZIP entries in a temporary session without loading or saving studies in IndexedDB. Generate a synthetic dog with a skeleton, soft tissues and a 20 mm ball on demand. Switch between simulated CT, MR T1 and MR T2 at the same slice. Use a generated reference portrait and jump to the chest, clip, folds or teeth in the simulated volume.
 - Show indexed frame counts and explain skipped files, unsupported encodings, incomplete images, limits, archives and storage failures. Offer a manual copy of fixed technical codes without source metadata.
 - Exercise upgrades from 0.13.1 and rollback on one local origin using synthetic studies, a stored view, simultaneous tabs and simulated storage failures.
