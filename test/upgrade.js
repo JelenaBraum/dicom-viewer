@@ -7,12 +7,13 @@ import { example, jpegFile } from './jpeg-fixtures.js';
 import { makeFile, syntheticSbi, zip } from './fixtures.js';
 
 const { chromium, firefox, webkit } = createRequire(import.meta.url)('playwright-core');
-const builds = ['build/baseline-0131', 'build/preview'];
+const production = process.env.TEST_PRODUCTION === '1';
+const builds = ['build/baseline-0131', production ? 'dist' : 'build/preview'];
 const assets = new Map();
 for (const dir of builds) {
   const html = readFileSync(dir + '/index.html', 'utf8');
   assert.ok(html.includes("connect-src 'none'"));
-  assert.equal(html.includes('id="preview-label"'), dir === builds[1]);
+  assert.equal(html.includes('id="preview-label"'), !production && dir === builds[1]);
   for (const file of readdirSync(dir + '/assets')) {
     if (file === 'THIRD_PARTY.txt') continue;
     assert.match(file, /^[\w.-]+\.(js|css)$/);
@@ -55,7 +56,7 @@ async function check(context) {
     await p.bringToFront();
     await p.goto(origin);
     await ready(p);
-    assert.equal(await p.locator('#preview-label').count(), version);
+    assert.equal(await p.locator('#preview-label').count(), production ? 0 : version);
     return p;
   }
   async function upload(p, files) {
