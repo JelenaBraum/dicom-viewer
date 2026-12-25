@@ -186,6 +186,8 @@ function windowValue(value, center, width) {
   return Math.round(Math.max(0, Math.min(1, (value - (center - 0.5)) / (width - 1) + 0.5)) * 255);
 }
 
+// Keep only the last grayscale transfer function, never source pixels.
+let lastWindow;
 export function renderDicom(canvas, image, { frame = 0, center, width, invert = false, thumbnail = false } = {}) {
   if (image.kind === 'sbi') throw new Error('Spektrální data SBI nelze přímo zobrazit.');
   if (!Number.isInteger(frame) || frame < 0 || frame >= image.frames) throw new Error('Požadovaný snímek neexistuje.');
@@ -230,12 +232,17 @@ export function renderDicom(canvas, image, { frame = 0, center, width, invert = 
   }
   const reverse = (image.photometric === 'MONOCHROME1') !== invert;
   const range = 2 ** image.bitsStored;
-  const lut = new Uint8Array(range);
-  for (let i = 0; i < range; i++) {
-    const sample = image.signed && i >= range / 2 ? i - range : i;
-    const scaled = windowValue(sample * image.slope + image.intercept, center, width);
-    lut[i] = reverse ? 255 - scaled : scaled;
+  const key = [range,image.signed,image.slope,image.intercept,center,width,reverse];
+  if (!lastWindow || !key.every((value,i)=>value===lastWindow.key[i])) {
+    const lut = new Uint8Array(range);
+    for (let i = 0; i < range; i++) {
+      const sample = image.signed && i >= range / 2 ? i - range : i;
+      const scaled = windowValue(sample * image.slope + image.intercept, center, width);
+      lut[i] = reverse ? 255 - scaled : scaled;
+    }
+    lastWindow = {key,lut};
   }
+  const {lut} = lastWindow;
   const stride = image.bitsAllocated / 8;
   const base = image.pixelOffset + frame * count * stride;
   for (let p = 0; p < w*h; p++) {

@@ -44,7 +44,7 @@ let drawVersion = 0;
 let displayed;
 let frameCount = 0;
 let seriesIndex;
-const cache = new FrameCache(decodeFrame, state => {
+const cache = new FrameCache(entry => decodeFrame(entry, true), state => {
   $('cache-info').textContent = `Mezipaměť řezů: ${(state.bytes / 1048576).toFixed(1)} / ${state.limit / 1048576} MiB. ${state.radius ? 'Přednačtení až ' + state.radius + ' v obou směrech.' : 'Bez přednačítání.'}`;
 });
 const profile = $('profile');
@@ -220,7 +220,7 @@ function scheduleFrame() {
 }
 $('play').onclick=()=>{
   if (playing) return pause();
-  if (!displayed || reading || displayed.image.report || displayed.item.image.frames<2) return;
+  if (!displayed || reading || pendingDraw || displayed.image.report || displayed.item.image.frames<2) return;
   playing=true;
   $('play').textContent='Pauza';
   deadline=performance.now();
@@ -235,6 +235,8 @@ $('speed').onchange=()=>{
 document.addEventListener('visibilitychange',()=>{ if (document.hidden) pause(); });
 
 function clearDisplay() {
+  cancelAnimationFrame(pendingDraw);
+  pendingDraw = 0;
   editor.show(null);
   showLibrary(true);
   pause();
@@ -311,7 +313,7 @@ async function draw() {
     do {
       version = drawVersion;
       await drawCurrent(version);
-    } while (version !== drawVersion);
+    } while (version !== drawVersion && !pendingDraw);
   } finally {
     reading = false;
   }
@@ -685,15 +687,23 @@ document.querySelector('.canvas-wrap').addEventListener('wheel', event => {
   const steps = Math.trunc(wheelDelta / 80);
   if (!steps) return;
   wheelDelta = 0;
+  navigate(steps);
+}, { passive: false });
+
+// Apply bounds on each input (including direction changes), but start at most
+// one new decode per paint. Invalidate in-flight reads before changing index.
+function navigate(steps) {
+  if (!seriesIndex) return;
+  if (playing) pause();
   const next = Math.max(0, Math.min(frameCount - 1, index + steps));
   if (next === index) return;
-  pause();
+  drawVersion++;
   index = next;
   if (!pendingDraw) pendingDraw = requestAnimationFrame(() => {
     pendingDraw = 0;
     draw();
   });
-}, { passive: false });
+}
 
 $('show3').onclick = $('mpr').onclick = event => {
   if (!current || !displayed || busy) return;
@@ -703,8 +713,8 @@ $('show3').onclick = $('mpr').onclick = event => {
   if (event.currentTarget.id === 'show3') return openVolume(group, tones.settings(), profile.value, editor);
   openPlanes(group, displayed.item, tones.settings(), profile.value, editor);
 };
-$('previous').onclick = () => { pause(); index--; draw(); };
-$('next').onclick = () => { pause(); index++; draw(); };
+$('previous').onclick = () => navigate(-1);
+$('next').onclick = () => navigate(1);
 $('clear').onclick = async () => {
   if (temporary) return;
   if (!confirm('Smazat všechny uložené studie včetně skrytých filtrem?')) return;
@@ -811,12 +821,17 @@ document.addEventListener('keydown', event => {
       Number(key === 'arrowdown') - Number(key === 'arrowup'));
     return;
   }
-  const actions = { arrowleft: 'previous', arrowright: 'next', f: 'screen' };
+  if (key === 'arrowleft' || key === 'arrowright') {
+    event.preventDefault();
+    navigate(key === 'arrowleft' ? -1 : 1);
+    return;
+  }
+  const actions = { f: 'screen' };
   if (!current[0].image.report) Object.assign(actions, { i: 'invert', l: 'lens-toggle', r: 'reset-tone', '0': 'fit' });
   if (key === 'escape' && area.classList.contains('expanded')) actions.escape = 'screen';
   if (!Object.hasOwn(actions, key)) return;
   event.preventDefault();
-  if (!event.repeat || key.startsWith('arrow')) $(actions[key]).click();
+  if (!event.repeat) $(actions[key]).click();
 });
 
 initialize();

@@ -8,6 +8,10 @@ test('packed labels round trip, including partial bytes',()=>{
     const data=Uint8Array.from({length:i},(_,p)=>[255,0,2,3][p%4]);
     assert.deepEqual(unpack(pack(data),i),data);
   }
+  for(let byte=0;byte<256;byte++) {
+    const data=Uint8Array.from([0,2,4,6],shift=>[0,255,2,3][(byte>>shift)&3]);
+    assert.equal(pack(data)[0],byte);
+  }
   assert.throws(()=>unpack(new Uint8Array(2),4));
 });
 

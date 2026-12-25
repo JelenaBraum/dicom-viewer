@@ -467,14 +467,30 @@ async function check(context) {
   });
   await upload(empty,mr);
   await position(empty,'1 / 8');
+  // Saturate the last slice, reverse, then mix wheel and button input before paint.
+  await empty.evaluate(()=>{
+    document.querySelector('#fit').focus();
+    for(let i=0;i<80;i++) document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+    document.querySelector('.canvas-wrap').dispatchEvent(new WheelEvent('wheel',{deltaY:-240,cancelable:true}));
+    document.querySelector('#next').click();
+  });
+  await position(empty,'6 / 8');
+  await empty.evaluate(()=>{for(let i=0;i<12;i++) document.querySelector('#previous').click()});
+  await position(empty,'1 / 8');
   await empty.click('#start-mr');
   await empty.click('#mr-seeds');
   await point(18,32);
   await point(41,32);
   assert.ok(await masked(18,32));
   assert.ok(!await masked(41,32));
-  await empty.click('#save-mask');
-  await empty.waitForSelector('#load-mask');
+  await empty.evaluate(()=>{
+    document.querySelector('#save-mask').click();
+    document.querySelector('#undo').click();
+  });
+  await empty.waitForSelector('#load-mask:enabled');
+  assert.ok(!await masked(18,32));
+  await empty.click('#load-mask');
+  await empty.waitForFunction(()=>document.querySelector('#mask-layer').getContext('2d').getImageData(18,32,1,1).data[3]>0);
   await empty.click('#clear');
   await empty.waitForFunction(()=>!document.querySelector('.study'));
   const scan=nifti({two:true});

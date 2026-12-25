@@ -102,6 +102,7 @@ export function maskEditor(viewport, jump) {
     get('undo').disabled=!mask.undo.length;
     get('redo').disabled=!mask.redo.length;
     if (layer.hidden) return;
+    const selected=active();
     const pixels=mask.slice(item);
     const ctx=layer.getContext('2d');
     if (layer.width!==mask.w || layer.height!==mask.h) {
@@ -114,7 +115,7 @@ export function maskEditor(viewport, jump) {
       image.data[i*4]=color[0];
       image.data[i*4+1]=color[1];
       image.data[i*4+2]=color[2];
-      image.data[i*4+3]=pixels[i]===active()?145:80;
+      image.data[i*4+3]=pixels[i]===selected?145:80;
     }
     ctx.putImageData(image,0,0);
   }

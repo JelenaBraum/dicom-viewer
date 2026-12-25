@@ -75,7 +75,7 @@ export function setupTones(redraw) {
   function show(next) {
     if (image === next) return;
     image = next;
-    stats = distribution(image);
+    stats = image.stats ?? distribution(image);
     const ct = supportsCT(image);
     get('ct-presets').disabled = !ct;
     get('ct-presets').hidden = !ct;

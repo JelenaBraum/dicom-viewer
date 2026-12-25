@@ -89,6 +89,22 @@ test('reads nested dose measurements but excludes report contents from the index
   ]);
 });
 
+test('grayscale lookup follows window, sign, scaling and polarity changes', async () => {
+  const image = await parseDicom(makeFile());
+  const canvas = fakeCanvas();
+  function sample(overrides={}, settings={}) {
+    renderDicom(canvas, {...image,...overrides}, {center:0,width:4096,...settings});
+    return [canvas.data[0],canvas.data[8]];
+  }
+  assert.deepEqual(sample(),[128,0]);
+  assert.deepEqual(sample({signed:false}),[128,255]);
+  assert.deepEqual(sample({slope:-1}),[128,255]);
+  assert.deepEqual(sample({intercept:2048}),[255,128]);
+  assert.deepEqual(sample({photometric:'MONOCHROME1'}),[127,255]);
+  assert.deepEqual(sample({},{center:2048}),[0,0]);
+  assert.deepEqual(sample(),[128,0]);
+});
+
 test('reads identifiers and renders signed 12-bit samples', async () => {
   const image = await parseDicom(makeFile());
   assert.equal(image.studyId, '1.2.3');

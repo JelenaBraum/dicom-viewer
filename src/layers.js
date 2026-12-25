@@ -3,7 +3,11 @@ export const labels = [0,255,2,3];
 
 export function pack(data) {
   const bytes=new Uint8Array(Math.ceil(data.length/4));
-  for (let i=0;i<data.length;i++) bytes[i>>2] |= (data[i]===255?1:data[i]) << (2*(i&3));
+  // A single write per four voxels. Missing tail samples encode as zero.
+  for (let j=0,i=0;j<bytes.length;j++,i+=4) {
+    const a=data[i], b=data[i+1], c=data[i+2], d=data[i+3];
+    bytes[j]=(a===255?1:a) | (b===255?1:b)<<2 | (c===255?1:c)<<4 | (d===255?1:d)<<6;
+  }
   return bytes;
 }
 export function unpack(bytes,length) {

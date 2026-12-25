@@ -1,6 +1,19 @@
 import { geometry } from './geometry.js';
 import { loadRecord, writeDraft } from './storage.js';
-import { pack, unpack, signature } from './layers.js';
+import { signature } from './layers.js';
+
+// Transfer a snapshot, never the editable buffer. The user can keep browsing
+// while the worker packs it. Always terminate, including on startup failure.
+async function convert(operation,pixels,size) {
+  const worker=new Worker(new URL('./split-worker.js',import.meta.url),{type:'module'});
+  try {
+    return await new Promise((resolve,reject)=>{
+      worker.onerror=worker.onmessageerror=()=>reject(new Error());
+      worker.onmessage=({data})=>data ? resolve(data) : reject(new Error());
+      worker.postMessage({operation,pixels,size},[pixels.buffer]);
+    });
+  } finally { worker.terminate(); }
+}
 
 export function draftControls(working,accept,replace) {
   const get=id=>document.getElementById(id);
@@ -42,7 +55,9 @@ export function draftControls(working,accept,replace) {
         if (!mask?.matches(grid) || !source.every(it=>it.persisted)) throw new Error();
         if (anchor && !confirm('Přepsat dříve uloženou masku této série?')) return;
         const id=crypto.getRandomValues(new Uint32Array(4)).join('-');
-        const draft={id,version:1,geometry:signature(grid),blob:new Blob([pack(mask.data)])};
+        note('Ukládám stav při kliknutí…');
+        const packed=await convert('pack',mask.data.slice());
+        const draft={id,version:1,geometry:signature(grid),blob:new Blob([packed])};
         await writeDraft(first,draft);
         note('Kopie vrstev uložena v tomto prohlížeči.');
         return;
@@ -52,7 +67,7 @@ export function draftControls(working,accept,replace) {
         const {draft}=await loadRecord(first);
         if (!draft || draft.id!==first.draftId || draft.version!==1 || draft.geometry!==signature(grid) ||
             draft.blob.size!==Math.ceil(n/4)) throw new Error();
-        data=unpack(new Uint8Array(await draft.blob.arrayBuffer()),n);
+        data=await convert('unpack',new Uint8Array(await draft.blob.arrayBuffer()),n);
       } else data=new Uint8Array(n);
       if (source!==group || mask!==working() || !replace()) return;
       accept(grid,data);
