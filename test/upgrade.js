@@ -221,6 +221,7 @@ async function check(context) {
   assert.ok(await next.isVisible('#projection'));
   assert.equal(await next.textContent('#hint3'),'Spíš prázdné');
   await next.click('#reset3');
+  assert.ok(await next.getByText('3D je ve vývoji.', { exact:false }).isVisible());
   await next.selectOption('#mode3', 'surface');
   await next.waitForFunction(() => document.querySelector('#volume-info').textContent.startsWith('Povrch'));
   assert.ok(await next.isVisible('#risk3'));
@@ -243,6 +244,10 @@ async function check(context) {
   await rollback.waitForFunction(() => !document.querySelector('.study'));
   const empty = await visit(1);
   assert.equal(await empty.locator('.study').count(), 0);
+  await empty.click('#open-help');
+  await empty.locator('#help summary').filter({ hasText:'Kdy funguje 3D' }).click();
+  assert.ok(await empty.getByText('Vlastní 3D rekonstrukce jsou ve vývoji.').isVisible());
+  await empty.click('#close-help');
   const support = empty.locator('footer.support a');
   assert.equal(await support.getAttribute('href'), 'https://buymeacoffee.com/jelenabraum');
   assert.equal(await support.getAttribute('rel'), 'noopener noreferrer');
@@ -261,6 +266,12 @@ async function check(context) {
     }
   }
   await checkJpeg();
+  const older = await visit(0);
+  await ready(older);
+  assert.equal(await older.locator('.study').count(),0);
+  await older.close();
+  build = builds[1];
+  await empty.bringToFront();
   await empty.reload();
   await ready(empty);
   await checkJpeg();

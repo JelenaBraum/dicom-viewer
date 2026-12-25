@@ -385,7 +385,8 @@ async function add(files, mode, choice = compression.value) {
       if (stopped) break;
       const record = queue[cursor];
       let file = mode === 'restore' || record.zipEntry ? null : record;
-      let image = mode === 'restore' && record.indexVersion === 2 ? record.image : null;
+      let image = mode === 'restore' && (record.indexVersion === 2 ||
+        (record.indexVersion === 3 && record.image?.jpeg)) ? record.image : null;
       if (image?.kind === 'sbi' && !image.checkedSbi) {
         worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
         try {
@@ -445,7 +446,9 @@ async function add(files, mode, choice = compression.value) {
         if (!temporary && mode !== 'package' && needsIndex) {
           try {
             const save = mode === 'restore' ? replaceFile : saveFile;
-            await save({ key, file: packed ?? file, image, indexVersion: 2 });
+            // Older viewers interpret all version 2 fragments as RLE. Force
+            // them to recheck the original JPEG syntax and skip it safely.
+            await save({ key, file: packed ?? file, image, indexVersion: image.jpeg ? 3 : 2 });
           } catch (error) {
             if (error?.name === 'ConstraintError') {
               issues.add('UNVERIFIED');

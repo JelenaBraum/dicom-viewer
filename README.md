@@ -44,6 +44,8 @@ Snímek posunete tažením myší nebo prstem. Posuvníkem **Zvětšení** přib
 
 ### 3D zobrazení CT a MR
 
+**Vlastní 3D rekonstrukce jsou ve vývoji.** V modelu mohou chybět jemné detaily, sousední struktury mohou splynout a po změně prahu může zůstat zobrazený poslední úspěšný náhled. V takovém případě se nad modelem objeví zpráva s původním prahem. Výsledek porovnejte s původními řezy ve 2D. Rekonstrukce není určena k diagnostice.
+
 V pravidelné sérii samostatných řezů vyberte **3D**. Tažením nebo šipkami na plátně otáčíte objemem, kolečkem měníte zvětšení. Práh potlačí slabší intenzity, krytí určuje průhlednost. Pro CT se známou škálou HU používá náhled rozsah −1000 až 1500 HU. U MR a ostatních sérií vychází z okna jasu a kontrastu při otevření. Pokud je vidět příliš málo, snižte práh nebo ve 2D změňte okno. Práh je hodnota náhledu od 0 do 254.
 
 Šesti hranicemi v procentech vymezíte výřez. **Výchozí** obnoví celý objem. Do tří míst v prohlížeči lze uložit natočení, zvětšení, ořez a vzhled. Pohledy jsou společné pro všechny série a neobsahují snímky ani identifikátory. Zvolený pohled odstraníte tlačítkem **Smazat**.

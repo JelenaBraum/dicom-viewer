@@ -26,6 +26,7 @@ get('close-volume').onclick = () => dialog.close();
 export async function openVolume(items, settings, profile) {
   release();
   get('grid3').textContent = '';
+  get('volume-title').textContent = '3D · Série';
   dialog.showModal();
   const controller = session = new AbortController();
   const { signal } = controller;
@@ -110,7 +111,7 @@ export async function openVolume(items, settings, profile) {
       const t=threshold.valueAsNumber;
       get('level3').textContent=t;
       const exact=results.get(activeKey)?.get(t);
-      const label=['Spíš prázdné','Spíš útržky','Přechod',ct ? 'Hustší struktury' : 'Spíš souvislé',
+      const label=['Spíš prázdné','Málo dat nebo útržky','Přechod',ct ? 'Hustší struktury' : 'Spíš souvislé',
         'Riziko limitu','Blízko limitu','I méně husté tkáně'];
       let message=guide ? label[guide[t]] : 'Počítám odhad…';
       if (costs && costs[t]>=limit3*0.95) message+=' · Riziko limitu';
@@ -335,7 +336,7 @@ export async function openVolume(items, settings, profile) {
       const native = cap === limit;
       const data = new (native ? Raw : Uint8ClampedArray)(size[0]*size[1]*size[2]);
       get('grid3').textContent = (native && size.every((n,i) => n === grid.axes[i].length)
-        ? 'Plné rozlišení' : 'Zmenšený náhled') + ' · ' + size.join(' × ');
+        ? 'Plné rozlišení' : 'Zmenšený náhled') + ' · ' + size.join(' × ') + (grid.oblique ? ' · Šikmé řezy, orientace je přibližná.' : '');
       let count = 0;
       const average = native && image.kind === 'sbiCT' && size.some((n,i) => n < grid.axes[i].length);
       const total = average ? grid.sorted.length : map[2].length;

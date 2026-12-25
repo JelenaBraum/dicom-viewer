@@ -8,7 +8,6 @@ All notable changes to this project will be documented in this file. The format 
 
 - Explore 3D thresholds on a wide slider with a sampled continuity estimate, a clickable orientation cube and six patient views. Keep the last successful image labelled when rendering fails.
 - Open unsigned 8-bit DICOM JPEG Baseline in grayscale and colour, including multiframe and fragmented images. Decode locally on demand and preserve the original compressed file.
-- Offer a discreet, optional link to support development in the viewer and repository.
 - Open files and ZIP entries in a temporary session without loading or saving studies in IndexedDB.
 - Show indexed frame counts and explain skipped files, unsupported encodings, incomplete images, limits, archives and storage failures. Offer a manual copy of fixed technical codes without source metadata.
 - Exercise upgrades from 0.13.1 and rollback on one local origin using synthetic studies, a stored view, simultaneous tabs and simulated storage failures.
@@ -20,6 +19,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Fixed
 
+- Clarify that sparse samples can still form a connected structure in the threshold guide.
+- Warn about incomplete 3D reconstructions and approximate orientation of oblique slices. Make older viewers skip newly saved JPEG frames instead of interpreting them as RLE after rollback.
 - Account for smoothing and voxel spacing in surface estimates, show limit risk separately and flag loss of dense CT detail earlier.
 - Estimate surface mesh cost separately from volume continuity. Flag lower-density contributions relative to the CT bone preset. Mark thresholds that exceed the triangle limit and remember actual results for the current settings.
 - Compare matching instance identifiers against the stored original in the import worker. Preserve the existing record on conflicting contents and concurrent inserts.
@@ -28,6 +29,12 @@ All notable changes to this project will be documented in this file. The format 
 ## Project workflow — 2026-12-24
 
 - Include Czech manual testing steps, expected results and warning signs in each update report.
+
+## [0.13.2] - 2026-12-24
+
+### Added
+
+- Offer a discreet, optional link to support development in the viewer and repository.
 
 ## Deployment changes — 2026-12-24
 
