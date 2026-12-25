@@ -144,7 +144,7 @@ header{flex-wrap:wrap;gap:8px}
 #level3{color:#8ce4d6;font-variant-numeric:tabular-nums}
 #hint3{float:right;color:#c7dbe3}
 #threshold{display:block;width:100%;margin:2px 0;accent-color:#47c7b1;height:22px}
-#map3{display:block;width:calc(100% - 16px);height:9px;margin:0 8px 3px;border-radius:4px;image-rendering:pixelated}
+#map3{display:block;width:calc(100% - 16px);height:12px;margin:0 8px 3px;border-radius:4px;image-rendering:pixelated}
 #guide3 small{display:block;text-align:center;color:#c7dbe3}
 #guide3 small span:nth-child(1){color:#a7b6c4}
 #guide3 small span:nth-child(2){color:#ff8584}

@@ -88,17 +88,21 @@ export async function openVolume(items, settings, profile) {
     }
     on(orient,'change',drawCube);
     const results=new Map();
-    let costs, activeKey;
+    let costs, limit3, activeKey;
     const guideKey=view=>JSON.stringify([view.crop,view.surface,view.surface && view.upper,
       view.surface && view.clean,view.surface && view.smooth]);
     function paintGuide() {
       const ctx=get('map3').getContext('2d');
-      ctx.clearRect(0,0,255,1);
+      ctx.clearRect(0,0,255,3);
       guide?.forEach((v,i)=>{
         const exact=results.get(activeKey)?.get(i);
-        const code=exact==='complex' ? 4 : exact===0 ? 0 : exact>0 && [0,4,5].includes(v) ? 2 : v;
-        ctx.fillStyle=['#627589','#ff8584','#ffce70','#56dec1','#ef9cfa','#ef9cfa','#8db6ff'][code];
-        ctx.fillRect(i,0,1,1);
+        const code=exact===0 ? 0 : exact>0 && !v ? 2 : v;
+        ctx.fillStyle=['#627589','#ff8584','#ffce70','#56dec1',null,null,'#8db6ff'][code];
+        ctx.fillRect(i,0,1,3);
+        if (exact==='complex' || (exact==null && costs && costs[i]>=limit3*0.95)) {
+          ctx.fillStyle='#ef9cfa';
+          ctx.fillRect(i,0,1,exact==='complex' ? 3 : 1);
+        }
       });
       hint();
     }
@@ -109,11 +113,12 @@ export async function openVolume(items, settings, profile) {
       const label=['Spíš prázdné','Spíš útržky','Přechod',ct ? 'Hustší struktury' : 'Spíš souvislé',
         'Riziko limitu','Blízko limitu','I méně husté tkáně'];
       let message=guide ? label[guide[t]] : 'Počítám odhad…';
+      if (costs && costs[t]>=limit3*0.95) message+=' · Riziko limitu';
       if (costs && guide && costs[t]) message+=' · ≈ '+Math.round(costs[t]).toLocaleString('cs-CZ')+' △';
       if (exact==='complex') message='Překročen limit povrchu';
       else if (exact===0) message='Prázdný povrch';
       else if (exact>0) {
-        const extra=guide && ![0,4,5].includes(guide[t]) ? label[guide[t]]+' · ' : '';
+        const extra=guide && guide[t] ? label[guide[t]]+' · ' : '';
         message=extra+'Sestaveno · '+exact.toLocaleString('cs-CZ')+' △';
       }
       get('hint3').textContent=message;
@@ -179,6 +184,7 @@ export async function openVolume(items, settings, profile) {
         if (guideKey(sent)!==activeKey) return;
         guide=data.guide;
         costs=data.costs;
+        limit3=data.triangleLimit;
         paintGuide();
         return;
       }

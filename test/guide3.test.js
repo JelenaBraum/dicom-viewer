@@ -51,3 +51,15 @@ test('CT distinguishes a dense core from a connected lower-density shell',()=>{
   assert.equal(levels[125],3);
   assert.equal(levels[160],0);
 });
+
+test('surface risk tracks smoothing and respects slice spacing',()=>{
+  const size=[32,32,32];
+  const data=Uint16Array.from({length:32**3},(_,i)=>i%2 ? 110 : 130);
+  const view={crop:[0,100,0,100,0,100],upper:255};
+  const raw=surfaceCosts({size,data},view);
+  const smooth=surfaceCosts({size,data},{...view,smooth:1});
+  const thick=surfaceCosts({size,data,extent:[192,32,32]},{...view,smooth:1});
+  assert.ok(smooth[115]<raw[115]/2);
+  assert.ok(thick[115]>smooth[115]);
+  assert.equal(smooth[131],0);
+});

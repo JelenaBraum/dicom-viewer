@@ -102,11 +102,47 @@ const triangleCounts = cases.map(edges => edges.length/3);
 
 // Sample native cells, including the closing faces of the crop. Each corner
 // drops out once, so at most eight mask changes cover all 255 thresholds.
-export function surfaceCosts({data,size,gain=1,bias=0}, {crop,upper}) {
+export function surfaceCosts({data,size,gain=1,bias=0,extent=size}, {crop,upper,smooth=0}) {
   const b=crop.map((p,i)=>Math.round(size[i>>1]*p/100));
   const [nx,ny,nz]=size.map((_,i)=>b[2*i+1]-b[2*i]+1);
-  const cells=nx*ny*nz, n=Math.min(65536,cells);
+  const cells=nx*ny*nz, n=Math.min(smooth>1 ? 12000 : 65536,cells);
   const changes=new Int32Array(256), events=new Uint16Array(8);
+  // Approximate the threshold after the separable blur on a local patch.
+  // Compute a crossing once per corner, not a new mask for every threshold.
+  const blur=smooth && data.BYTES_PER_ELEMENT>1;
+  const pitch=extent.map((mm,i)=>mm/size[i]), finest=Math.min(...pitch);
+  const weights=pitch.map(mm=>Math.max(0.06,0.25*finest/mm));
+  const taps=weights.map(w=>{
+    let kernel=[1];
+    for (let pass=0;pass<smooth;pass++) {
+      const next=new Float64Array(kernel.length+2);
+      kernel.forEach((v,j)=>{ next[j]+=w*v; next[j+1]+=(1-2*w)*v; next[j+2]+=w*v; });
+      kernel=next;
+    }
+    return kernel;
+  });
+  const px=size[0], plane=px*size[1];
+  function crossing(u,v,w) {
+    let value=0;
+    for (let k=0;k<taps[2].length;k++) {
+      const z=w+k-smooth;
+      if (z<b[4] || z>=b[5]) continue;
+      for (let j=0;j<taps[1].length;j++) {
+        const y=v+j-smooth;
+        if (y<b[2] || y>=b[3]) continue;
+        const base=plane*z+px*y;
+        let row=0;
+        for (let l=0;l<taps[0].length;l++) {
+          const x=u+l-smooth;
+          if (x<b[0] || x>=b[1]) continue;
+          const raw=data[base+x]*gain+bias;
+          if (upper===255 || raw<=upper) row+=taps[0][l]*Math.max(0,raw);
+        }
+        value+=taps[1][j]*taps[2][k]*row;
+      }
+    }
+    return value;
+  }
   let random=17;
   for (let i=0;i<n;i++) {
     random=(Math.imul(random,1664525)+1013904223)>>>0;
@@ -116,7 +152,7 @@ export function surfaceCosts({data,size,gain=1,bias=0}, {crop,upper}) {
     for (let k=0;k<8;k++) {
       const u=x+(k&1), v=y+((k>>1)&1), w=z+(k>>2);
       if (u<b[0] || u>=b[1] || v<b[2] || v>=b[3] || w<b[4] || w>=b[5]) continue;
-      const value=data[u+size[0]*(v+size[1]*w)]*gain+bias;
+      const value=blur ? crossing(u,v,w) : data[u+size[0]*(v+size[1]*w)]*gain+bias;
       if (value<=0 || (upper<255 && value>upper)) continue;
       mask|=1<<k;
       const event=Math.min(255,Math.ceil(value))*8+k;

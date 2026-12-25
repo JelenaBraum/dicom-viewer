@@ -41,7 +41,7 @@ export function estimate({ data, size, gain=1, bias=0 }, { crop, surface, upper,
       // useful even if its downsampled neighbours look disconnected.
       if (t<boneLevel && kept-dense>kept*0.15) result[t]=6;
       else if (!dense || kept<dense*0.16 || kept<total*0.0005) result[t]=1;
-      else if (kept<dense*0.45 || cohesion<0.18) result[t]=2;
+      else if (kept<dense*0.65 || cohesion<0.18) result[t]=2;
       else result[t]=3;
     }
   }

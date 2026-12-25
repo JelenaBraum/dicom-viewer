@@ -10,21 +10,19 @@ self.onmessage = ({ data: { next, view, side, id } }) => {
     model = pick = null;
   }
   const current = ++version;
-  const settings = JSON.stringify([view.crop,view.surface,view.surface && view.upper]);
+  const settings = JSON.stringify([view.crop,view.surface,view.surface && view.upper,view.surface && view.smooth]);
   if (guideKey !== settings) {
     guide=estimate(volume,view);
     if (view.surface) {
       costs=surfaceCosts(volume,view);
       for (let t=0;t<guide.length;t++) {
-        if (costs[t]>=triangleLimit) guide[t]=4;
-        else if (costs[t]>=triangleLimit*0.75) guide[t]=5;
-        else if (!costs[t]) guide[t]=0;
+        if (!costs[t]) guide[t]=0;
         else if (!guide[t]) guide[t]=1;
       }
     }
     guideKey = settings;
   }
-  self.postMessage({ id, guide, costs: view.surface ? costs : null });
+  self.postMessage({ id, guide, triangleLimit, costs: view.surface ? costs : null });
   if (view.surface) {
     try {
       if (view.point && pick) {
