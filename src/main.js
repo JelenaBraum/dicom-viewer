@@ -1,8 +1,13 @@
 import './style.css';
+import { maskEditor } from './editor.js';
+import { seriesButton, filterList, highlight, resetList } from './sidebar.js';
+import { frameDelay } from './series.js';
 import { extractEntry } from './zip.js';
 import { version } from '../package.json';
 import { importIssues } from './issues.js';
 import { openVolume } from './view3d.js';
+import { maskGrid } from './drafts.js';
+import { sampleLimit } from './volume.js';
 import { openPlanes } from './mpr.js';
 import { setupTones } from './tones.js';
 import { setupViewport } from './viewport.js';
@@ -10,7 +15,7 @@ import { droppedFiles } from './drop.js';
 import { FrameCache, frameIndex } from './cache.js';
 import { decodeFrame } from './decoder.js';
 import { readReport, renderDicom } from './dicom.js';
-import { loadRecord, loadFile, loadFiles, saveFile, replaceFile, deleteFiles, clearFiles } from './storage.js';
+import { loadRecord, loadFile, loadFiles, saveVolume, saveFile, replaceFile, deleteFiles, clearFiles } from './storage.js';
 import { canCompress } from './compression.js';
 
 const $ = id => document.getElementById(id);
@@ -18,13 +23,22 @@ const modeName = new URLSearchParams(location.search).get('mode');
 // Old bookmarks must never reveal stored studies.
 const temporary = modeName === 'temp' || modeName === 'demo';
 const help = $('help');
+const updates = $('updates');
+$('app-version').textContent='v'+version;
+$('news').onclick=()=>{ pause(); updates.showModal(); };
+$('close-news').onclick=()=>updates.close();
 $('open-help').onclick = $('start-help').onclick = () => {
+  pause();
   help.showModal();
   help.scrollTop = 0;
 };
 $('close-help').onclick = () => help.close();
 const tones = setupTones(draw);
 const viewport = setupViewport($('canvas'), $('zoom'), $('fit'), tones.startDrag);
+const editor = maskEditor(viewport, item => {
+  const target=current.indexOf(item);
+  if (target>=0) { index=target; draw(); }
+});
 const items = [];
 let current = null;
 let index = 0;
@@ -32,7 +46,7 @@ let drawVersion = 0;
 let displayed;
 let frameCount = 0;
 let seriesIndex;
-const cache = new FrameCache(decodeFrame, state => {
+const cache = new FrameCache(entry => decodeFrame(entry, true), state => {
   $('cache-info').textContent = `Mezipaměť řezů: ${(state.bytes / 1048576).toFixed(1)} / ${state.limit / 1048576} MiB. ${state.radius ? 'Přednačtení až ' + state.radius + ' v obou směrech.' : 'Bez přednačítání.'}`;
 });
 const profile = $('profile');
@@ -44,6 +58,7 @@ cache.setProfile(profile.value);
 profile.onchange = () => {
   cache.setProfile(profile.value);
   try { if (!temporary) localStorage.setItem('dicom-viewer.profile', profile.value); } catch { /* Session only. */ }
+  updateMaskTools();
   if (displayed) cache.schedule(seriesIndex, index, displayed.image.bytes.length);
 };
 function formatBytes(bytes) {
@@ -58,7 +73,7 @@ function usage(records) {
   return formatBytes(stored) + (stored < original ? ' · ušetřeno ' + formatBytes(original - stored) : '');
 }
 let busy = false;
-let stopped = false;
+let stopped = false, cancelVolume;
 const status = message => { $('status').textContent = message; };
 function showIssues(issues) {
   const panel = $('issues');
@@ -114,6 +129,7 @@ function renderList() {
     if (!series.has(key)) series.set(key, []);
     series.get(key).push(item);
   }
+  resetList();
   $('studies').replaceChildren();
   for (const [studyId, series] of studies) {
     const section = document.createElement('section');
@@ -124,15 +140,15 @@ function renderList() {
     const groups = [...series.values()].sort((a, b) => priority(a) - priority(b));
     if (!firstGroup || priority(groups[0]) < priority(firstGroup)) firstGroup = groups[0];
     const alternative = groups.find(group => priority(group) < 2);
-    for (const [number, group] of groups.entries()) {
-      group.sort((a, b) => (a.image.instanceNumber || 0) - (b.image.instanceNumber || 0));
-      const button = document.createElement('button');
-      const { modality, seriesLabel, photometric } = group[0].image;
-      const kind = { axial: 'Příčné řezy', mpr: 'Rekonstrukce', sbiCT: 'SBI · experimentální CT', sbi: 'SBI · podklady' }[group[0].image.kind];
-      const phase = group[0].image.spatial?.phase;
-      const label = [kind || modality, seriesLabel, phase?.[0] && 'Fáze ' + phase[0],
-        phase?.[1] && 'Echo ' + phase[1], photometric === 'RGB' && 'RGB'].filter(Boolean).join(' · ');
-      button.textContent = `${groups.length > 1 ? (number + 1) + '. ' : ''}${label} (${group.reduce((sum, item) => sum + item.image.frames, 0)})`;
+    const phases=new Map();
+    for (const [item] of groups) {
+      const { seriesId, spatial }=item.image;
+      if (!phases.has(seriesId)) phases.set(seriesId,new Set());
+      if (spatial?.phase?.[0]) phases.get(seriesId).add(spatial.phase[0]);
+    }
+    for (const group of groups) {
+      group.sort((a,b)=>(a.image.instanceNumber || 0)-(b.image.instanceNumber || 0));
+      const button=seriesButton(group,phases.get(group[0].image.seriesId).size);
       button.onclick = () => select(group, alternative);
       section.append(button);
     }
@@ -173,10 +189,11 @@ function renderList() {
     remove.textContent = 'Smazat studii';
     remove.disabled = busy;
     remove.onclick = async () => {
-      if (!confirm('Smazat tuto studii z prohlížeče?')) return;
+      if (!confirm('Smazat celou studii včetně sérií skrytých filtrem?')) return;
       const selected = items.filter(item => item.image.studyId === studyId);
-      try { await deleteFiles(selected.filter(item => item.persisted).map(item => item.key)); }
-      catch { status('Studii se nepodařilo smazat.'); return; }
+      try { await deleteFiles(selected.filter(item => item.persisted)); }
+      catch { status('Studii nelze smazat. Zkontrolujte změny v jiných kartách a obnovte stránku.'); return; }
+      editor.remove(selected);
       for (const item of selected) items.splice(items.indexOf(item), 1);
       if (current?.some(item => selected.includes(item))) { clearDisplay(); $('empty').hidden = false; $('image-area').hidden = true; }
       renderList();
@@ -184,8 +201,54 @@ function renderList() {
     section.append(remove);
     $('studies').append(section);
   }
+  filterList();
+  highlight(current?.[0]);
 }
+
+const bookmarks=new WeakMap();
+let playing=false, timer, deadline=0;
+function pause() {
+  clearTimeout(timer);
+  playing=false;
+  $('play').textContent='Přehrát';
+}
+function scheduleFrame() {
+  clearTimeout(timer);
+  if (!playing || !displayed) return;
+  const {item,frame}=displayed;
+  if (frame+1>=item.image.frames) return pause();
+  const now=performance.now();
+  deadline=Math.max(now,deadline+frameDelay(item.image,frame)/Number($('speed').value));
+  timer=setTimeout(()=>{ index++; draw(); },deadline-now);
+}
+$('play').onclick=()=>{
+  if (playing) return pause();
+  if (!displayed || reading || pendingDraw || displayed.image.report || displayed.item.image.frames<2) return;
+  playing=true;
+  $('play').textContent='Pauza';
+  deadline=performance.now();
+  if (displayed.frame+1===displayed.item.image.frames) {
+    index-=displayed.frame;
+    draw();
+  } else scheduleFrame();
+};
+$('speed').onchange=()=>{
+  if (playing && !reading) { deadline=performance.now(); scheduleFrame(); }
+};
+document.addEventListener('visibilitychange',()=>{ if (document.hidden) pause(); });
+
 function clearDisplay() {
+  cancelAnimationFrame(pendingDraw);
+  pendingDraw = 0;
+  editor.show(null);
+  updateMaskTools(null);
+  showLibrary(true);
+  pause();
+  $('cine').hidden=true;
+  if (displayed && current) {
+    const mark={item:displayed.item,frame:displayed.frame};
+    for (const item of current) bookmarks.set(item,mark);
+  }
   $('volume').close();
   $('planes').close();
   cache.clear();
@@ -207,6 +270,7 @@ function clearDisplay() {
 
 function select(group, alternative, anchor) {
   clearDisplay();
+  highlight(group[0]);
   wheelDelta = 0;
   if (group[0].image.kind === 'sbi') {
     current = group;
@@ -221,6 +285,8 @@ function select(group, alternative, anchor) {
     return;
   }
   current = group.sort((a, b) => a.image.instanceNumber - b.image.instanceNumber);
+  anchor ??= bookmarks.get(current[0]);
+  if (anchor && !current.includes(anchor.item)) anchor=null;
   index = anchor ? anchor.frame + current.slice(0, current.indexOf(anchor.item))
     .reduce((n, it) => n + it.image.frames, 0) : 0;
   $('empty').hidden = true;
@@ -230,9 +296,13 @@ function select(group, alternative, anchor) {
   const image = group[0].image;
   $('image-area').classList.toggle('show-report', !!image.report);
   for (const badge of document.querySelectorAll('.sbi-warning')) badge.hidden = image.kind !== 'sbiCT';
-  $('show3').hidden = $('mpr').hidden = !['CT', 'MR'].includes(image.modality) || !!image.report;
+  $('show3').hidden = $('mpr').hidden = image.kind==='nifti'
+    ? !image.spatial || group.length<3 : !['CT', 'MR'].includes(image.modality) || !!image.report;
   $('report').hidden = !image.report;
   $('canvas').hidden = !!image.report;
+  if (matchMedia('(max-width:700px), (max-height:520px)').matches && $('issues').hidden) {
+    $('view').scrollIntoView({block:'start'});
+  }
 
   draw();
 }
@@ -247,7 +317,7 @@ async function draw() {
     do {
       version = drawVersion;
       await drawCurrent(version);
-    } while (version !== drawVersion);
+    } while (version !== drawVersion && !pendingDraw);
   } finally {
     reading = false;
   }
@@ -262,9 +332,10 @@ async function drawCurrent(version) {
     $('report').replaceChildren();
     if (item.image.report) {
       displayed = null;
+      updateMaskTools();
       $('canvas').width = 0;
       $('position').textContent = (index + 1) + ' / ' + frameCount;
-      const record = item.file ? item : await loadRecord(item.key);
+      const record = item.file ? item : await loadRecord(item);
       const lines = await readReport(record.entry ? await extractEntry(record.file, record.entry) : record.file, record.image ?? item.image);
       if (version !== drawVersion || !current) return;
       for (const { depth, label, value } of lines) {
@@ -284,26 +355,44 @@ async function drawCurrent(version) {
       displayed = { item, frame, image };
       cache.schedule(seriesIndex, index, image.bytes.length);
     }
+    $('cine').hidden=item.image.frames<2;
+    $('timing').textContent=item.image.timing ? 'Časování DICOM' : 'Orientačně · 1× = 8 sn./s';
     tones.show(displayed.image);
     renderDicom($('canvas'), displayed.image, tones.settings());
     $('position').textContent = (index + 1) + ' / ' + frameCount;
     viewport.layout();
+    editor.show(item,current,displayed.image);
+    if (!$('extras').hidden && maskSeries!==current) updateMaskTools();
+    scheduleFrame();
   } catch {
     if (version !== drawVersion || !current) return;
     $('canvas').width = 0;
     $('lens').hidden = true;
     $('position').textContent = '—';
+    pause();
+    displayed=null;
+    $('cine').hidden=true;
+    editor.show(null);
+    updateMaskTools(null);
     status('Snímek nelze zobrazit.');
   }
 }
 const inputs = document.querySelectorAll('#files,.files');
 let restoring = true;
-$('stop').onclick = () => { stopped = true; };
+$('stop').onclick = () => { stopped = true; cancelVolume?.(); };
 
 function workerRequest(worker, data) {
   return new Promise((resolve, reject) => {
     let timer;
     worker.onmessage = event => {
+      if (event.data?.niftiProgress) {
+        const {done,total}=event.data;
+        status(total ? 'NIfTI · zpracováno '+done+' z '+total+' řezů.' : 'Načítám NIfTI…');
+        cancelVolume=()=>{ worker.terminate(); resolve({cancelled:true}); };
+        if (stopped) cancelVolume();
+        return;
+      }
+      cancelVolume=null;
       if (event.data === 'JPEG_START') {
         timer = setTimeout(() => {
           worker.terminate();
@@ -314,17 +403,21 @@ function workerRequest(worker, data) {
       clearTimeout(timer);
       resolve(event.data);
     };
-    worker.onerror = event => { clearTimeout(timer); reject(event); };
+    worker.onerror = event => { cancelVolume=null; clearTimeout(timer); reject(event); };
     worker.postMessage(data);
   });
 }
 
 function setBusy(active) {
+  if (active) pause();
   busy = active;
-  if (!temporary) $('temporary').disabled = active;
+  $('library-toggle').disabled = active;
+  if (!temporary) $('once').disabled = $('temporary').disabled = active;
+  if (active) showLibrary(true);
   $('show3').disabled = $('mpr').disabled = active;
   compression.disabled = active || !canCompress;
   $('importing').hidden = !active;
+  if (active) $('importing').scrollIntoView({block:'nearest'});
   $('clear').disabled = active;
   for (const input of inputs) input.disabled = active;
   renderList();
@@ -346,10 +439,10 @@ async function recompress(records, mode) {
     for (const item of targets) {
       if (stopped) break;
       status(`Měním kompresi: ${progress.value + 1} z ${targets.length}.`);
-      const { file, image } = await loadRecord(item.key);
+      const { file, image } = await loadRecord(item);
       const result = await workerRequest(worker, { file, repack: image ?? item.image, mode });
       if (!result?.file) throw new Error('Změna komprese selhala.');
-      await replaceFile({ key: item.key, file: result.file, image: result.image, indexVersion: 2 });
+      await replaceFile({ key: item.key, generation:item.generation, file: result.file, image: result.image, indexVersion: item.image.kind==='nifti'?4:2 });
       item.image = result.image;
       item.size = result.file.size;
       progress.value++;
@@ -386,29 +479,30 @@ async function add(files, mode, choice = compression.value) {
       const record = queue[cursor];
       let file = mode === 'restore' || record.zipEntry ? null : record;
       let image = mode === 'restore' && (record.indexVersion === 2 ||
+        (record.indexVersion===4 && record.image?.kind==='nifti') ||
         (record.indexVersion === 3 && record.image?.jpeg)) ? record.image : null;
       if (image?.kind === 'sbi' && !image.checkedSbi) {
         worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
         try {
-          const saved = await loadRecord(record.key);
+          const saved = await loadRecord(record);
           const updated = await workerRequest(worker, { file: saved.file, legacySbi: saved.image });
           if (updated) {
             // Detach the stored Blob before replacing its own IndexedDB entry.
             const copy = new Blob([await saved.file.arrayBuffer()]);
-            await replaceFile({ key: record.key, file: copy, image: updated, indexVersion: 2 });
+            await replaceFile({ key: record.key, generation:record.generation, file: copy, image: updated, indexVersion: 2 });
             image = updated;
           }
         } catch { storageError = true; }
       }
       if (image && !image.spatial && image.pixelOffset && ['CT', 'MR'].includes(image.modality)) {
         worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
-        image.spatial = await workerRequest(worker, { file: await loadFile(record.key), header: image.pixelOffset });
+        image.spatial = await workerRequest(worker, { file: await loadFile(record), header: image.pixelOffset });
       }
       const needsIndex = !image;
       let packed;
       if (needsIndex) {
         if (mode === 'restore') {
-          const previous = await loadFile(record.key);
+          const previous = await loadFile(record);
           // Legacy records need a new index. Avoid writing a reference to the
           // same IndexedDB-backed file while replacing its record in WebKit.
           file = new File([await previous.arrayBuffer()], previous.name, { lastModified: previous.lastModified });
@@ -427,6 +521,36 @@ async function add(files, mode, choice = compression.value) {
           continue;
         }
         const result = await workerRequest(worker, { file, mode: level, entry: record.zipEntry });
+        if (result?.cancelled) { cancelVolume=null; break; }
+        if (result?.slices) {
+          if (stopped) break;
+          const persisted=!temporary && mode!=='package';
+          const generation=crypto.getRandomValues(new Uint32Array(4)).join('-');
+          const volume=result.slices.map(({file,image})=>({key:image.id,file,image,generation,indexVersion:4}));
+          const duplicates=volume.filter(slice=>keys.has(slice.key)).length;
+          if (duplicates) issues.add(duplicates===volume.length?'DUPLICATE':'CONFLICT');
+          else {
+            if (persisted) {
+              try { await saveVolume(volume); }
+              catch (error) {
+                if (error?.name==='ConstraintError') { issues.add('UNVERIFIED'); progress.value++; continue; }
+                storageError=true;
+                break;
+              }
+            }
+            for (const slice of volume) {
+              const item={...slice,persisted,size:slice.file.size,file:persisted?null:slice.file};
+              items.push(item);
+              keys.set(item.key,item);
+              storedSize+=item.size;
+            }
+            originalSize+=result.original;
+            frames+=volume.length;
+            added++;
+          }
+          progress.value++;
+          continue;
+        }
         if (!result?.image) issues.add(result?.code, result?.encoding);
         image = result?.image;
         packed = result?.packed;
@@ -438,17 +562,18 @@ async function add(files, mode, choice = compression.value) {
       } else if (image && keys.has(image.id)) {
         const existing = keys.get(image.id);
         try {
-          const compare = existing.file ? existing : await loadRecord(existing.key);
+          const compare = existing.file ? existing : await loadRecord(existing);
           issues.add(needsIndex ? await workerRequest(worker, { compare }) : 'UNVERIFIED');
         } catch { issues.add('UNVERIFIED'); }
       } else if (image) {
         const key = mode === 'restore' ? record.key : image.id;
+        const generation = mode === 'restore' ? record.generation : crypto.getRandomValues(new Uint32Array(4)).join('-');
         if (!temporary && mode !== 'package' && needsIndex) {
           try {
             const save = mode === 'restore' ? replaceFile : saveFile;
             // Older viewers interpret all version 2 fragments as RLE. Force
             // them to recheck the original JPEG syntax and skip it safely.
-            await save({ key, file: packed ?? file, image, indexVersion: image.jpeg ? 3 : 2 });
+            await save({ key, generation, file: packed ?? file, image, indexVersion: image.jpeg ? 3 : 2 });
           } catch (error) {
             if (error?.name === 'ConstraintError') {
               issues.add('UNVERIFIED');
@@ -465,7 +590,7 @@ async function add(files, mode, choice = compression.value) {
         }
         const size = mode === 'restore' ? record.size : (packed ?? file).size;
         const persisted = !temporary && mode !== 'package';
-        const item = { key, size, image, persisted, file: persisted ? null : record.archive ?? file,
+        const item = { key, generation, draftId:mode==='restore'?record.draftId:undefined, size, image, persisted, file: persisted ? null : record.archive ?? file,
           entry: temporary ? record.zipEntry : undefined };
         items.push(item);
         keys.set(key, item);
@@ -530,8 +655,8 @@ let scanning = false;
 document.addEventListener('dragover', event => {
   if (!event.dataTransfer.types.includes('Files')) return;
   event.preventDefault();
-  event.dataTransfer.dropEffect = help.open || busy || scanning || restoring ? 'none' : 'copy';
-  document.body.classList.toggle('dropping', !help.open && !busy && !scanning && !restoring);
+  event.dataTransfer.dropEffect = updates.open || help.open || busy || scanning || restoring ? 'none' : 'copy';
+  document.body.classList.toggle('dropping', !updates.open && !help.open && !busy && !scanning && !restoring);
 });
 document.addEventListener('dragleave', event => {
   if (!event.relatedTarget) document.body.classList.remove('dropping');
@@ -539,7 +664,7 @@ document.addEventListener('dragleave', event => {
 document.addEventListener('drop', async event => {
   event.preventDefault();
   document.body.classList.remove('dropping');
-  if (help.open || busy || scanning || restoring) return;
+  if (updates.open || help.open || busy || scanning || restoring) return;
   scanning = true;
   const choice = compression.value;
   compression.disabled = true;
@@ -569,29 +694,49 @@ document.querySelector('.canvas-wrap').addEventListener('wheel', event => {
   const steps = Math.trunc(wheelDelta / 80);
   if (!steps) return;
   wheelDelta = 0;
+  navigate(steps);
+}, { passive: false });
+
+// Apply bounds on each input (including direction changes), but start at most
+// one new decode per paint. Invalidate in-flight reads before changing index.
+function navigate(steps) {
+  if (!seriesIndex) return;
+  if (playing) pause();
   const next = Math.max(0, Math.min(frameCount - 1, index + steps));
   if (next === index) return;
+  drawVersion++;
   index = next;
   if (!pendingDraw) pendingDraw = requestAnimationFrame(() => {
     pendingDraw = 0;
     draw();
   });
-}, { passive: false });
+}
 
-$('show3').onclick = $('mpr').onclick = event => {
+$('surface-mask').onclick = $('show3').onclick = $('mpr').onclick = event => {
   if (!current || !displayed || busy) return;
+  pause();
   const source = displayed.item.image;
   const group = items.filter(({ image }) => image.studyId === source.studyId && seriesKey(image) === seriesKey(source));
-  if (event.currentTarget.id === 'show3') return openVolume(group, tones.settings(), profile.value);
-  openPlanes(group, displayed.item, tones.settings(), profile.value);
+  if (event.currentTarget.id !== 'mpr') return openVolume(group, tones.settings(), profile.value, editor, event.currentTarget.id === 'surface-mask');
+  openPlanes(group, displayed.item, tones.settings(), profile.value, editor);
 };
-$('previous').onclick = () => { index--; draw(); };
-$('next').onclick = () => { index++; draw(); };
+$('previous').onclick = () => navigate(-1);
+$('next').onclick = () => navigate(1);
 $('clear').onclick = async () => {
   if (temporary) return;
-  if (!confirm('Smazat všechny uložené studie?')) return;
-  try { await clearFiles(); showIssues(); items.length = 0; clearDisplay(); renderList(); $('empty').hidden = false; $('image-area').hidden = true; status('Studie byly smazány.'); }
+  if (!confirm('Smazat všechny uložené studie včetně skrytých filtrem?')) return;
+  try { await clearFiles(); editor.remove(); showIssues(); items.length = 0; clearDisplay(); renderList(); $('empty').hidden = false; $('image-area').hidden = true; status('Studie byly smazány.'); }
   catch { status('Studie se nepodařilo smazat.'); }
+};
+function showLibrary(visible) {
+  $('library').hidden = !visible;
+  const toggle = $('library-toggle');
+  toggle.textContent = visible ? 'Skrýt studie' : 'Zobrazit studie';
+  toggle.setAttribute('aria-expanded', String(visible));
+}
+$('library-toggle').onclick = () => {
+  showLibrary($('library').hidden);
+  if (!$('library').hidden) $('library').focus();
 };
 function switchMode(mode) {
   const url = new URL(location.href);
@@ -601,7 +746,7 @@ function switchMode(mode) {
 }
 
 async function initialize() {
-  $('temporary').onclick = () => switchMode(temporary ? '' : 'temp');
+  $('once').onclick = $('temporary').onclick = () => switchMode(temporary ? '' : 'temp');
   if (temporary) {
     document.body.classList.add('temporary');
     window.addEventListener('pageshow', event => {
@@ -658,10 +803,54 @@ function screenLabel() {
   const expanded = document.fullscreenElement === area || area.classList.contains('expanded');
   $('screen').textContent = expanded ? 'Zpět do okna' : 'Celá obrazovka';
 }
+let maskSeries;
+function updateMaskTools(group = current) {
+  maskSeries = null;
+  if ($('extras').hidden) return;
+  const surface = $('surface-mask'), hint = $('mask-hint');
+  surface.hidden = true;
+  if (group?.[0]?.image.report) {
+    hint.textContent = 'Masky lze použít jen u obrazových sérií.';
+    return;
+  }
+  if (!group || !displayed || !group.includes(displayed.item)) {
+    hint.textContent = 'Vyberte obrazovou sérii.';
+    return;
+  }
+  maskSeries = group;
+  const image = group[0].image;
+  if (!['CT','MR','NIfTI'].includes(image.modality)) {
+    hint.textContent = 'Pro masky vyberte běžnou sérii řezů CT, MR nebo NIfTI.';
+    return;
+  }
+  try {
+    const grid = maskGrid(group);
+    const limit = sampleLimit(grid.axes,profile.value);
+    const full = grid.axes.every(axis=>axis.length<=limit);
+    surface.hidden = !full;
+    hint.textContent = full
+      ? 'Štětcem kreslíte na aktuálním řezu. Z 3D povrchu převezmete výběr přes více řezů.'
+      : 'Na řezu můžete kreslit i při zmenšeném 3D náhledu. Pro masku z povrchu zkuste vyšší profil výkonu.';
+  } catch (error) {
+    hint.textContent = error.message;
+  }
+}
+$('mask-help').onclick = () => {
+  $('open-help').onclick();
+  const guide = $('mask-guide');
+  guide.open = true;
+  guide.querySelector('summary').focus({preventScroll:true});
+  help.scrollTop = guide.offsetTop - help.querySelector('.help-head').offsetHeight;
+};
 $('more').onclick = () => {
   $('extras').hidden = !$('extras').hidden;
+  // Keep the same editor and unsaved work available when tools collapse.
+  if ($('extras').hidden) $('extras').after($('mask-controls'));
+  else $('mask-tools').append($('mask-controls'));
+  updateMaskTools();
   $('more').setAttribute('aria-expanded', String(!$('extras').hidden));
   $('more').textContent = $('extras').hidden ? 'Nástroje ▾' : 'Nástroje ▴';
+  if (!$('extras').hidden) $('mask-tools').querySelector('.tools').scrollIntoView({block:'nearest'});
 };
 document.addEventListener('fullscreenchange', screenLabel);
 $('screen').onclick = async () => {
@@ -674,15 +863,26 @@ $('screen').onclick = async () => {
   screenLabel();
 };
 document.addEventListener('keydown', event => {
-  if (help.open || $('volume').open || $('planes').open || !current || area.hidden || event.ctrlKey || event.altKey || event.metaKey ||
+  if (updates.open || help.open || $('volume').open || $('planes').open || !current || area.hidden || event.ctrlKey || event.altKey || event.metaKey ||
       event.target.matches('input,select,textarea,[contenteditable]')) return;
   const key = event.key.toLowerCase();
-  const actions = { arrowleft: 'previous', arrowright: 'next', f: 'screen' };
+  if (event.shiftKey && !current[0].image.report && /^arrow(left|right|up|down)$/.test(key)) {
+    event.preventDefault();
+    viewport.pan(Number(key === 'arrowright') - Number(key === 'arrowleft'),
+      Number(key === 'arrowdown') - Number(key === 'arrowup'));
+    return;
+  }
+  if (key === 'arrowleft' || key === 'arrowright') {
+    event.preventDefault();
+    navigate(key === 'arrowleft' ? -1 : 1);
+    return;
+  }
+  const actions = { f: 'screen' };
   if (!current[0].image.report) Object.assign(actions, { i: 'invert', l: 'lens-toggle', r: 'reset-tone', '0': 'fit' });
   if (key === 'escape' && area.classList.contains('expanded')) actions.escape = 'screen';
   if (!Object.hasOwn(actions, key)) return;
   event.preventDefault();
-  if (!event.repeat || key.startsWith('arrow')) $(actions[key]).click();
+  if (!event.repeat) $(actions[key]).click();
 });
 
 initialize();

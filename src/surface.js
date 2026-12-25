@@ -37,7 +37,7 @@ const cases = Array.from({ length: 256 }, (_, mask) => {
 });
 
 // Filter connected regions before smoothing. Never change the source volume.
-export function segment({ data, size, gain = 1, bias = 0, extent = size }, { threshold, upper, crop, clean, seed, smooth }) {
+export function segment({ data, size, gain = 1, bias = 0, extent = size }, { threshold, upper, crop, clean, seed, smooth }, binary = false) {
   const [nx,ny,nz] = size, slice = nx*ny;
   const field = new Uint8Array(data.length);
   const bounds = crop.map((p,i) => Math.round(size[i>>1]*p/100));
@@ -66,6 +66,7 @@ export function segment({ data, size, gain = 1, bias = 0, extent = size }, { thr
     }
     for (let i=0; i<field.length; i++) field[i] = field[i] === 1 ? 255 : 0;
   }
+  if (binary) return field;
   // Keep the continuous threshold crossing within each edge. Excluded
   // components and cropped voxels must stay outside the surface.
   if (data.BYTES_PER_ELEMENT > 1) {

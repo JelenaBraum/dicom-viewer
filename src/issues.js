@@ -6,7 +6,8 @@ const syntaxNames = new Map([
     ['90','JPEG 2000'], ['91','JPEG 2000']].map(([id,name]) => ['1.2.840.10008.1.2.4.' + id, name]),
 ]);
 const messages = {
-  OTHER: 'Bez rozpoznatelné hlavičky DICOM. Na CD bývají i jiné soubory.',
+  NIFTI: 'Nepodporovaná varianta NIfTI. Zkuste jednosouborový číselný obraz .nii nebo .nii.gz.',
+  OTHER: 'Bez rozpoznatelné hlavičky DICOM nebo NIfTI. Na CD bývají i jiné soubory.',
   CODEC: 'Nepodporované kódování. Zkuste nekomprimovaný export DICOM.',
   FORMAT: 'Tuto variantu DICOM zatím nelze zobrazit.',
   DAMAGED: 'Neúplná nebo poškozená data. Zkuste novou kopii souboru.',
