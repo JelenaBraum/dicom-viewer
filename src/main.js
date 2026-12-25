@@ -13,7 +13,7 @@ import { droppedFiles } from './drop.js';
 import { FrameCache, frameIndex } from './cache.js';
 import { decodeFrame } from './decoder.js';
 import { readReport, renderDicom } from './dicom.js';
-import { loadRecord, loadFile, loadFiles, saveFile, replaceFile, deleteFiles, clearFiles } from './storage.js';
+import { loadRecord, loadFile, loadFiles, saveVolume, saveFile, replaceFile, deleteFiles, clearFiles } from './storage.js';
 import { canCompress } from './compression.js';
 
 const $ = id => document.getElementById(id);
@@ -70,7 +70,7 @@ function usage(records) {
   return formatBytes(stored) + (stored < original ? ' · ušetřeno ' + formatBytes(original - stored) : '');
 }
 let busy = false;
-let stopped = false;
+let stopped = false, cancelVolume;
 const status = message => { $('status').textContent = message; };
 function showIssues(issues) {
   const panel = $('issues');
@@ -188,8 +188,8 @@ function renderList() {
     remove.onclick = async () => {
       if (!confirm('Smazat celou studii včetně sérií skrytých filtrem?')) return;
       const selected = items.filter(item => item.image.studyId === studyId);
-      try { await deleteFiles(selected.filter(item => item.persisted).map(item => item.key)); }
-      catch { status('Studii se nepodařilo smazat.'); return; }
+      try { await deleteFiles(selected.filter(item => item.persisted)); }
+      catch { status('Studii nelze smazat. Zkontrolujte změny v jiných kartách a obnovte stránku.'); return; }
       editor.remove(selected);
       for (const item of selected) items.splice(items.indexOf(item), 1);
       if (current?.some(item => selected.includes(item))) { clearDisplay(); $('empty').hidden = false; $('image-area').hidden = true; }
@@ -290,7 +290,8 @@ function select(group, alternative, anchor) {
   const image = group[0].image;
   $('image-area').classList.toggle('show-report', !!image.report);
   for (const badge of document.querySelectorAll('.sbi-warning')) badge.hidden = image.kind !== 'sbiCT';
-  $('show3').hidden = $('mpr').hidden = !['CT', 'MR'].includes(image.modality) || !!image.report;
+  $('show3').hidden = $('mpr').hidden = image.kind==='nifti'
+    ? !image.spatial || group.length<3 : !['CT', 'MR'].includes(image.modality) || !!image.report;
   $('report').hidden = !image.report;
   $('canvas').hidden = !!image.report;
   if (matchMedia('(max-width:700px), (max-height:520px)').matches && $('issues').hidden) {
@@ -327,7 +328,7 @@ async function drawCurrent(version) {
       displayed = null;
       $('canvas').width = 0;
       $('position').textContent = (index + 1) + ' / ' + frameCount;
-      const record = item.file ? item : await loadRecord(item.key);
+      const record = item.file ? item : await loadRecord(item);
       const lines = await readReport(record.entry ? await extractEntry(record.file, record.entry) : record.file, record.image ?? item.image);
       if (version !== drawVersion || !current) return;
       for (const { depth, label, value } of lines) {
@@ -369,12 +370,20 @@ async function drawCurrent(version) {
 }
 const inputs = document.querySelectorAll('#files,.files');
 let restoring = true;
-$('stop').onclick = () => { stopped = true; };
+$('stop').onclick = () => { stopped = true; cancelVolume?.(); };
 
 function workerRequest(worker, data) {
   return new Promise((resolve, reject) => {
     let timer;
     worker.onmessage = event => {
+      if (event.data?.niftiProgress) {
+        const {done,total}=event.data;
+        status(total ? 'NIfTI · zpracováno '+done+' z '+total+' řezů.' : 'Načítám NIfTI…');
+        cancelVolume=()=>{ worker.terminate(); resolve({cancelled:true}); };
+        if (stopped) cancelVolume();
+        return;
+      }
+      cancelVolume=null;
       if (event.data === 'JPEG_START') {
         timer = setTimeout(() => {
           worker.terminate();
@@ -385,7 +394,7 @@ function workerRequest(worker, data) {
       clearTimeout(timer);
       resolve(event.data);
     };
-    worker.onerror = event => { clearTimeout(timer); reject(event); };
+    worker.onerror = event => { cancelVolume=null; clearTimeout(timer); reject(event); };
     worker.postMessage(data);
   });
 }
@@ -421,10 +430,10 @@ async function recompress(records, mode) {
     for (const item of targets) {
       if (stopped) break;
       status(`Měním kompresi: ${progress.value + 1} z ${targets.length}.`);
-      const { file, image } = await loadRecord(item.key);
+      const { file, image } = await loadRecord(item);
       const result = await workerRequest(worker, { file, repack: image ?? item.image, mode });
       if (!result?.file) throw new Error('Změna komprese selhala.');
-      await replaceFile({ key: item.key, file: result.file, image: result.image, indexVersion: 2 });
+      await replaceFile({ key: item.key, generation:item.generation, file: result.file, image: result.image, indexVersion: item.image.kind==='nifti'?4:2 });
       item.image = result.image;
       item.size = result.file.size;
       progress.value++;
@@ -461,29 +470,30 @@ async function add(files, mode, choice = compression.value) {
       const record = queue[cursor];
       let file = mode === 'restore' || record.zipEntry ? null : record;
       let image = mode === 'restore' && (record.indexVersion === 2 ||
+        (record.indexVersion===4 && record.image?.kind==='nifti') ||
         (record.indexVersion === 3 && record.image?.jpeg)) ? record.image : null;
       if (image?.kind === 'sbi' && !image.checkedSbi) {
         worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
         try {
-          const saved = await loadRecord(record.key);
+          const saved = await loadRecord(record);
           const updated = await workerRequest(worker, { file: saved.file, legacySbi: saved.image });
           if (updated) {
             // Detach the stored Blob before replacing its own IndexedDB entry.
             const copy = new Blob([await saved.file.arrayBuffer()]);
-            await replaceFile({ key: record.key, file: copy, image: updated, indexVersion: 2 });
+            await replaceFile({ key: record.key, generation:record.generation, file: copy, image: updated, indexVersion: 2 });
             image = updated;
           }
         } catch { storageError = true; }
       }
       if (image && !image.spatial && image.pixelOffset && ['CT', 'MR'].includes(image.modality)) {
         worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
-        image.spatial = await workerRequest(worker, { file: await loadFile(record.key), header: image.pixelOffset });
+        image.spatial = await workerRequest(worker, { file: await loadFile(record), header: image.pixelOffset });
       }
       const needsIndex = !image;
       let packed;
       if (needsIndex) {
         if (mode === 'restore') {
-          const previous = await loadFile(record.key);
+          const previous = await loadFile(record);
           // Legacy records need a new index. Avoid writing a reference to the
           // same IndexedDB-backed file while replacing its record in WebKit.
           file = new File([await previous.arrayBuffer()], previous.name, { lastModified: previous.lastModified });
@@ -502,6 +512,36 @@ async function add(files, mode, choice = compression.value) {
           continue;
         }
         const result = await workerRequest(worker, { file, mode: level, entry: record.zipEntry });
+        if (result?.cancelled) { cancelVolume=null; break; }
+        if (result?.slices) {
+          if (stopped) break;
+          const persisted=!temporary && mode!=='package';
+          const generation=crypto.getRandomValues(new Uint32Array(4)).join('-');
+          const volume=result.slices.map(({file,image})=>({key:image.id,file,image,generation,indexVersion:4}));
+          const duplicates=volume.filter(slice=>keys.has(slice.key)).length;
+          if (duplicates) issues.add(duplicates===volume.length?'DUPLICATE':'CONFLICT');
+          else {
+            if (persisted) {
+              try { await saveVolume(volume); }
+              catch (error) {
+                if (error?.name==='ConstraintError') { issues.add('UNVERIFIED'); progress.value++; continue; }
+                storageError=true;
+                break;
+              }
+            }
+            for (const slice of volume) {
+              const item={...slice,persisted,size:slice.file.size,file:persisted?null:slice.file};
+              items.push(item);
+              keys.set(item.key,item);
+              storedSize+=item.size;
+            }
+            originalSize+=result.original;
+            frames+=volume.length;
+            added++;
+          }
+          progress.value++;
+          continue;
+        }
         if (!result?.image) issues.add(result?.code, result?.encoding);
         image = result?.image;
         packed = result?.packed;
@@ -513,7 +553,7 @@ async function add(files, mode, choice = compression.value) {
       } else if (image && keys.has(image.id)) {
         const existing = keys.get(image.id);
         try {
-          const compare = existing.file ? existing : await loadRecord(existing.key);
+          const compare = existing.file ? existing : await loadRecord(existing);
           issues.add(needsIndex ? await workerRequest(worker, { compare }) : 'UNVERIFIED');
         } catch { issues.add('UNVERIFIED'); }
       } else if (image) {
@@ -661,7 +701,7 @@ $('show3').onclick = $('mpr').onclick = event => {
   const source = displayed.item.image;
   const group = items.filter(({ image }) => image.studyId === source.studyId && seriesKey(image) === seriesKey(source));
   if (event.currentTarget.id === 'show3') return openVolume(group, tones.settings(), profile.value, editor);
-  openPlanes(group, displayed.item, tones.settings(), profile.value);
+  openPlanes(group, displayed.item, tones.settings(), profile.value, editor);
 };
 $('previous').onclick = () => { pause(); index--; draw(); };
 $('next').onclick = () => { pause(); index++; draw(); };

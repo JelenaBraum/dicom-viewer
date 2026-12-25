@@ -4,6 +4,10 @@
 
 Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM bez instalace a registrace. Přímo na stránce najdete **Nápovědu**. Aplikace slouží k orientačnímu prohlížení, není určena k diagnostice.
 
+**Ve vývojové verzi** můžete přidat také NIfTI-1 a NIfTI-2 (jednosouborové `.nii` a `.nii.gz`). Stačí přetáhnout soubor, formát se rozpozná automaticky. Každý objem 4D souboru má vlastní sérii. U stejně velkých studií pomůže rozlišovací kód za rozměry. Pokud nelze ověřit prostorovou orientaci, zůstanou dostupné původní řezy bez MPR a 3D.
+
+Podporujeme skalární 2D až 4D data (8/16/32bitová celá čísla a konečné hodnoty float32/64), do 256 MiB před i po rozbalení, nejvýše 8 192 řezů celkem a 512 objemů. Dvojice .hdr/.img, komplexní a barevná data zatím neotevřeme. Relativní intenzity používají pro zobrazení společnou 16bitovou škálu souboru. Aplikace uchovává vzorky a vybrané údaje pro zobrazení, proto si originál ponechte. U zvířat počítejte s lidským označením směrů.
+
 **Použijte vlastní zařízení.** V běžném režimu import uloží místní kopie včetně osobních údajů. I po zavření stránky je může otevřít každý se stejným profilem prohlížeče.
 
 1. Otevřete odkaz výše, v nabídce **Komprese** vyberte způsob uložení a klikněte na **Přidat snímky** nebo **Vybrat složku**.
@@ -20,6 +24,7 @@ Pokud vám prohlížeč pomohl, můžete [podpořit jeho další vývoj](https:/
 Na [testovacím webu](https://jelenalab.github.io/dicom-viewer/) používejte jen umělá data. **Co je nového?** u čísla verze otevře místní přehled posledního stabilního vydání.
 
 - **3D → Povrch → Vytvořit masku** přenese výběr před vyhlazením do původních řezů pravidelné CT nebo MR série v plném rozlišení (mimo SBI). U MR je práh relativní k obrazovému oknu. Štětec a guma upravují jeden řez, historie pojme až 40 tahů podle velikosti řezu. **Objem** promítá aktivní vrstvu růžově i přes zakryté části. Zmenšený náhled může vynechat jemné úpravy.
+- V **MPR** lze zapnout nebo vypnout růžový překryv aktivní vrstvy. Při příliš složitém povrchu vyzkoušejte **Ořez → Středních 50 %**. Výřez omezí každou osu na prostřední polovinu. **Celý rozsah** vrátí původní hranice.
 - **Rozdělit** používá dva body na jednom řezu. Výběr se šíří v celé masce po šesti sousedech, bez vážení fyzické rozteče. Druhá část přejde do volné vrstvy. Zkontrolujte výsledek po řezech, hlavně u silných řezů. Vrátit lze poslední rozdělení. Tři vrstvy se nepřekrývají.
 - **Nová maska MR → Popředí a pozadí** vybere na jednom řezu propojené body s intenzitou bližší prvnímu vzorku než druhému. Nahradí aktivní vrstvu na tomto řezu. Ve 3D porovnejte povrch aktivní vrstvy bez vyhlazení a po dvou průchodech. Vyhlazení nepřepisuje vrstvy.
 - **Uložit masku** uloží jednu kopii tří vrstev na sérii v místním profilu bez historie. Po úpravě uložení opakujte. **Načíst masku** ověří shodu série. **Smazat uloženou masku** ponechá otevřenou pracovní kopii a snímky. Smazání studie smaže i její masku. Při obnovení stránky se neuložené změny ztratí, stejně jako při zavření karty. V režimu Jen teď a u balíčku jsou úpravy dočasné.

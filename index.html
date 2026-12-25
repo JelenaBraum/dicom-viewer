@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="description" content="Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM přímo v prohlížeči. Bez instalace a registrace."><title>DICOM prohlížeč – snímky z vyšetření bez instalace</title></head>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="description" content="Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM nebo NIfTI přímo v prohlížeči. Bez instalace a registrace."><title>DICOM prohlížeč – snímky z vyšetření bez instalace</title></head>
 <body><a class="skip" href="#view">Přejít na snímek</a>
 <header><div class="brand"><h1>DICOM prohlížeč</h1><div class="release"><span id="app-version"></span> · <button id="news" aria-haspopup="dialog">Co je nového?</button></div><p id="mode-note">Snímky se ukládají do tohoto prohlížeče.</p></div>
 <div class="modes"><button id="temporary">Jen teď</button></div>
@@ -32,12 +32,16 @@
       <p>Vyberte sérii alespoň tří pravidelně rozmístěných řezů se shodnou orientací a potřebnými údaji o poloze. Zkuste MPR pro pohled ze tří stran nebo 3D pro otáčení tažením. U jednotlivého rentgenu tyto možnosti nejsou dostupné.</p>
       <p>V 3D posouvejte práh pod modelem. Šipky na klávesnici ho mění po jednom kroku. U objemu lišta odhaduje souvislost dat. U povrchu fialový proužek upozorňuje na riziko překročení limitu trojúhelníků. Odhad zohledňuje vyhlazení jen přibližně a nepočítá se skrytím drobných částí. Po výpočtu má přednost skutečný výsledek pro daný práh. U CT modrá ukazuje výraznější příměs hodnot pod prahem předvolby Kosti CT. Zelená zvýrazňuje hustší struktury, mezi které mohou patřit i jiné tkáně nebo materiály než kosti. I v šedé oblasti může zůstat malý detail. Strany na kostce patří pacientovi. Kliknutím na stěnu nastavíte pohled.</p>
       <p>Rekonstrukce může vynechat jemné detaily. Zobrazení spektrálních dat SBI je experimentální. Pokud jsou dostupné běžné řezy CT, začněte jimi.</p></details>
+    <details><summary>Co když nevím, jaký mám formát?</summary>
+      <p>Zvolte <b>Vybrat soubory</b> nebo <b>Vybrat složku</b>. Prohlížeč rozpozná DICOM i NIfTI (.nii a .nii.gz). Soubor .nii.gz nemusíte rozbalovat. U 4D dat najdete každý objem zvlášť v seznamu sérií.</p>
+      <p>U NIfTI nelze spolehlivě určit druh vyšetření. Intenzity označené jako relativní jsou přepočtené pro zobrazení. Při chybějící nebo rozporné orientaci zobrazíme jen původní řezy. U zvířat názvy stran a rovin odpovídají lidské soustavě souřadnic.</p>
+    </details>
     <details><summary>Jak upravím vlastní masku?</summary>
       <p>V 3D zvolte <b>Povrch</b>. Nastavte práh a ořez, případně klikněte na souvislou část. Po dopočítání v plném rozlišení zvolte <b>Vytvořit masku</b>. Převezme se výběr před vyhlazením. U MR závisí práh na nastavení obrazového okna.</p>
       <p>Ve 2D kreslete štětcem nebo gumou na aktuálním řezu. Poloměr 0 upravuje jednotlivé pixely. Posun vrátí tažení obrazu. Vrátit a Zopakovat přejdou na upravený řez. Ve 3D v režimu Objem růžová projekce ukáže aktivní vrstvu i přes zakryté části. Jemné změny kontrolujte v původních řezech.</p>
       <p>Každý bod patří nejvýše jedné ze tří vrstev. Vyberte vrstvu a zvolte <b>Rozdělit</b>. Klikněte do obou částí téže vrstvy na jednom řezu. Druhá část přejde do volné vrstvy podle vzdálenosti po sousedních bodech v celém objemu. Hranice je odhad. Zkontrolujte ji i v dalších řezech, případně zvolte Vrátit.</p>
       <p>U MR můžete začít tlačítkem <b>Nová maska MR</b>. Zvolte <b>Popředí a pozadí</b> a klikněte nejprve dovnitř oblasti a potom na okolí. Souvislé body s intenzitou bližší prvnímu vzorku nahradí aktivní vrstvu jen na tomto řezu.</p>
-      <p>V nabídce 3D přepínejte mezi původní a vyhlazenou maskou. Oba povrchy vycházejí z aktivní vrstvy včetně ručních úprav. Vyhlazení může skrýt tenké části. Data masky zůstávají stejná.</p>
+      <p>V nabídce 3D přepínejte mezi původní a vyhlazenou maskou. Oba povrchy vycházejí z aktivní vrstvy včetně ručních úprav. Vyhlazení může skrýt tenké části. Data masky zůstávají stejná. V MPR lze zapnout růžový překryv aktivní vrstvy ve všech třech rovinách.</p>
       <p><b>Uložit masku</b> uloží kopii všech vrstev v prohlížeči k této sérii bez historie tahů. Na sdíleném zařízení ji může otevřít každý se stejným profilem. Po dalších úpravách ji uložte znovu. <b>Zavřít masku</b> zahodí pracovní kopii. <b>Smazat uloženou masku</b> odstraní jen uloženou kopii. Smazáním studie odstraníte i její masky. V režimu Jen teď a v soukromém balíčku se maska neukládá.</p>
     </details>
     <details><summary>Proč se část souborů nezobrazila?</summary>
@@ -80,7 +84,7 @@
     <ellipse cx="58" cy="36" rx="20" ry="11"/><path d="m48 36 8-4 12 5-7 4z" fill="currentColor"/>
   </svg>
   <h2>Otevřít vyšetření</h2>
-  <p>Přetáhněte sem soubory DICOM, ZIP nebo celou složku.</p>
+  <p>Přetáhněte sem vyšetření nebo celou složku. Otevřít můžete DICOM, NIfTI i ZIP.</p>
   <div class="choose">
     <label class="upload">Vybrat soubory<input class="files" type="file" multiple></label>
     <label class="upload folder">Vybrat složku<input class="files" type="file" webkitdirectory multiple></label>
@@ -185,6 +189,7 @@
       <label>Krytí (%)<input id="opacity" type="range" min="1" max="100"><output></output></label>
       <label>Zvětšení (%)<input id="zoom3" type="range" min="50" max="350"><output></output></label>
       <h3>Ořez · hranice v %</h3>
+      <div class="tools"><button id="center-crop">Středních 50 %</button><button id="full-crop">Celý rozsah</button></div>
       <label>Zprava<input id="x0" type="range" min="0" max="100"><output></output></label>
       <label>Zleva<input id="x1" type="range" min="0" max="100"><output></output></label>
       <label>Zepředu<input id="y0" type="range" min="0" max="100"><output></output></label>
@@ -198,7 +203,7 @@
   </div>
 </dialog>
 <dialog id="planes" aria-labelledby="plane-title">
-  <div class="tools"><h2 id="plane-title">MPR · Tři roviny</h2><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><button id="close-planes" autofocus>Zpět na 2D</button></div>
+  <div class="tools"><h2 id="plane-title">MPR · Tři roviny</h2><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><label hidden><input type="checkbox" id="mpr-mask"> Zobrazit aktivní vrstvu</label><button id="close-planes" autofocus>Zpět na 2D</button></div>
   <p id="plane-info" role="status"></p><div id="panels"></div>
 </dialog>
-<div class="canvas-wrap"><span id="orientation" hidden></span><canvas hidden aria-hidden="true" id="mask-layer"></canvas><canvas id="lens" width="168" height="168" hidden></canvas><article id="report" hidden></article><canvas title="Táhnutím posunete snímek, kolečkem procházíte sérii" id="canvas" aria-label="DICOM snímek"></canvas></div></div></section></main><script type="module" src="/src/main.js"></script></body></html>
+<div class="canvas-wrap"><span id="orientation" hidden></span><canvas hidden aria-hidden="true" id="mask-layer"></canvas><canvas id="lens" width="168" height="168" hidden></canvas><article id="report" hidden></article><canvas title="Táhnutím posunete snímek, kolečkem procházíte sérii" id="canvas" aria-label="Snímek vyšetření"></canvas></div></div></section></main><script type="module" src="/src/main.js"></script></body></html>

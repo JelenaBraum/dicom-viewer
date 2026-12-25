@@ -246,7 +246,7 @@ export async function openVolume(items, settings, profile, editor) {
         }
         stale=true;
         const reason={
-          complex:'Povrch je příliš složitý. Zmenšete výřez nebo změňte práh.',
+          complex:'Povrch je příliš složitý. V Ořezu zkuste Středních 50 %, menší výřez nebo jiný práh.',
           surface:'Povrch nelze sestavit. Zkuste menší výřez.',
           volume:'Objem nelze vykreslit. Zkuste úsporný profil.',
           empty:'Objem není vidět. Snižte práh nebo upravte ořez a zvětšení.',
@@ -349,6 +349,13 @@ export async function openVolume(items, settings, profile, editor) {
       get('zoom3').value = get('zoom3').valueAsNumber - Math.sign(e.deltaY)*10;
       refresh();
     });
+    function cropTo(margin) {
+      seed=point=null;
+      sliders.slice(3).forEach((key,i)=>{ get(key).value=i%2 ? 100-margin : margin; });
+      refresh();
+    }
+    on(get('center-crop'),'click',()=>cropTo(25));
+    on(get('full-crop'),'click',()=>cropTo(0));
     on(get('reset3'), 'click', () => restore());
     const slot = () => 'dicom-view-' + get('slot').value;
     const note = get('view-note');

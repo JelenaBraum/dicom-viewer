@@ -1,4 +1,6 @@
 // Run from the repository root with playwright-core available to Node.
+import { nifti } from './nifti-fixture.js';
+import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -407,7 +409,24 @@ async function check(context) {
   await empty.click('#redo');
   assert.ok(await green());
   await empty.selectOption('#active-layer','2');
+  await empty.click('#mpr');
+  await empty.waitForSelector('#panels canvas');
+  const red=()=>empty.locator('#panels canvas').first().evaluate(c=>{
+    const [r,g]=c.getContext('2d').getImageData(23,31,1,1).data;
+    return r>g;
+  });
+  assert.ok(await red());
+  await empty.uncheck('#mpr-mask');
+  await empty.waitForFunction(()=>{
+    const [r,g]=document.querySelector('#panels canvas').getContext('2d').getImageData(23,31,1,1).data;
+    return r===g;
+  });
+  await empty.click('#close-planes');
   await empty.click('#show3');
+  await empty.click('#center-crop');
+  assert.equal(await empty.inputValue('#z0'),'25');
+  await empty.click('#full-crop');
+  assert.equal(await empty.inputValue('#x1'),'100');
   await empty.selectOption('#mode3','raw-mask');
   await empty.waitForFunction(()=>document.querySelector('#volume-info').textContent.startsWith('Bez vyhlazení'));
   await empty.selectOption('#mode3','smooth-mask');
@@ -420,8 +439,15 @@ async function check(context) {
   await empty.click('#load-mask');
   await layer.waitFor();
   assert.ok(await green());
+  const stale=await visit(1);
+  await empty.bringToFront();
   await empty.click('#delete-mask');
   await empty.waitForSelector('#load-mask',{state:'hidden'});
+  await stale.bringToFront();
+  await stale.getByText('Smazat studii',{exact:true}).click();
+  await stale.waitForFunction(()=>document.querySelector('#status').textContent.includes('nelze smazat'));
+  await stale.close();
+  await empty.bringToFront();
   assert.ok(await green());
   await empty.reload();
   await ready(empty);
@@ -446,6 +472,20 @@ async function check(context) {
   assert.ok(!await masked(41,32));
   await empty.click('#save-mask');
   await empty.waitForSelector('#load-mask');
+  await empty.click('#clear');
+  await empty.waitForFunction(()=>!document.querySelector('.study'));
+  const scan=nifti({two:true});
+  await upload(empty,sample('scan.nii.gz',gzipSync(scan)));
+  await position(empty,'1 / 3');
+  assert.equal(await empty.locator('.series').count(),2);
+  await empty.locator('.series').nth(1).click();
+  await empty.click('#next');
+  await position(empty,'2 / 3');
+  await empty.reload();
+  await ready(empty);
+  await upload(empty,sample('copy.nii',scan));
+  assert.equal(await empty.locator('.series').count(),2);
+  assert.equal(await empty.locator('.study').count(),1);
   await empty.click('#clear');
   await empty.waitForFunction(()=>!document.querySelector('.study'));
   await empty.addInitScript(() => Object.defineProperty(window, 'indexedDB', { get() { throw new Error('Blocked'); } }));

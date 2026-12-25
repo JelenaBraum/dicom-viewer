@@ -98,7 +98,7 @@ export function maskEditor(viewport, jump) {
       box.classList.remove('editing');
       return;
     }
-    get('mr-seeds').hidden=item.image.modality!=='MR';
+    get('mr-seeds').hidden=!['MR','NIfTI'].includes(item.image.modality);
     get('undo').disabled=!mask.undo.length;
     get('redo').disabled=!mask.redo.length;
     if (layer.hidden) return;
@@ -178,7 +178,7 @@ export function maskEditor(viewport, jump) {
   return {
     show,
     remove(items) { if (!items || items.some(it=>mask?.slices.has(it))) clear(); },
-    existing:grid=>mask?.matches(grid) ? {sample:dims=>mask.sample(dims),label:active()} : null,
+    existing:grid=>mask?.matches(grid) ? {sample:dims=>mask.sample(dims),label:active(),data:mask.data,visible:visible.checked} : null,
     replace,accept,
   };
 }

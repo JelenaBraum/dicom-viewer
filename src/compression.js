@@ -2,6 +2,7 @@
 export const canCompress = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
 
 export function frameSize(image) {
+  if (image.nativeBytes) return image.rows * image.columns * image.nativeBytes;
   if (image.ybr === 'YBR_FULL_422') return image.rows * image.columns * 2;
   return image.rows * image.columns * (image.bitsAllocated / 8) * (image.photometric === 'RGB' ? 3 : 1);
 }

@@ -15,7 +15,9 @@ export function draftControls(working,accept,replace) {
     const active=mask && group?.length===mask.slices.size && group.every(it=>mask.slices.has(it));
     save.hidden=!active || !group.every(it=>it.persisted);
     load.hidden=remove.hidden=!saved;
-    start.hidden=active || group?.[0]?.image.modality!=='MR';
+    start.hidden=active || !['MR','NIfTI'].includes(group?.[0]?.image.modality) ||
+      (group[0].image.kind==='nifti' && (!group[0].image.spatial || group.length<3));
+    start.textContent=group?.[0]?.image.kind==='nifti'?'Nová maska':'Nová maska MR';
     for (const button of [save,load,remove,start]) button.disabled=pending;
   }
   async function run(action) {
@@ -47,7 +49,7 @@ export function draftControls(working,accept,replace) {
       }
       let data;
       if (action===load) {
-        const {draft}=await loadRecord(first.key);
+        const {draft}=await loadRecord(first);
         if (!draft || draft.id!==first.draftId || draft.version!==1 || draft.geometry!==signature(grid) ||
             draft.blob.size!==Math.ceil(n/4)) throw new Error();
         data=unpack(new Uint8Array(await draft.blob.arrayBuffer()),n);
@@ -56,7 +58,7 @@ export function draftControls(working,accept,replace) {
       accept(grid,data);
       note(action===load?'Načtena uložená maska.':'Zvolte Popředí a pozadí nebo Štětec.');
     } catch {
-      note(action===start?'Zvolte pravidelnou sérii MR do 56 milionů voxelů.':
+      note(action===start?'Zvolte pravidelnou sérii MR nebo NIfTI do 56 Mi voxelů.':
         'Operace se nezdařila. Ověřte volné místo, shodu série a změny v jiných kartách.');
     } finally { pending=false; refresh(group); }
   }

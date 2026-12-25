@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- Reject duplicate slice identifiers in reconstructions and guard against reading, converting or deleting replaced images from a stale tab.
+
 ### Changed
 
 - Simplified the opening screen and storage choices. Added a collapsible study list, compact image controls and grouped advanced tools.
@@ -11,6 +15,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Open single-file scalar NIfTI-1 and NIfTI-2 scans, including gzip and separate volumes in 4D files. Keep uncertain geometry in 2D.
+- Check the active mask layer in all three MPR planes and switch between a central crop and the full 3D range.
 - Split touching regions into up to three layers, select MR foreground from two samples, compare original and smoothed surfaces, and save, reopen or delete local drafts independently.
 - Create a full-resolution mask from a 3D surface selection, edit individual slices with brush, eraser and undo/redo, and inspect its projection in volume mode.
 - Browse series with on-demand thumbnails, Czech descriptions, original labels, phase counts, possible gap warnings and reversible filters.

@@ -1,4 +1,4 @@
-import { geometry, plane } from './geometry.js';
+import { geometry, plane, tintPlane } from './geometry.js';
 import { decodeFrame } from './decoder.js';
 import { renderDicom } from './dicom.js';
 
@@ -10,14 +10,17 @@ const views = [
 const dialog = document.getElementById('planes');
 const message = document.getElementById('plane-info');
 const panels = document.getElementById('panels');
+const overlay = document.getElementById('mpr-mask');
 let generation = 0;
 dialog.onclose = () => {
   generation++;
+  overlay.onchange=null;
   panels.replaceChildren();
 };
 document.getElementById('close-planes').onclick = () => dialog.close();
 
-export async function openPlanes(items, selected, settings, profile) {
+export async function openPlanes(items, selected, settings, profile, editor) {
+  overlay.parentElement.hidden=true;
   const request = ++generation;
   dialog.showModal();
   panels.replaceChildren();
@@ -30,6 +33,8 @@ export async function openPlanes(items, selected, settings, profile) {
   }
   const { axes, sorted, bytes } = grid;
   const image = sorted[0].image;
+  const mask = editor.existing(grid);
+  overlay.checked=!!mask?.visible;
   try {
     const raw = new Uint8Array(bytes);
     for (let i = 0; i < sorted.length; i++) {
@@ -56,6 +61,8 @@ export async function openPlanes(items, selected, settings, profile) {
         if (request === generation && dialog.open) draws.forEach(draw => draw());
       });
     }
+    overlay.parentElement.hidden=!mask;
+    overlay.onchange=update;
     const draws = views.map(([title, order, orientation]) => {
       const [x,y,z] = order;
       const [a,b,c] = order.map(i => axes[i]);
@@ -101,6 +108,11 @@ export async function openPlanes(items, selected, settings, profile) {
         const data = plane(volume, grid, cursor, order);
         renderDicom(canvas, { ...image, bytes: data, pixelOffset: 0, columns: a.length, rows: b.length }, settings);
         const context = canvas.getContext('2d');
+        if (mask && overlay.checked) {
+          const pixels=context.getImageData(0,0,a.length,b.length);
+          tintPlane(pixels.data,mask.data,mask.label,axes,cursor,order);
+          context.putImageData(pixels,0,0);
+        }
         context.fillStyle = 'rgba(80,240,207,.75)';
         context.fillRect(cursor[x], 0, 1, b.length);
         context.fillRect(0, cursor[y], a.length, 1);

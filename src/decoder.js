@@ -7,7 +7,7 @@ const jobs = new Map();
 // Read the file and its block offsets from one record, even if a different
 // tab changed the storage compression after the study list was built.
 export async function decodeFrame({ item, frame }) {
-  const record = item.file ? item : await loadRecord(item.key);
+  const record = item.file ? item : await loadRecord(item);
   const image = record.image ?? item.image;
   if (!decoder) {
     decoder = new Worker(new URL('./frame-worker.js', import.meta.url), { type: 'module' });

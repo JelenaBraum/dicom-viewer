@@ -1,3 +1,4 @@
+import { displaySamples } from './nifti.js';
 import { cineTiming } from './series.js';
 import { ImportError } from './issues.js';
 import { sbiChannel, decodeSbi } from './sbi.js';
@@ -294,7 +295,7 @@ export async function readFrame(file, image, frame) {
   const bytes = image.packing ? await unpackBlock(file, image, frame, size)
     : new Uint8Array(await file.slice(start, start + size).arrayBuffer());
   if (bytes.length !== size) throw new Error('Neúplná obrazová data.');
-  return { ...image, bytes, frames: 1, pixelOffset: 0 };
+  return { ...image, bytes:image.nativeBytes?displaySamples(bytes,image):bytes, frames: 1, pixelOffset: 0 };
 }
 
 export async function readReport(file, image) {

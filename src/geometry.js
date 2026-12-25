@@ -18,10 +18,15 @@ const close = (a, b) => Math.abs(a - b) < 0.0001;
 const fail = message => { throw new Error(message); };
 
 export function geometry(items, budget = 128) {
-  if (items.length < 3) fail('Vyberte alespoň tři samostatné řezy jedné série CT nebo MR.');
+  if (items.length < 3) fail('Vyberte alespoň tři samostatné řezy jedné série CT, MR nebo NIfTI.');
   const m = items[0].image, g = m.spatial;
-  if (!['CT', 'MR'].includes(m.modality) || !m.photometric?.startsWith('MONOCHROME') ||
-      m.kind === 'sbi' || /LOCALIZER|SCOUT/.test(g?.phase[8])) fail('MPR vyžaduje černobílou sérii CT nebo MR bez zaměřovacích snímků.');
+  const ids = new Set();
+  for (const {image} of items) {
+    if (image.id && ids.has(image.id)) fail('Opakovaný identifikátor snímku. Zkontrolujte duplicity.');
+    if (image.id) ids.add(image.id);
+  }
+  if (!['CT', 'MR', 'NIfTI'].includes(m.modality) || !m.photometric?.startsWith('MONOCHROME') ||
+      m.kind === 'sbi' || /LOCALIZER|SCOUT/.test(g?.phase[8])) fail('MPR vyžaduje černobílou sérii CT, MR nebo NIfTI bez zaměřovacích snímků.');
   const signature = a => JSON.stringify([a.studyId, a.seriesId, a.modality, a.spatial.reference,
     a.spatial.phase, a.rows, a.columns, a.photometric, a.bitsAllocated, a.bitsStored, a.signed,
     a.bigEndian, a.slope, a.intercept, a.rescaleType]);
@@ -29,7 +34,7 @@ export function geometry(items, budget = 128) {
     const s = image.spatial;
     if (image.frames !== 1) fail('Vícesnímkové objekty zatím nelze rekonstruovat.');
     if (!s?.source || !s.reference || !vector(s.position, 3) || !vector(s.orientation, 6) ||
-        !vector(s.spacing, 2) || s.spacing.some(v => v <= 0))
+        !vector(s.spacing, 2) || s.spacing.some(v => v <= 0) || !s.spacing.every((v,i)=>Number.isFinite(v*[image.rows,image.columns][i])))
       fail('Chybí údaje o poloze, orientaci, rozteči nebo souřadném systému.');
     if (signature(image) !== signature(m) || !s.orientation.every((v, i) => close(v, g.orientation[i])) ||
         !s.spacing.every((v, i) => close(v, g.spacing[i]))) fail('Řezy mají rozdílnou geometrii, fázi nebo škálu intenzit.');
@@ -53,7 +58,8 @@ export function geometry(items, budget = 128) {
   });
   const dimensions = [m.columns, m.rows, items.length];
   const bytes = m.rows * m.columns * items.length * m.bitsAllocated / 8;
-  if (bytes > budget * 1024 ** 2 || dimensions.some(d => d > 8192) ||
+  if (![8,16].includes(m.bitsAllocated) || !dimensions.every(n=>Number.isSafeInteger(n) && n>0) ||
+      !Number.isFinite(dz*items.length) || bytes > budget * 1024 ** 2 || dimensions.some(d => d > 8192) ||
       bytes / Math.min(...dimensions) > 8 * 1024 ** 2)
     fail('Objem překračuje paměťový nebo rozměrový limit. Zvolte menší sérii nebo vyšší profil výkonu.');
   const directions = [u,v,n], pitch = [g.spacing[1], g.spacing[0], dz];
@@ -79,4 +85,18 @@ export function plane(volume, grid, cursor, [x,y,z]) {
     for (let i = 0; i < a.length; i++, pos += a.step) pixels[k++] = volume[pos];
   }
   return new Uint8Array(pixels.buffer);
+}
+
+// Mask voxels already follow the viewer axes, unlike the source frame buffer.
+export function tintPlane(rgba,labels,active,axes,cursor,[x,y,z]) {
+  const strides=[1,axes[0].length,axes[0].length*axes[1].length];
+  for (let j=0,k=0;j<axes[y].length;j++) {
+    let pos=cursor[z]*strides[z]+j*strides[y];
+    for (let i=0;i<axes[x].length;i++,pos+=strides[x],k+=4) {
+      if (labels[pos]!==active) continue;
+      rgba[k]=(rgba[k]+255)/2;
+      rgba[k+1]=(rgba[k+1]+65)/2;
+      rgba[k+2]=(rgba[k+2]+148)/2;
+    }
+  }
 }
