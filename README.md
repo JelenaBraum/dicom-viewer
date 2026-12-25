@@ -15,10 +15,11 @@ Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. V 
 
 Pokud vám prohlížeč pomohl, můžete [podpořit jeho další vývoj](https://buymeacoffee.com/jelenabraum). Příspěvek je dobrovolný a nemá vliv na používání aplikace.
 
-### Vývojový náhled 0.18
+### Vývojový náhled 0.19
 
 Na [testovacím webu](https://jelenalab.github.io/dicom-viewer/) používejte jen umělá data. **Co je nového?** u čísla verze otevře místní přehled posledního stabilního vydání.
 
+- **3D → Povrch → Vytvořit masku** přenese výběr před vyhlazením do původních řezů pravidelné CT nebo MR série v plném rozlišení (mimo SBI). U MR je práh relativní k obrazovému oknu. Štětec a guma upravují jeden řez, historie pojme až 40 tahů podle velikosti řezu. **Objem** promítá růžovou masku i přes zakryté části. Zmenšený náhled může vynechat jemné úpravy. Jediná maska v kartě se po obnovení stránky ztratí, neukládá se s pohledem.
 - **Otevřít vyšetření** umožní vybrat soubory nebo složku. Na sdíleném počítači zvolte před výběrem **Jen teď**. Kompresi najdete v nabídce **Výkon a úložiště**.
 - **Skrýt studie** uvolní místo pro obraz. Seznam vrátíte tlačítkem **Zobrazit studie**. Klávesou Tab se dostanete i k odkazu **Přejít na snímek**.
 - Vyhledejte název studie, série nebo typ vyšetření i bez diakritiky. **Zobrazit vše** zruší hledání i skrytí technických sérií. Filtr nemění rozsah mazání. Smaže se celá vybraná studie včetně skrytých sérií.

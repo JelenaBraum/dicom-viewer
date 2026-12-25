@@ -1,9 +1,17 @@
 import { estimate } from './guide3.js';
-import { mesh, project, surfaceCosts, triangleLimit } from './surface.js';
+import { segment, mesh, project, surfaceCosts, triangleLimit } from './surface.js';
 import { renderer } from './volume.js';
 
 let guideKey, guide, costs, volume, model, key, pick, version = 0;
-self.onmessage = ({ data: { next, view, side, id } }) => {
+self.onmessage = ({ data: { next, view, side, id, capture } }) => {
+  if (capture) {
+    try {
+      const mask=segment(volume,view,true);
+      if (!mask.includes(255)) throw new Error();
+      self.postMessage({id,mask},[mask.buffer]);
+    } catch { self.postMessage({id,maskError:true}); }
+    return;
+  }
   if (next) {
     volume = next;
     guideKey = null;

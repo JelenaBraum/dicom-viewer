@@ -23,8 +23,12 @@ function release() {
 dialog.onclose = release;
 get('close-volume').onclick = () => dialog.close();
 
-export async function openVolume(items, settings, profile) {
+export async function openVolume(items, settings, profile, editor) {
   release();
+  const make=get('make-mask'), overlay=get('overlay3');
+  make.disabled=true;
+  overlay.parentElement.hidden=true;
+  get('mask-note').textContent='';
   get('grid3').textContent = '';
   get('volume-title').textContent = '3D · Série';
   dialog.showModal();
@@ -47,6 +51,12 @@ export async function openVolume(items, settings, profile) {
     info.textContent = '3D nelze sestavit. Zkuste úsporný profil nebo pokračujte ve 2D.';
   }
   try {
+    const mask=editor.existing(grid);
+    overlay.checked=!!mask;
+    const full=grid.axes.every(a=>a.length<=sampleLimit(grid.axes,profile));
+    const allowed=full && image.kind!=='sbiCT';
+    get('mask-note').textContent=!full ? 'Maska vyžaduje plné rozlišení. Zkuste vyšší profil výkonu.' :
+      !allowed ? 'Pro experimentální SBI nelze masku vytvořit.' : 'Převezme výběr před vyhlazením. Maska zůstane jen do obnovení stránky.';
     const worker = new Worker(new URL('./volume-worker.js', import.meta.url), { type: 'module' });
     let timer, id = 0, yaw, pitch, ready = false, complete = false, dragging = false;
     signal.onabort = () => { clearTimeout(timer); worker.terminate(); };
@@ -145,15 +155,23 @@ export async function openVolume(items, settings, profile) {
     }
     function send(side, next) {
       const [threshold, opacity, zoom, ...crop] = values();
-      const view = { ct, yaw, pitch, threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
+      const view = { overlay: overlay.checked, ct, yaw, pitch, threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
       sent = view;
       point = null;
-      worker.postMessage({ next, view, side, id: ++id }, next ? [next.data.buffer] : []);
+      worker.postMessage({ next, view, side, id: ++id }, next ? [next.data.buffer, ...(next.mask ? [next.mask.buffer] : [])] : []);
     }
     // Finish one fast preview during continuous dragging. Only the newest
     // pending camera position matters. A new volume replaces any old work.
     let previewBusy = false, pending = false;
+    on(make,'click',()=>{
+      if (make.disabled || !dialog.open || !editor.replace()) return;
+      make.disabled=true;
+      info.textContent='Připravuji masku…';
+      worker.postMessage({capture:true,id:++id,view:{...shown,seed}});
+    });
     function refresh(next) {
+      make.disabled=true;
+      overlay.parentElement.hidden=!mask || surface();
       clearTimeout(timer);
       get('volume-title').textContent=surface() ? '3D · Povrch' : '3D · Objem';
       get('risk3').hidden=!surface();
@@ -181,6 +199,17 @@ export async function openVolume(items, settings, profile) {
     }
     worker.onmessage = ({ data }) => {
       if (signal.aborted || data.id !== id) return;
+      if (!dialog.open) return;
+      if (data.maskError) {
+        info.textContent='Masku nelze vytvořit. Zkontrolujte výběr a volnou paměť.';
+        make.disabled=false;
+        return;
+      }
+      if (data.mask) {
+        dialog.close();
+        editor.accept(grid,data.mask);
+        return;
+      }
       if (data.guide) {
         if (guideKey(sent)!==activeKey) return;
         guide=data.guide;
@@ -229,6 +258,7 @@ export async function openVolume(items, settings, profile) {
       if (!complete) return;
       if (data.side === resolution) {
         if (surface()) {
+          make.disabled=!allowed;
           info.textContent = (seed == null ? 'Povrch' : 'Vybraná část') + ' · ' +
             data.triangles.toLocaleString('cs-CZ') + ' trojúhelníků · Tažením otáčíte, kliknutím vybíráte.';
           return;
@@ -361,7 +391,7 @@ export async function openVolume(items, settings, profile) {
       ready = true;
       complete = cap === limit;
       get('volume-controls').disabled = get('guide3').disabled = false;
-      refresh({ data, size, extent, gain: native ? image.slope*255/width : 1,
+      refresh({ data, mask:mask?.sample(size), size, extent, gain: native ? image.slope*255/width : 1,
         bias: native ? (image.intercept-low)*255/width : 0 });
     }
   } catch { failed(); }

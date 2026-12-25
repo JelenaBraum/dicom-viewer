@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { example, jpegFile } from './jpeg-fixtures.js';
-import { makeFile, syntheticSbi, zip } from './fixtures.js';
+import { element, makeFile, syntheticSbi, zip } from './fixtures.js';
 
 const { chromium, firefox, webkit } = createRequire(import.meta.url)('playwright-core');
 const production = process.env.TEST_PRODUCTION === '1';
@@ -331,6 +331,56 @@ async function check(context) {
     const data = c.getContext('2d').getImageData(0,0,8,8).data;
     return data[0] > data[252];
   }));
+  await empty.reload();
+  await ready(empty);
+  const phantom=[];
+  for (let z=0;z<8;z++) {
+    const values=Array.from({length:4096},(_,i)=>Math.hypot(i%64-18,Math.floor(i/64)-32)<10?950:0);
+    const bytes=Buffer.from(await makeFile({imageType:'ORIGINAL\\PRIMARY\\AXIAL',id:'2.25.19.'+z,rows:64,columns:64,values}).arrayBuffer());
+    const offset=bytes.indexOf(Buffer.from([40,0,2,0,85,83]));
+    phantom.push(sample(z+'.dcm',Buffer.concat([bytes.subarray(0,offset),
+      element(32,19,'IS',String(z+1)),element(32,50,'DS','0\\0\\'+z),
+      element(32,55,'DS','1\\0\\0\\0\\1\\0'),element(32,82,'UI','2.25.19'),
+      element(40,48,'DS','1\\1'),bytes.subarray(offset)])));
+  }
+  await upload(empty,phantom);
+  await position(empty,'1 / 8');
+  await empty.click('#show3');
+  await empty.selectOption('#mode3','surface');
+  await empty.click('#make-mask');
+  await empty.waitForSelector('#mask-layer');
+  const masked=(x,y)=>empty.locator('#mask-layer').evaluate((c,[x,y])=>c.getContext('2d').getImageData(x,y,1,1).data[3]>0,[x,y]);
+  assert.ok(await masked(18,32));
+  await empty.click('#more');
+  await empty.click('#rotate');
+  await empty.click('#mirror');
+  await empty.click('#more');
+  await empty.click('#erase');
+  const layer=empty.locator('#mask-layer');
+  await layer.scrollIntoViewIfNeeded();
+  const box=await layer.boundingBox();
+  await empty.mouse.click(box.x+box.width*32.5/64,box.y+box.height*18.5/64);
+  assert.ok(!await masked(18,32));
+  await empty.click('#next');
+  await position(empty,'2 / 8');
+  assert.ok(await masked(18,32));
+  await empty.click('#undo');
+  await position(empty,'1 / 8');
+  assert.ok(await masked(18,32));
+  await empty.click('#redo');
+  assert.ok(!await masked(18,32));
+  await empty.click('#brush');
+  await layer.scrollIntoViewIfNeeded();
+  const bounds=await layer.boundingBox();
+  await empty.mouse.click(bounds.x+bounds.width*32.5/64,bounds.y+bounds.height*18.5/64);
+  assert.ok(await masked(18,32));
+  await empty.click('#show3');
+  await empty.waitForSelector('#projection');
+  assert.ok(await empty.isChecked('#overlay3'));
+  await empty.uncheck('#overlay3');
+  await empty.click('#close-volume');
+  await empty.click('#drop-mask');
+  assert.ok(await empty.isHidden('#editor'));
   await empty.click('#temporary');
   await empty.waitForURL(origin + '/');
   await ready(empty);

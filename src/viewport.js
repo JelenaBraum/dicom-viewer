@@ -1,3 +1,5 @@
+import { pixelAt } from './mask.js';
+
 export function setupViewport(canvas, zoom, fitButton, startToneDrag) {
   const box = canvas.parentElement;
   const get = id => document.getElementById(id);
@@ -33,6 +35,7 @@ export function setupViewport(canvas, zoom, fitButton, startToneDrag) {
 
   function position() {
     canvas.style.transform = `translate(-50%, -50%) translate(${x * width}px, ${y * height}px) scale(${sx}, ${sy}) rotate(${angle}deg)`;
+    get('mask-layer').style.cssText = canvas.style.cssText;
     drawLens();
   }
   function layout() {
@@ -150,5 +153,13 @@ export function setupViewport(canvas, zoom, fitButton, startToneDrag) {
     y = clamp(y + dy * 24 / height);
     position();
   }
-  return { clear, layout, pan };
+  function pixel(e) {
+    const rect=canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const rotated=angle%180!==0;
+    const pos=pixelAt(e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2,
+      angle,sx,sy,rotated?rect.height:rect.width,rotated?rect.width:rect.height,canvas.width,canvas.height);
+    if (pos[0]>=0 && pos[0]<canvas.width && pos[1]>=0 && pos[1]<canvas.height) return pos;
+  }
+  return { clear, layout, pan, pixel };
 }

@@ -1,4 +1,5 @@
 import './style.css';
+import { maskEditor } from './editor.js';
 import { seriesButton, filterList, highlight, resetList } from './sidebar.js';
 import { frameDelay } from './series.js';
 import { extractEntry } from './zip.js';
@@ -32,6 +33,10 @@ $('open-help').onclick = $('start-help').onclick = () => {
 $('close-help').onclick = () => help.close();
 const tones = setupTones(draw);
 const viewport = setupViewport($('canvas'), $('zoom'), $('fit'), tones.startDrag);
+const editor = maskEditor(viewport, item => {
+  const target=current.indexOf(item);
+  if (target>=0) { index=target; draw(); }
+});
 const items = [];
 let current = null;
 let index = 0;
@@ -185,6 +190,7 @@ function renderList() {
       const selected = items.filter(item => item.image.studyId === studyId);
       try { await deleteFiles(selected.filter(item => item.persisted).map(item => item.key)); }
       catch { status('Studii se nepodařilo smazat.'); return; }
+      editor.remove(selected);
       for (const item of selected) items.splice(items.indexOf(item), 1);
       if (current?.some(item => selected.includes(item))) { clearDisplay(); $('empty').hidden = false; $('image-area').hidden = true; }
       renderList();
@@ -229,6 +235,7 @@ $('speed').onchange=()=>{
 document.addEventListener('visibilitychange',()=>{ if (document.hidden) pause(); });
 
 function clearDisplay() {
+  editor.show(null);
   showLibrary(true);
   pause();
   $('cine').hidden=true;
@@ -346,6 +353,7 @@ async function drawCurrent(version) {
     renderDicom($('canvas'), displayed.image, tones.settings());
     $('position').textContent = (index + 1) + ' / ' + frameCount;
     viewport.layout();
+    editor.show(item);
     scheduleFrame();
   } catch {
     if (version !== drawVersion || !current) return;
@@ -355,6 +363,7 @@ async function drawCurrent(version) {
     pause();
     displayed=null;
     $('cine').hidden=true;
+    editor.show(null);
     status('Snímek nelze zobrazit.');
   }
 }
@@ -650,7 +659,7 @@ $('show3').onclick = $('mpr').onclick = event => {
   pause();
   const source = displayed.item.image;
   const group = items.filter(({ image }) => image.studyId === source.studyId && seriesKey(image) === seriesKey(source));
-  if (event.currentTarget.id === 'show3') return openVolume(group, tones.settings(), profile.value);
+  if (event.currentTarget.id === 'show3') return openVolume(group, tones.settings(), profile.value, editor);
   openPlanes(group, displayed.item, tones.settings(), profile.value);
 };
 $('previous').onclick = () => { pause(); index--; draw(); };
@@ -658,7 +667,7 @@ $('next').onclick = () => { pause(); index++; draw(); };
 $('clear').onclick = async () => {
   if (temporary) return;
   if (!confirm('Smazat všechny uložené studie včetně skrytých filtrem?')) return;
-  try { await clearFiles(); showIssues(); items.length = 0; clearDisplay(); renderList(); $('empty').hidden = false; $('image-area').hidden = true; status('Studie byly smazány.'); }
+  try { await clearFiles(); editor.remove(); showIssues(); items.length = 0; clearDisplay(); renderList(); $('empty').hidden = false; $('image-area').hidden = true; status('Studie byly smazány.'); }
   catch { status('Studie se nepodařilo smazat.'); }
 };
 function showLibrary(visible) {

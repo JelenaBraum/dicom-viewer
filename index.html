@@ -32,6 +32,11 @@
       <p>Vyberte sérii alespoň tří pravidelně rozmístěných řezů se shodnou orientací a potřebnými údaji o poloze. Zkuste MPR pro pohled ze tří stran nebo 3D pro otáčení tažením. U jednotlivého rentgenu tyto možnosti nejsou dostupné.</p>
       <p>V 3D posouvejte práh pod modelem. Šipky na klávesnici ho mění po jednom kroku. U objemu lišta odhaduje souvislost dat. U povrchu fialový proužek upozorňuje na riziko překročení limitu trojúhelníků. Odhad zohledňuje vyhlazení jen přibližně a nepočítá se skrytím drobných částí. Po výpočtu má přednost skutečný výsledek pro daný práh. U CT modrá ukazuje výraznější příměs hodnot pod prahem předvolby Kosti CT. Zelená zvýrazňuje hustší struktury, mezi které mohou patřit i jiné tkáně nebo materiály než kosti. I v šedé oblasti může zůstat malý detail. Strany na kostce patří pacientovi. Kliknutím na stěnu nastavíte pohled.</p>
       <p>Rekonstrukce může vynechat jemné detaily. Zobrazení spektrálních dat SBI je experimentální. Pokud jsou dostupné běžné řezy CT, začněte jimi.</p></details>
+    <details><summary>Jak upravím vlastní masku?</summary>
+      <p>V 3D zvolte <b>Povrch</b>. Nastavte práh a ořez, případně klikněte na souvislou část. Po dopočítání v plném rozlišení zvolte <b>Vytvořit masku</b>. Převezme se výběr před vyhlazením. U MR závisí práh na nastavení obrazového okna.</p>
+      <p>Ve 2D kreslete štětcem nebo gumou na aktuálním řezu. Poloměr 0 upravuje jednotlivé pixely. Posun vrátí tažení obrazu. Vrátit a Zopakovat přejdou na upravený řez. Ve 3D v režimu Objem růžová projekce ukáže masku i přes zakryté části. Jemné změny kontrolujte v původních řezech.</p>
+      <p>V kartě je jedna pracovní maska. Obnovením nebo zavřením stránky ji ztratíte. Uložený pohled ji neobsahuje. Původní snímky zůstávají beze změny.</p>
+    </details>
     <details><summary>Proč se část souborů nezobrazila?</summary>
       <p>V části <b>Podrobnosti importu</b> najdete příčinu i kódy pro hlášení chyby.</p>
       <p>Na CD bývají také programy a jiné soubory. V souborech DICOM lze otevřít i 8bitový JPEG Baseline. Samostatné JPG ani JPEG Extended, JPEG Lossless, JPEG-LS a JPEG 2000 zatím nelze zobrazit. Zaheslovaný ZIP nejprve rozbalte v zařízení. Jeden soubor DICOM může mít nejvýše 256 MiB a jeden obraz 16 777 216 pixelů.</p>
@@ -97,6 +102,15 @@
   <button id="screen" title="Celá obrazovka (F)">Celá obrazovka</button>
   <button id="more" aria-controls="extras" aria-expanded="false">Nástroje ▾</button>
 </div>
+<div id="editor" class="tools" hidden role="group" aria-label="Úpravy masky">
+  <label><input id="see-mask" type="checkbox" checked> Maska · jen v této kartě</label>
+  <button id="move-mask" aria-pressed="true">Posun</button>
+  <button id="brush" aria-pressed="false">Štětec</button>
+  <button id="erase" aria-pressed="false">Guma</button>
+  <label>Poloměr <input id="radius" type="range" min="0" max="30" value="4"><output id="radius-value">4</output> px</label>
+  <button id="undo">Vrátit</button><button id="redo">Zopakovat</button>
+  <button id="drop-mask">Zahodit masku</button>
+</div>
 <div class="tools tones">
   <label for="preset" class="sr-only">Obrazové okno</label>
   <select id="preset">
@@ -144,11 +158,14 @@
       <div class="tools"><label for="orient3"><input type="checkbox" id="orient3" checked> Orientace</label>
         <select id="direction3" aria-label="Pohled na pacienta"><option value="">Natočit…</option></select>
       </div>
+      <div hidden><input type="checkbox" id="overlay3"> <label for="overlay3">Promítnout masku i přes zakryté části</label></div>
       <div id="surface-options" hidden>
         <label>Horní mez<input id="upper3" type="range" min="1" max="255" value="255"><output></output></label>
         <label>Vyhlazení<input id="smooth3" type="range" min="0" max="3" value="1"><output></output></label>
         <div><input id="clean3" type="checkbox" checked> <label for="clean3">Skrýt drobné části</label></div>
         <button id="all3">Zobrazit všechny části</button>
+        <button id="make-mask" disabled>Vytvořit masku</button>
+        <p id="mask-note"></p>
         <p>Kliknutím vyberete souvislou část. Dotýkající se kosti mohou zůstat spojené.</p>
       </div>
       <label>Krytí (%)<input id="opacity" type="range" min="1" max="100"><output></output></label>
@@ -170,4 +187,4 @@
   <div class="tools"><h2 id="plane-title">MPR · Tři roviny</h2><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><button id="close-planes" autofocus>Zpět na 2D</button></div>
   <p id="plane-info" role="status"></p><div id="panels"></div>
 </dialog>
-<div class="canvas-wrap"><span id="orientation" hidden></span><canvas id="lens" width="168" height="168" hidden></canvas><article id="report" hidden></article><canvas title="Táhnutím posunete snímek, kolečkem procházíte sérii" id="canvas" aria-label="DICOM snímek"></canvas></div></div></section></main><script type="module" src="/src/main.js"></script></body></html>
+<div class="canvas-wrap"><span id="orientation" hidden></span><canvas hidden aria-hidden="true" id="mask-layer"></canvas><canvas id="lens" width="168" height="168" hidden></canvas><article id="report" hidden></article><canvas title="Táhnutím posunete snímek, kolečkem procházíte sérii" id="canvas" aria-label="DICOM snímek"></canvas></div></div></section></main><script type="module" src="/src/main.js"></script></body></html>
