@@ -1,4 +1,4 @@
-import { faces, visibleFaces } from './guide3.js';
+import { boneLevel, faces, visibleFaces } from './guide3.js';
 import { geometry } from './geometry.js';
 import { decodeFrame } from './decoder.js';
 import { supportsCT } from './tones.js';
@@ -7,7 +7,7 @@ import { layout, insert, sampleLimit, averageSbi } from './volume.js';
 const get = id => document.getElementById(id);
 const dialog = get('volume'), canvas = get('projection'), info = get('volume-info');
 const sliders = ['threshold','opacity','zoom3','x0','x1','y0','y1','z0','z1'];
-const defaults = [125,55,120,0,100,0,100,0,100];
+const defaults = [boneLevel,55,120,0,100,0,100,0,100];
 let session;
 
 function release() {
@@ -87,13 +87,41 @@ export async function openVolume(items, settings, profile) {
       }
     }
     on(orient,'change',drawCube);
+    const results=new Map();
+    let costs, activeKey;
+    const guideKey=view=>JSON.stringify([view.crop,view.surface,view.surface && view.upper,
+      view.surface && view.clean,view.surface && view.smooth]);
+    function paintGuide() {
+      const ctx=get('map3').getContext('2d');
+      ctx.clearRect(0,0,255,1);
+      guide?.forEach((v,i)=>{
+        const exact=results.get(activeKey)?.get(i);
+        const code=exact==='complex' ? 4 : exact===0 ? 0 : exact>0 && [0,4,5].includes(v) ? 2 : v;
+        ctx.fillStyle=['#627589','#ff8584','#ffce70','#56dec1','#ef9cfa','#ef9cfa','#8db6ff'][code];
+        ctx.fillRect(i,0,1,1);
+      });
+      hint();
+    }
     function hint() {
       const t=threshold.valueAsNumber;
       get('level3').textContent=t;
-      get('hint3').textContent=guide ? ['Spíš prázdné','Spíš útržky','Přechod','Spíš souvislé'][guide[t]] : 'Počítám odhad…';
+      const exact=results.get(activeKey)?.get(t);
+      const label=['Spíš prázdné','Spíš útržky','Přechod',ct ? 'Hustší struktury' : 'Spíš souvislé',
+        'Riziko limitu','Blízko limitu','I méně husté tkáně'];
+      let message=guide ? label[guide[t]] : 'Počítám odhad…';
+      if (costs && guide && costs[t]) message+=' · ≈ '+Math.round(costs[t]).toLocaleString('cs-CZ')+' △';
+      if (exact==='complex') message='Překročen limit povrchu';
+      else if (exact===0) message='Prázdný povrch';
+      else if (exact>0) {
+        const extra=guide && ![0,4,5].includes(guide[t]) ? label[guide[t]]+' · ' : '';
+        message=extra+'Sestaveno · '+exact.toLocaleString('cs-CZ')+' △';
+      }
+      get('hint3').textContent=message;
     }
     const surface = () => mode.value === 'surface';
     get('bone3').hidden = !ct;
+    get('mix3').hidden = !ct;
+    get('dense3').textContent=ct ? '● hustší struktury' : '● souvislé';
     function modelSettings() {
       return { surface: surface(), smooth: smooth.valueAsNumber, upper: upper.valueAsNumber, clean: clean.checked };
     }
@@ -111,7 +139,7 @@ export async function openVolume(items, settings, profile) {
     }
     function send(side, next) {
       const [threshold, opacity, zoom, ...crop] = values();
-      const view = { yaw, pitch, threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
+      const view = { ct, yaw, pitch, threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
       sent = view;
       point = null;
       worker.postMessage({ next, view, side, id: ++id }, next ? [next.data.buffer] : []);
@@ -122,7 +150,14 @@ export async function openVolume(items, settings, profile) {
     function refresh(next) {
       clearTimeout(timer);
       get('volume-title').textContent=surface() ? '3D · Povrch' : '3D · Objem';
-      hint();
+      get('risk3').hidden=!surface();
+      const nextKey=guideKey({crop:values().slice(3),...modelSettings()});
+      if (next) results.clear();
+      if (next || activeKey!==nextKey) {
+        activeKey=nextKey;
+        guide=costs=null;
+        paintGuide();
+      } else hint();
       get('surface-options').hidden = !surface();
       get('opacity').parentElement.hidden = surface();
       get('all3').disabled = seed == null;
@@ -141,14 +176,20 @@ export async function openVolume(items, settings, profile) {
     worker.onmessage = ({ data }) => {
       if (signal.aborted || data.id !== id) return;
       if (data.guide) {
+        if (guideKey(sent)!==activeKey) return;
         guide=data.guide;
-        const ctx=get('map3').getContext('2d');
-        guide.forEach((v,i)=>{
-          ctx.fillStyle=['#627589','#ff8584','#ffce70','#56dec1'][v];
-          ctx.fillRect(i,0,1,1);
-        });
-        hint();
+        costs=data.costs;
+        paintGuide();
         return;
+      }
+      if (sent.surface && sent.seed==null && !sent.point && (data.error==='complex' || data.triangles!=null)) {
+        const key=guideKey(sent);
+        if (!results.has(key)) {
+          if (results.size>=12) results.delete(results.keys().next().value);
+          results.set(key,new Map());
+        }
+        results.get(key).set(sent.threshold,data.error || data.triangles);
+        if (key===activeKey) paintGuide();
       }
       if (pending) { previewBusy=false; return refresh(); }
       if (data.error || data.triangles===0) {
@@ -217,7 +258,7 @@ export async function openVolume(items, settings, profile) {
     });
     on(get('bone3'), 'click', () => {
       mode.value = 'surface';
-      get('threshold').value = 125;
+      get('threshold').value = boneLevel;
       upper.value = 255;
       smooth.value = 1;
       clean.checked = true;

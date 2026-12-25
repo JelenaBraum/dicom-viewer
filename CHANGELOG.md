@@ -20,6 +20,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Fixed
 
+- Estimate surface mesh cost separately from volume continuity. Flag lower-density contributions relative to the CT bone preset. Mark thresholds that exceed the triangle limit and remember actual results for the current settings.
 - Compare matching instance identifiers against the stored original in the import worker. Preserve the existing record on conflicting contents and concurrent inserts.
 - Clear the previous frame number while switching series.
 

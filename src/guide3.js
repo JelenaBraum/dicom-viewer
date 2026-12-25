@@ -1,6 +1,10 @@
+// Same display scale as the CT preset. This is a relative density
+// reference, not a tissue classifier.
+export const boneLevel=125;
+
 // Sample at most 48³ centres. Each voxel and each neighbouring pair
 // contributes to a whole interval of thresholds via cumulative counts.
-export function estimate({ data, size, gain=1, bias=0 }, { crop, surface, upper }) {
+export function estimate({ data, size, gain=1, bias=0 }, { crop, surface, upper, ct }) {
   const limits = crop.map((p,i)=>Math.round(size[i>>1]*p/100));
   const axes = size.map((_,i)=>{
     const start=limits[2*i], length=limits[2*i+1]-start;
@@ -22,6 +26,7 @@ export function estimate({ data, size, gain=1, bias=0 }, { crop, surface, upper 
   }
   const result=new Uint8Array(255);
   const dimensions=axes.filter(a=>a.length>1).length || 1;
+  const dense=counts.slice(boneLevel+1).reduce((a,b)=>a+b,0);
   let kept=0, linked=0;
   for (let t=254;t>=0;t--) {
     kept+=counts[t+1];
@@ -31,6 +36,14 @@ export function estimate({ data, size, gain=1, bias=0 }, { crop, surface, upper 
     // survive cleanup. A nearly solid block hides internal structure.
     result[t]=!kept ? 0 : cohesion<0.56 || kept<total*0.002 ? 1 :
       cohesion<0.81 || kept<total*0.02 || kept>total*0.92 ? 2 : 3;
+    if (ct && kept) {
+      // Compare with this crop at the bone preset. A thin shell may be
+      // useful even if its downsampled neighbours look disconnected.
+      if (t<boneLevel && kept-dense>kept*0.15) result[t]=6;
+      else if (!dense || kept<dense*0.16 || kept<total*0.0005) result[t]=1;
+      else if (kept<dense*0.45 || cohesion<0.18) result[t]=2;
+      else result[t]=3;
+    }
   }
   return result;
 }

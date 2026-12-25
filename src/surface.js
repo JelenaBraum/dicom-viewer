@@ -97,6 +97,44 @@ export function segment({ data, size, gain = 1, bias = 0, extent = size }, { thr
   return src;
 }
 
+export const triangleLimit = 2500000;
+const triangleCounts = cases.map(edges => edges.length/3);
+
+// Sample native cells, including the closing faces of the crop. Each corner
+// drops out once, so at most eight mask changes cover all 255 thresholds.
+export function surfaceCosts({data,size,gain=1,bias=0}, {crop,upper}) {
+  const b=crop.map((p,i)=>Math.round(size[i>>1]*p/100));
+  const [nx,ny,nz]=size.map((_,i)=>b[2*i+1]-b[2*i]+1);
+  const cells=nx*ny*nz, n=Math.min(65536,cells);
+  const changes=new Int32Array(256), events=new Uint16Array(8);
+  let random=17;
+  for (let i=0;i<n;i++) {
+    random=(Math.imul(random,1664525)+1013904223)>>>0;
+    const cell=n===cells ? i : Math.floor((i+random/4294967296)*cells/n);
+    const x=b[0]-1+cell%nx, y=b[2]-1+Math.floor(cell/nx)%ny, z=b[4]-1+Math.floor(cell/(nx*ny));
+    let mask=0, count=0;
+    for (let k=0;k<8;k++) {
+      const u=x+(k&1), v=y+((k>>1)&1), w=z+(k>>2);
+      if (u<b[0] || u>=b[1] || v<b[2] || v>=b[3] || w<b[4] || w>=b[5]) continue;
+      const value=data[u+size[0]*(v+size[1]*w)]*gain+bias;
+      if (value<=0 || (upper<255 && value>upper)) continue;
+      mask|=1<<k;
+      const event=Math.min(255,Math.ceil(value))*8+k;
+      let j=count++;
+      while (j && events[j-1]>event) { events[j]=events[j-1]; j--; }
+      events[j]=event;
+    }
+    changes[0]+=triangleCounts[mask];
+    for (let j=0;j<count;j++) {
+      const before=triangleCounts[mask];
+      mask^=1<<(events[j]&7);
+      changes[events[j]>>3]+=triangleCounts[mask]-before;
+    }
+  }
+  let sum=0;
+  return Float64Array.from(changes.subarray(0,255),delta=>(sum+=delta)*cells/n);
+}
+
 export function mesh(volume, options) {
   const { size, extent } = volume;
   const [nx,ny,nz] = size, slice = nx*ny;
@@ -144,7 +182,7 @@ export function mesh(volume, options) {
         norm = Math.sqrt(norm) || 1;
         for (let d=3; d<6; d++) vertices[e*6+d] /= norm;
       }
-      if (count >= 7500000) throw Object.assign(new Error('Model je příliš složitý.'), { code: 'COMPLEX' });
+      if (count >= triangleLimit*3) throw Object.assign(new Error('Model je příliš složitý.'), { code: 'COMPLEX' });
       if (count%12288===0) { chunk = new Float32Array(12288*6); chunks.push(chunk); }
       for (let d=0; d<6; d++) chunk[(count%12288)*6+d] = vertices[e*6+d];
       count++;

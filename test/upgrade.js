@@ -223,6 +223,12 @@ async function check(context) {
   await next.click('#reset3');
   await next.selectOption('#mode3', 'surface');
   await next.waitForFunction(() => document.querySelector('#volume-info').textContent.startsWith('Povrch'));
+  assert.ok(await next.isVisible('#risk3'));
+  assert.match(await next.textContent('#hint3'),/Sestaveno/);
+  await next.selectOption('#mode3','volume');
+  await next.waitForFunction(()=>document.querySelector('#hint3').textContent==='Hustší struktury' ||
+    /útržky|Přechod|prázdné/.test(document.querySelector('#hint3').textContent));
+  assert.ok(await next.isHidden('#risk3'));
   assert.ok(await next.locator('#save3').isHidden());
   await next.click('#close-volume');
   await isolated();

@@ -17,7 +17,7 @@
       <p>Posuňte jezdec Zvětšení a táhněte snímek myší nebo prstem. Přizpůsobit vrátí celý obraz do okna. U černobílých snímků zkuste Automaticky nebo upravte jas a kontrast. Původní obnoví výchozí nastavení obrazu.</p></details>
     <details><summary>Kdy funguje 3D a zobrazení ve třech rovinách?</summary>
       <p>Vyberte sérii alespoň tří pravidelně rozmístěných řezů se shodnou orientací a potřebnými údaji o poloze. Zkuste MPR pro pohled ze tří stran nebo 3D pro otáčení tažením. U jednotlivého rentgenu tyto možnosti nejsou dostupné.</p>
-      <p>V 3D posouvejte práh pod modelem. Šipky na klávesnici ho mění po jednom kroku. Barevná lišta odhaduje souvislost dat ve výřezu před vyhlazením a skrytím drobných částí. I v šedé oblasti může zůstat malý detail. Strany na kostce patří pacientovi. Kliknutím na stěnu nastavíte pohled.</p>
+      <p>V 3D posouvejte práh pod modelem. Šipky na klávesnici ho mění po jednom kroku. U objemu lišta odhaduje souvislost dat. U povrchu navíc odhaduje počet trojúhelníků před vyhlazením a skrytím drobných částí. Po výpočtu má přednost skutečný výsledek pro daný práh. U CT modrá ukazuje výraznější příměs hodnot pod prahem předvolby Kosti CT. Zelená zvýrazňuje hustší struktury, mezi které mohou patřit i jiné tkáně nebo materiály než kosti. I v šedé oblasti může zůstat malý detail. Strany na kostce patří pacientovi. Kliknutím na stěnu nastavíte pohled.</p>
       <p>Rekonstrukce může vynechat jemné detaily. Zobrazení spektrálních dat SBI je experimentální. Pokud jsou dostupné běžné řezy CT, začněte jimi.</p></details>
     <details><summary>Proč se část souborů nezobrazila?</summary>
       <p>V části <b>Podrobnosti importu</b> najdete příčinu i kódy pro hlášení chyby.</p>
@@ -98,7 +98,7 @@
       <span id="hint3"></span>
       <input id="threshold" type="range" min="0" max="254" aria-describedby="hint3"><output hidden></output>
       <canvas id="map3" width="255" height="1" aria-hidden="true"></canvas>
-      <small>Odhad · <span>● prázdné</span> <span>● útržky</span> <span>● přechod</span> <span>● souvislé</span></small>
+      <small>Odhad · <span>● prázdné</span> <span>● útržky</span> <span>● přechod</span> <span id="dense3">● souvislé</span> <span id="mix3" hidden>● i méně husté tkáně</span> <span id="risk3" hidden>● riziko limitu</span></small>
     </fieldset>
     <fieldset id="volume-controls" disabled>
       <div class="tools"><select id="palette" aria-label="Barva"><option value="ivory">Slonová kost</option><option value="ice">Ledová modř</option><option value="copper">Měď</option><option value="gray">Šedá</option></select><button id="reset3">Výchozí</button></div>
