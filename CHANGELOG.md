@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- Simplified the opening screen and storage choices. Added a collapsible study list, compact image controls and grouped advanced tools.
+- Improved narrow layouts, keyboard navigation, focus visibility and accessible labels for import and image controls.
+
 ### Added
 
 - Browse series with on-demand thumbnails, Czech descriptions, original labels, phase counts, possible gap warnings and reversible filters.

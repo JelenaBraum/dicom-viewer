@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="description" content="Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM přímo v prohlížeči. Bez instalace a registrace."><title>DICOM prohlížeč – snímky z vyšetření bez instalace</title></head>
-<body><header><div><h1>DICOM prohlížeč</h1><div class="release"><span id="app-version"></span> · <button id="news" aria-haspopup="dialog">Co je nového?</button></div><p id="mode-note">Snímky se ukládají do tohoto prohlížeče.</p></div>
+<body><a class="skip" href="#view">Přejít na snímek</a>
+<header><div class="brand"><h1>DICOM prohlížeč</h1><div class="release"><span id="app-version"></span> · <button id="news" aria-haspopup="dialog">Co je nového?</button></div><p id="mode-note">Snímky se ukládají do tohoto prohlížeče.</p></div>
 <div class="modes"><button id="temporary">Jen teď</button></div>
-<label class="compression">Komprese<select id="compression" aria-describedby="compression-hint"><option value="full">Plná velikost</option><option value="medium" selected>Střední (doporučeno)</option><option value="strong">Silná</option></select><small id="compression-hint"></small></label>
 <label class="upload">Přidat snímky<input id="files" type="file" multiple></label><label class="upload">Vybrat složku<input class="files" type="file" webkitdirectory multiple></label><button id="open-help" aria-haspopup="dialog">Nápověda</button></header>
 <dialog id="updates" aria-labelledby="updates-title">
   <div class="help-head"><h2 id="updates-title">Co je nového?</h2><button id="close-news" autofocus>Zavřít</button></div>
@@ -18,8 +18,8 @@
     <ol>
       <li><b>Jen teď</b> otevře prázdný prohlížeč bez ukládání snímků. Obnovením stránky dočasné snímky zmizí. V běžném režimu zůstanou uložené.</li>
       <li><b>CD nebo složka</b> · Přes Vybrat složku přidejte celé vyšetření. DICOMDIR je jen seznam.</li>
-      <li><b>ZIP nebo soubory</b> · Přetáhněte je na stránku nebo zvolte Přidat snímky.</li>
-      <li>V seznamu <b>Studie</b> vyberte sérii. Listujte kolečkem nad obrazem nebo šipkami.</li>
+      <li><b>ZIP nebo soubory</b> · Přetáhněte je na stránku nebo zvolte Vybrat soubory. Další přidáte přes Přidat snímky. Komprese je ve Výkon a úložiště.</li>
+      <li>V seznamu <b>Studie</b> vyberte sérii. Listujte kolečkem nad obrazem nebo šipkami. Shift a šipky posouvají obraz. Klávesa 0 obnoví celý snímek.</li>
     </ol>
     <details><summary>Jak přiblížit detail nebo upravit jas?</summary>
       <p>Posuňte jezdec Zvětšení a táhněte snímek myší nebo prstem. Přizpůsobit vrátí celý obraz do okna. U černobílých snímků zkuste Automaticky nebo upravte jas a kontrast. Původní obnoví výchozí nastavení obrazu.</p></details>
@@ -42,8 +42,10 @@
     <p>Prohlížeč slouží k orientačnímu prohlížení. Výsledky vyšetření proberte s lékařem.</p>
   </div>
 </dialog>
-<main><aside><div class="aside-head"><h2>Studie</h2><button id="clear" class="quiet">Smazat vše</button></div><details class="performance">
+<main><aside id="library" tabindex="-1" aria-label="Studie a import"><div class="aside-head"><h2>Studie</h2><button id="clear" class="quiet">Smazat vše</button></div><details class="performance">
 <summary>Výkon a úložiště</summary>
+<label class="compression">Komprese<select id="compression" aria-describedby="compression-hint"><option value="full">Plná velikost</option><option value="medium" selected>Střední (doporučeno)</option><option value="strong">Silná</option></select><small id="compression-hint"></small></label>
+
 <label>Profil <select id="profile"><option value="low">Úsporný</option><option value="balanced" selected>Vyvážený</option><option value="high">Výkonný</option></select></label>
 <p id="cache-info"></p><p id="storage-info"></p>
 <small>Velikost nezahrnuje index. Kompresi změníte u studie.</small>
@@ -57,22 +59,34 @@
   <button id="copy-codes">Kopírovat kódy</button>
   <small id="copy-state" role="status"></small>
 </details>
-<div id="importing" hidden><progress id="progress"></progress> <button id="stop" class="quiet">Zastavit</button></div><div id="filters" hidden>
+<div id="importing" hidden><progress aria-label="Průběh zpracování souborů" id="progress"></progress> <button id="stop" class="quiet">Zastavit</button></div><div id="filters" hidden>
   <input id="find-series" type="search" placeholder="Hledat studii nebo sérii" aria-label="Hledat studii nebo sérii" autocomplete="off">
   <label><input id="hide-tech" type="checkbox"> Skrýt technické série</label>
   <div><span id="matches" role="status"></span> <button id="reset-filter" class="quiet">Zobrazit vše</button></div>
 </div><div id="studies"></div><footer class="support"><a href="https://buymeacoffee.com/jelenabraum" target="_blank" rel="noopener noreferrer">Podpořit vývoj</a><small>Dobrovolný příspěvek · otevře se externí stránka</small></footer></aside>
-<section class="viewer"><div id="spectral" hidden><h2>Spektrální data CT (SBI)</h2><p>Tuto variantu SBI nelze bezpečně načíst. Může být nepodporovaná nebo poškozená. Zvolte běžné CT řezy.</p><p id="alternative"></p><button id="open-series">Otevřít řezy ze stejné studie</button></div><div id="empty">
-  <h2>Otevřete snímky z vyšetření</h2>
-  <p>Přetáhněte sem složku, soubory DICOM nebo ZIP z vyšetření.</p>
-  <label class="upload">Vybrat soubory<input class="files" type="file" multiple></label>
+<section class="viewer" id="view" tabindex="-1" aria-label="Zobrazení vyšetření"><div id="spectral" hidden><h2>Spektrální data CT (SBI)</h2><p>Tuto variantu SBI nelze bezpečně načíst. Může být nepodporovaná nebo poškozená. Zvolte běžné CT řezy.</p><p id="alternative"></p><button id="open-series">Otevřít řezy ze stejné studie</button></div><div id="empty">
+  <svg class="scan" viewBox="0 0 116 96" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <path d="M5 26V9h17m72 0h17v17M5 70v17h17m72 0h17V70"/>
+    <path d="m15 60 43 23 43-23M15 48l43 23 43-23" stroke-opacity=".55"/>
+    <path fill="#143d42" d="m15 36 43-23 43 23-43 23z"/>
+    <ellipse cx="58" cy="36" rx="20" ry="11"/><path d="m48 36 8-4 12 5-7 4z" fill="currentColor"/>
+  </svg>
+  <h2>Otevřít vyšetření</h2>
+  <p>Přetáhněte sem soubory DICOM, ZIP nebo celou složku.</p>
+  <div class="choose">
+    <label class="upload">Vybrat soubory<input class="files" type="file" multiple></label>
+    <label class="upload folder">Vybrat složku<input class="files" type="file" webkitdirectory multiple></label>
+  </div>
+  <div class="privacy"><strong>Snímky zůstanou v tomto prohlížeči.</strong><br>Uvidí je každý, kdo používá stejný profil.
+    <div>Chcete je otevřít bez uložení? <button id="once">Jen teď</button></div>
+  </div>
   <button class="quiet" id="start-help" aria-haspopup="dialog">Jak začít s CD nebo složkou?</button>
-  <p class="privacy"><strong>Použijte vlastní zařízení.</strong> Uložené snímky uvidí každý se stejným profilem prohlížeče. Pro otevření bez uložení zvolte <b>Jen teď</b>.</p>
   <small>Pouze pro orientaci, nikoli k diagnostice.</small>
 </div><div id="image-area" hidden><div class="toolbar">
 <div class="tools">
   <strong class="sbi-warning" hidden>SBI · experimentální CT · pouze pro orientaci</strong>
-  <button id="previous" aria-label="Předchozí snímek">←</button><span id="position"></span><button id="next" aria-label="Další snímek">→</button>
+  <button id="library-toggle" aria-controls="library" aria-expanded="true">Skrýt studie</button>
+  <button id="previous" aria-label="Předchozí snímek">←</button><span id="position" aria-live="polite" aria-atomic="true"></span><button id="next" aria-label="Další snímek">→</button>
   <div id="cine" hidden><button id="play">Přehrát</button>
     <select id="speed" aria-label="Rychlost přehrávání"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
     <small id="timing"></small></div>
@@ -95,15 +109,19 @@
   <button id="reset-tone" title="Obnovit jas, kontrast a inverzi (R)">Obnovit</button>
 </div>
 <div id="extras" hidden>
-  <div class="tools">
-    <button id="invert" aria-pressed="false">Invertovat</button>
+  <div class="tools" role="group" aria-label="Orientace">
+    <b>Orientace</b>
     <button id="rotate">Otočit 90°</button>
     <button id="mirror" aria-pressed="false">Zrcadlit ↔</button>
     <button id="flip" aria-pressed="false">Zrcadlit ↕</button>
+  </div>
+  <div class="tools" role="group" aria-label="Detaily obrazu">
+    <b>Detail</b>
+    <button id="invert" aria-pressed="false">Invertovat</button>
     <button id="lens-toggle" aria-pressed="false">Lupa 2×</button>
     <canvas id="histogram" width="192" height="44" aria-label="Histogram vstupních intenzit"></canvas>
   </div>
-  <small>← → řezy · Ctrl + kolečko přiblížení · Pravé tlačítko a tah pro jas a kontrast · I inverze · L lupa · R obnovit okno · 0 přizpůsobit · F celá obrazovka</small>
+  <small>← → řezy · Shift + šipky posun · Ctrl + kolečko přiblížení · Pravé tlačítko a tah pro jas a kontrast · I inverze · L lupa · R obnovit okno · 0 přizpůsobit · F celá obrazovka</small>
 </div>
 </div>
 <dialog id="volume" aria-labelledby="volume-title">

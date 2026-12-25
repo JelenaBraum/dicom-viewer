@@ -229,6 +229,7 @@ $('speed').onchange=()=>{
 document.addEventListener('visibilitychange',()=>{ if (document.hidden) pause(); });
 
 function clearDisplay() {
+  showLibrary(true);
   pause();
   $('cine').hidden=true;
   if (displayed && current) {
@@ -285,6 +286,9 @@ function select(group, alternative, anchor) {
   $('show3').hidden = $('mpr').hidden = !['CT', 'MR'].includes(image.modality) || !!image.report;
   $('report').hidden = !image.report;
   $('canvas').hidden = !!image.report;
+  if (matchMedia('(max-width:700px), (max-height:520px)').matches && $('issues').hidden) {
+    $('view').scrollIntoView({block:'start'});
+  }
 
   draw();
 }
@@ -380,10 +384,13 @@ function workerRequest(worker, data) {
 function setBusy(active) {
   if (active) pause();
   busy = active;
-  if (!temporary) $('temporary').disabled = active;
+  $('library-toggle').disabled = active;
+  if (!temporary) $('once').disabled = $('temporary').disabled = active;
+  if (active) showLibrary(true);
   $('show3').disabled = $('mpr').disabled = active;
   compression.disabled = active || !canCompress;
   $('importing').hidden = !active;
+  if (active) $('importing').scrollIntoView({block:'nearest'});
   $('clear').disabled = active;
   for (const input of inputs) input.disabled = active;
   renderList();
@@ -654,6 +661,16 @@ $('clear').onclick = async () => {
   try { await clearFiles(); showIssues(); items.length = 0; clearDisplay(); renderList(); $('empty').hidden = false; $('image-area').hidden = true; status('Studie byly smazány.'); }
   catch { status('Studie se nepodařilo smazat.'); }
 };
+function showLibrary(visible) {
+  $('library').hidden = !visible;
+  const toggle = $('library-toggle');
+  toggle.textContent = visible ? 'Skrýt studie' : 'Zobrazit studie';
+  toggle.setAttribute('aria-expanded', String(visible));
+}
+$('library-toggle').onclick = () => {
+  showLibrary($('library').hidden);
+  if (!$('library').hidden) $('library').focus();
+};
 function switchMode(mode) {
   const url = new URL(location.href);
   if (mode) url.searchParams.set('mode', mode);
@@ -662,7 +679,7 @@ function switchMode(mode) {
 }
 
 async function initialize() {
-  $('temporary').onclick = () => switchMode(temporary ? '' : 'temp');
+  $('once').onclick = $('temporary').onclick = () => switchMode(temporary ? '' : 'temp');
   if (temporary) {
     document.body.classList.add('temporary');
     window.addEventListener('pageshow', event => {
@@ -738,6 +755,12 @@ document.addEventListener('keydown', event => {
   if (updates.open || help.open || $('volume').open || $('planes').open || !current || area.hidden || event.ctrlKey || event.altKey || event.metaKey ||
       event.target.matches('input,select,textarea,[contenteditable]')) return;
   const key = event.key.toLowerCase();
+  if (event.shiftKey && !current[0].image.report && /^arrow(left|right|up|down)$/.test(key)) {
+    event.preventDefault();
+    viewport.pan(Number(key === 'arrowright') - Number(key === 'arrowleft'),
+      Number(key === 'arrowdown') - Number(key === 'arrowup'));
+    return;
+  }
   const actions = { arrowleft: 'previous', arrowright: 'next', f: 'screen' };
   if (!current[0].image.report) Object.assign(actions, { i: 'invert', l: 'lens-toggle', r: 'reset-tone', '0': 'fit' });
   if (key === 'escape' && area.classList.contains('expanded')) actions.escape = 'screen';

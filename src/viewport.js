@@ -144,5 +144,11 @@ export function setupViewport(canvas, zoom, fitButton, startToneDrag) {
   zoom.oninput = layout;
   fitButton.onclick = reset;
   new ResizeObserver(layout).observe(box);
-  return { clear, layout };
+  function pan(dx, dy) {
+    if (!width || !height || canvas.hidden) return;
+    x = clamp(x + dx * 24 / width);
+    y = clamp(y + dy * 24 / height);
+    position();
+  }
+  return { clear, layout, pan };
 }

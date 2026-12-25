@@ -105,6 +105,15 @@ async function check(context) {
   assert.deepEqual(await inspect(next), before);
   await next.locator('.series').filter({hasText:'(3)'}).click();
   await position(next,'3 / 3');
+  await next.focus('#library-toggle');
+  await next.keyboard.press('Enter');
+  assert.ok(await next.isHidden('#library'));
+  await next.keyboard.press('Shift+ArrowLeft');
+  await position(next,'3 / 3');
+  await next.keyboard.press('0');
+  await next.keyboard.press('Enter');
+  assert.ok(await next.isVisible('#library'));
+  assert.equal(await next.evaluate(() => document.activeElement.id), 'library');
   await next.locator('.series[aria-pressed=true] canvas[data-ready]').waitFor();
   await next.check('#hide-tech');
   assert.equal(await next.locator('.series:visible').count(),1);
@@ -274,6 +283,12 @@ async function check(context) {
   await rollback.waitForFunction(() => !document.querySelector('.study'));
   const empty = await visit(1);
   assert.equal(await empty.locator('.study').count(), 0);
+  assert.ok(await empty.isVisible('#empty #once'));
+  assert.ok(await empty.isVisible('#empty input[webkitdirectory]'));
+  await empty.focus('#open-help');
+  await empty.keyboard.press('Enter');
+  await empty.keyboard.press('Escape');
+  assert.equal(await empty.evaluate(() => document.activeElement.id), 'open-help');
   await empty.click('#open-help');
   await empty.locator('#help summary').filter({ hasText:'Kdy funguje 3D' }).click();
   assert.ok(await empty.getByText('Vlastní 3D rekonstrukce jsou ve vývoji.').isVisible());

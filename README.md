@@ -15,10 +15,12 @@ Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. V 
 
 Pokud vám prohlížeč pomohl, můžete [podpořit jeho další vývoj](https://buymeacoffee.com/jelenabraum). Příspěvek je dobrovolný a nemá vliv na používání aplikace.
 
-### Vývojový náhled 0.17
+### Vývojový náhled 0.18
 
 Na [testovacím webu](https://jelenalab.github.io/dicom-viewer/) používejte jen umělá data. **Co je nového?** u čísla verze otevře místní přehled posledního stabilního vydání.
 
+- **Otevřít vyšetření** umožní vybrat soubory nebo složku. Na sdíleném počítači zvolte před výběrem **Jen teď**. Kompresi najdete v nabídce **Výkon a úložiště**.
+- **Skrýt studie** uvolní místo pro obraz. Seznam vrátíte tlačítkem **Zobrazit studie**. Klávesou Tab se dostanete i k odkazu **Přejít na snímek**.
 - Vyhledejte název studie, série nebo typ vyšetření i bez diakritiky. **Zobrazit vše** zruší hledání i skrytí technických sérií. Filtr nemění rozsah mazání. Smaže se celá vybraná studie včetně skrytých sérií.
 - Miniatury se vytvářejí z prostředního snímku viditelných sérií. Při přepínání v téže kartě se obnoví poslední zobrazený snímek. Po obnovení stránky se poloha nepamatuje.
 - Počet fází vychází z různých časových pozic v jedné sérii. Upozornění na mezeru mezi řezy je orientační. Chybějící začátek ani konec série z roztečí určit nelze.
