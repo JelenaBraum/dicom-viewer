@@ -1,0 +1,316 @@
+// Run from the repository root with playwright-core available to Node.
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { readFileSync, readdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { example, jpegFile } from './jpeg-fixtures.js';
+import { makeFile, syntheticSbi, zip } from './fixtures.js';
+
+const { chromium, firefox, webkit } = createRequire(import.meta.url)('playwright-core');
+const production = process.env.TEST_PRODUCTION === '1';
+const builds = ['build/baseline-0131', production ? 'dist' : 'build/preview'];
+const assets = new Map();
+for (const dir of builds) {
+  const html = readFileSync(dir + '/index.html', 'utf8');
+  assert.ok(html.includes("connect-src 'none'"));
+  assert.equal(html.includes('id="preview-label"'), !production && dir === builds[1]);
+  for (const file of readdirSync(dir + '/assets')) {
+    if (file === 'THIRD_PARTY.txt') continue;
+    assert.match(file, /^[\w.-]+\.(js|css)$/);
+    assets.set('/assets/' + file, readFileSync(dir + '/assets/' + file));
+  }
+}
+let build;
+const server = createServer(({ url, method }, res) => {
+  const data = url.split('?')[0] === '/' ? readFileSync(build + '/index.html') : assets.get(url);
+  if (!data || method !== 'GET') return res.writeHead(404).end();
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Type', url.split('?')[0] === '/' ? 'text/html' : url.endsWith('.js') ? 'text/javascript' : 'text/css');
+  res.end(data);
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const origin = 'http://127.0.0.1:' + server.address().port;
+const sample = (name, buffer) => ({ name, buffer, mimeType: 'application/octet-stream' });
+const multi = Buffer.from(await makeFile({ study: '2.4', id: '2.4.1', frames: 2,
+  values: [0, 2047, 2048, 4095, 2047, 0, 2048, 4095] }).arrayBuffer());
+const slices = [2,0,1].map(z => sample(z + '.dcm', syntheticSbi(z)));
+
+async function check(context) {
+  const issues = [];
+  context.on('page', p => {
+    p.on('pageerror', () => issues.push('page error'));
+    p.on('dialog', d => d.accept());
+  });
+  await context.route('**/*', route => {
+    const req = route.request();
+    if ((req.url().startsWith(origin + '/') || req.url().startsWith('blob:' + origin + '/')) && req.method() === 'GET') return route.continue();
+    issues.push('unexpected request');
+    return route.abort();
+  });
+  const ready = p => p.waitForFunction(() => !document.querySelector('#files').disabled);
+  const position = (p, value) => p.waitForFunction(v => document.querySelector('#canvas').width > 0 && document.querySelector('#position').textContent === v, value);
+  const pixel = p => p.locator('#canvas').evaluate(c => c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[0]);
+  async function visit(version) {
+    build = builds[version];
+    const p = await context.newPage();
+    await p.bringToFront();
+    await p.goto(origin);
+    await ready(p);
+    assert.equal(await p.locator('#preview-label').count(), production ? 0 : version);
+    return p;
+  }
+  async function upload(p, files) {
+    await p.bringToFront();
+    await p.setInputFiles('#files', files);
+    await p.waitForFunction(() => !document.querySelector('#files').files.length);
+    await ready(p);
+  }
+  async function inspect(p) {
+    await p.bringToFront();
+    assert.equal(await p.locator('.study').count(), 2);
+    await p.locator('.study button').filter({ hasText: '(3)' }).click();
+    const pixels = [];
+    for (let i=1; i<=3; i++) {
+      if (i>1) await p.click('#next');
+      await position(p, i+' / 3');
+      pixels.push(await pixel(p));
+    }
+    assert.ok(pixels[0] < pixels[1] && pixels[1] < pixels[2]);
+    await p.locator('.study button').filter({ hasText: '(2)' }).click();
+    await position(p, '1 / 2');
+    await p.click('#next');
+    await position(p, '2 / 2');
+    pixels.push(await p.locator('#canvas').evaluate(c => c.getContext('2d').getImageData(0,0,1,1).data[0]));
+    assert.ok(await p.evaluate(() => localStorage.getItem('dicom-view-1')));
+    return pixels;
+  }
+  const old = await visit(0);
+  await old.selectOption('#compression', 'medium');
+  await upload(old, slices);
+  assert.equal(await old.locator('.study').count(), 1, await old.textContent('#status'));
+  await position(old, '1 / 3');
+  await old.click('#show3');
+  await old.click('#save3');
+  await old.click('#close-volume');
+  await old.selectOption('#compression', 'full');
+  await upload(old, sample('series.zip', zip(multi)));
+  const view = await old.evaluate(() => localStorage.getItem('dicom-view-1'));
+  const before = await inspect(old);
+  const next = await visit(1);
+  assert.deepEqual(await inspect(next), before);
+  await next.reload();
+  await ready(next);
+  assert.deepEqual(await inspect(next), before);
+  assert.deepEqual(await inspect(old), before);
+  assert.match(await next.textContent('#status'), /Snímků: 5\./);
+  const dicom = async opts => Buffer.from(await makeFile(opts).arrayBuffer());
+  const jpeg = await dicom({ syntax: '1.2.840.10008.1.2.4.51' });
+  const changed = Buffer.from(multi);
+  changed[changed.length - 1] ^= 1;
+  await upload(next, [
+    slices[0], sample('copy.zip', zip(multi)), sample('changed.dcm', changed),
+    sample('other.txt', Buffer.from('not DICOM')),
+    sample('synthetic-secret.zip', zip(jpeg)),
+    sample('unknown.dcm', await dicom({ syntax: 'SYNTHETIC-SECRET' })),
+  ]);
+  const codes = next.locator('#codes');
+  const summary = await codes.inputValue();
+  assert.match(summary, /^DICOM Viewer [0-9.a-z-]+\nDUPLICATE\nCONFLICT\nOTHER\nCODEC \/ JPEG Extended\nCODEC$/);
+  assert.match(await next.textContent('#reasons'), /přeskočeny\. \(2\)/);
+  await next.click('#issues summary');
+  // Check exactly what a copy would write without touching the system clipboard.
+  await next.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async text => { window.copiedCodes = text; } },
+  }));
+  await next.click('#copy-codes');
+  assert.equal(await next.evaluate(() => window.copiedCodes), summary);
+  await next.waitForFunction(() => document.querySelector('#copy-state').textContent.length > 0);
+  await next.reload();
+  await ready(next);
+  assert.deepEqual(await inspect(next), before);
+  // A file inserted in the still-open old tab is absent from the new tab's index.
+  const concurrent = await dicom({ id: '2.4.2', study: '2.5' });
+  await upload(old, sample('new.dcm', concurrent));
+  await upload(next, sample('collision.dcm', await dicom({ id: '2.4.2', study: '2.6' })));
+  assert.match(await codes.inputValue(), /UNVERIFIED/);
+  const extra = old.locator('.study').filter({ hasText: '(1)' });
+  await extra.getByText('Smazat studii').click();
+  await old.waitForFunction(() => document.querySelectorAll('.study').length === 2);
+  // Fail a write deterministically without filling a real disk.
+  await next.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function () {
+      IDBObjectStore.prototype.add = add;
+      throw new DOMException('Simulated quota', 'QuotaExceededError');
+    };
+  });
+  await upload(next, sample('quota.dcm', concurrent));
+  assert.match(await codes.inputValue(), /STORAGE/);
+  await next.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      IDBObjectStore.prototype.add = add;
+      document.querySelector('#stop').click();
+      return add.apply(this, args);
+    };
+  });
+  await upload(next, [sample('first.dcm', concurrent), sample('second.dcm', await dicom({ id: '2.4.3', study: '2.7' }))]);
+  assert.match(await next.textContent('#status'), /Import zastaven.*1 z 2/);
+  await next.reload();
+  await ready(next);
+  assert.equal(await next.locator('.study').count(), 3);
+  await next.locator('.study').filter({ hasText: '(1)' }).getByText('Smazat studii').click();
+  await next.waitForFunction(() => document.querySelectorAll('.study').length === 2);
+  await next.addInitScript(() => {
+    if (!location.search.includes('mode=')) return;
+    window.storageCalls = 0;
+    for (const [object, method] of [[IDBFactory.prototype, 'open'], [Storage.prototype, 'setItem'], [Storage.prototype, 'removeItem']]) {
+      object[method] = () => { window.storageCalls++; throw new Error('Unexpected storage access'); };
+    }
+  });
+  const isolated = async () => {
+    assert.equal(await next.evaluate(() => window.storageCalls), 0);
+    assert.ok(await next.locator('#clear').isHidden());
+  };
+  await next.click('#temporary');
+  await next.waitForURL('**/?mode=temp');
+  await ready(next);
+  assert.equal(await next.locator('.study').count(), 0);
+  await upload(next, sample('series.zip', zip(multi)));
+  await position(next, '1 / 2');
+  await next.click('#next');
+  await position(next, '2 / 2');
+  await upload(next, slices);
+  assert.equal(await next.locator('.study').count(), 2);
+  await isolated();
+  await next.reload();
+  await ready(next);
+  assert.equal(await next.locator('.study').count(), 0);
+  await isolated();
+  await next.click('#temporary');
+  await next.waitForURL(origin + '/');
+  await ready(next);
+  assert.deepEqual(await inspect(next), before);
+  assert.equal(await next.locator('#demo').count(), 0);
+  await next.goto(origin + '/?mode=demo');
+  await ready(next);
+  await isolated();
+  assert.equal(await next.locator('.study, #demo, .portrait').count(), 0);
+  assert.match(await next.textContent('#mode-note'), /Jen teď/);
+  await upload(next, slices);
+  await position(next, '1 / 3');
+  await next.click('#mpr');
+  await next.locator('#panels canvas').first().waitFor();
+  await next.click('#close-planes');
+  await next.click('#show3');
+  await next.locator('#cube3 polygon').first().waitFor();
+  await next.selectOption('#direction3','4');
+  await next.waitForFunction(()=>document.querySelector('#cube3 text')?.textContent==='Hlava');
+  await next.click('#cube3 polygon');
+  await next.uncheck('#orient3');
+  assert.ok(await next.isHidden('#cube3'));
+  await next.check('#orient3');
+  await next.selectOption('#direction3','2');
+  await next.waitForFunction(()=>document.querySelector('#cube3 text')?.textContent==='Zepředu');
+  assert.ok(await next.locator('#map3').evaluate(c=>c.getContext('2d').getImageData(0,0,255,1).data[3]===255));
+  await next.focus('#x1');
+  await next.keyboard.press('Home');
+  await next.focus('#threshold');
+  await next.keyboard.press('End');
+  await next.waitForFunction(()=>document.querySelector('#level3').textContent==='254');
+  await next.waitForFunction(()=>document.querySelector('#volume-info').textContent.includes('Zůstává poslední'));
+  assert.ok(await next.isVisible('#projection'));
+  assert.equal(await next.textContent('#hint3'),'Spíš prázdné');
+  await next.click('#reset3');
+  assert.ok(await next.getByText('3D je ve vývoji.', { exact:false }).isVisible());
+  await next.selectOption('#mode3', 'surface');
+  await next.waitForFunction(() => document.querySelector('#volume-info').textContent.startsWith('Povrch'));
+  assert.ok(await next.isVisible('#risk3'));
+  assert.match(await next.textContent('#hint3'),/Sestaveno/);
+  await next.selectOption('#mode3','volume');
+  await next.waitForFunction(()=>document.querySelector('#hint3').textContent==='Hustší struktury' ||
+    /útržky|Přechod|prázdné/.test(document.querySelector('#hint3').textContent));
+  assert.ok(await next.isHidden('#risk3'));
+  assert.ok(await next.locator('#save3').isHidden());
+  await next.click('#close-volume');
+  await isolated();
+  await next.click('#temporary');
+  await next.waitForURL(origin + '/');
+  await ready(next);
+  assert.deepEqual(await inspect(next), before);
+  const rollback = await visit(0);
+  assert.deepEqual(await inspect(rollback), before);
+  assert.equal(await rollback.evaluate(() => localStorage.getItem('dicom-view-1')), view);
+  await rollback.click('#clear');
+  await rollback.waitForFunction(() => !document.querySelector('.study'));
+  const empty = await visit(1);
+  assert.equal(await empty.locator('.study').count(), 0);
+  await empty.click('#open-help');
+  await empty.locator('#help summary').filter({ hasText:'Kdy funguje 3D' }).click();
+  assert.ok(await empty.getByText('Vlastní 3D rekonstrukce jsou ve vývoji.').isVisible());
+  await empty.click('#close-help');
+  const support = empty.locator('footer.support a');
+  assert.equal(await support.getAttribute('href'), 'https://buymeacoffee.com/jelenabraum');
+  assert.equal(await support.getAttribute('rel'), 'noopener noreferrer');
+  assert.equal(await support.getAttribute('target'), '_blank');
+  const pairs = ['ybr','ybr420'].map(example);
+  await upload(empty, sample('jpeg.zip', zip(await jpegFile({
+    color: 'YBR_FULL_422', streams: pairs.map(p=>p[0]), table: false,
+  }))));
+  async function checkJpeg() {
+    for (const [i,[,expected]] of pairs.entries()) {
+      if (i) await empty.click('#next');
+      await position(empty, (i+1)+' / 2');
+      const rgb = await empty.locator('#canvas').evaluate(canvas =>
+        Array.from(canvas.getContext('2d').getImageData(0,0,8,8).data).filter((_,j)=>j%4!==3));
+      assert.ok(rgb.every((value,k)=>Math.abs(value-expected[k])<=3));
+    }
+  }
+  await checkJpeg();
+  const older = await visit(0);
+  await ready(older);
+  assert.equal(await older.locator('.study').count(),0);
+  await older.close();
+  build = builds[1];
+  await empty.bringToFront();
+  await empty.reload();
+  await ready(empty);
+  await checkJpeg();
+  await empty.click('#clear');
+  await empty.waitForFunction(() => !document.querySelector('.study'));
+  await empty.click('#temporary');
+  await empty.waitForURL('**/?mode=temp');
+  await ready(empty);
+  await upload(empty, sample('gray.dcm', await jpegFile({ color:'MONOCHROME1' })));
+  await position(empty, '1 / 1');
+  assert.ok(await empty.locator('#canvas').evaluate(c => {
+    const data = c.getContext('2d').getImageData(0,0,8,8).data;
+    return data[0] > data[252];
+  }));
+  await empty.click('#temporary');
+  await empty.waitForURL(origin + '/');
+  await ready(empty);
+  assert.equal(await empty.locator('.study').count(), 0);
+  await empty.addInitScript(() => Object.defineProperty(window, 'indexedDB', { get() { throw new Error('Blocked'); } }));
+  await empty.reload();
+  await ready(empty);
+  assert.match(await empty.locator('#codes').inputValue(), /STORAGE/);
+  assert.deepEqual(issues, []);
+}
+
+const browsers = {
+  chrome: [chromium, { channel: 'chrome' }],
+  edge: [chromium, { channel: 'msedge' }],
+  firefox: [firefox, {}], webkit: [webkit, {}],
+  mobile: [chromium, { channel: 'chrome' }, { isMobile: true, hasTouch: true, viewport: { width: 384, height: 854 } }],
+};
+try {
+  for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(browsers)) {
+    const [engine, options, device] = browsers[name];
+    const browser = await engine.launchPersistentContext('', { ...options, ...device, headless: true });
+    try {
+      await check(browser);
+      console.log(name, 'OK');
+    } finally { await browser.close(); }
+  }
+} finally { server.close(); }

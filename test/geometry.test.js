@@ -44,3 +44,18 @@ test('rejects gaps, duplicates, tilt, mixed phases, mismatches and oversized vol
   assert.throws(() => geometry(phantom(), 0), /limit/);
   assert.throws(() => geometry(phantom().slice(1)), /tři/);
 });
+
+test('reversed and oblique patient axes keep left and right distinct', () => {
+  for (const angle of [0, Math.PI/9]) {
+    const items = phantom();
+    const c = Math.cos(angle), s = Math.sin(angle);
+    for (const {image:{spatial}} of items) {
+      spatial.orientation = [-c,-s,0,-s,c,0];
+    }
+    const grid = geometry(items);
+    assert.equal(grid.oblique, angle !== 0);
+    assert.deepEqual(grid.axes.map(a=>a.step), [-1,4,8]);
+    const data = Uint8Array.from({length:24},(_,i)=>i);
+    assert.deepEqual([...plane(data, grid, [0,0,0], [0,1,2])], [3,2,1,0,7,6,5,4]);
+  }
+});

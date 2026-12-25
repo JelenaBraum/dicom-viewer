@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.0] - 2026-12-25
+
+### Added
+
+- Open files and ZIP archives in a temporary session without saving studies in the browser.
+- View 8-bit grayscale and colour JPEG Baseline images inside DICOM files, including multiframe images.
+- Navigate 3D views with a clickable orientation cube and six preset directions.
+- Review skipped files and copy technical error codes to help troubleshoot imports.
+
+### Changed
+
+- Adjust 3D intensity on a wider slider with hints about density and surface complexity. If reconstruction fails, the last successful view stays visible with its original threshold.
+- Show frame counts during import and explain the limitations of 3D reconstructions in the viewer.
+
+### Fixed
+
+- Preserve stored images when another file has the same identifier but different content.
+- Clear stale frame numbers when switching series.
+
 ## [0.13.2] - 2026-12-24
 
 ### Added

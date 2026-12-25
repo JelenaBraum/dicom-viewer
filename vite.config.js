@@ -4,7 +4,15 @@ import { readFile } from 'node:fs/promises';
 export default defineConfig(({ mode }) => ({
   base: './',
   publicDir: false,
-  plugins: mode === 'pages' ? [{
+  worker: { format: 'es' },
+
+  plugins: [{
+    name: 'third-party-notices',
+    async generateBundle() {
+      const source = await readFile(new URL('./THIRD_PARTY.txt', import.meta.url));
+      this.emitFile({ type: 'asset', fileName: 'assets/THIRD_PARTY.txt', source });
+    },
+  }, ...(mode === 'pages' ? [{
     name: 'pages-local-import-only',
     transformIndexHtml(html) {
       return html.replace("connect-src 'self'", "connect-src 'none'");
@@ -16,7 +24,7 @@ export default defineConfig(({ mode }) => ({
         this.emitFile({ type: 'asset', fileName, source: await readFile(new URL(`./scripts/${fileName}`, import.meta.url)) });
       }
     },
-  }],
+  }])],
   build: {
     modulePreload: mode === 'pages' ? false : {},
     sourcemap: false,

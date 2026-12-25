@@ -4,20 +4,37 @@
 
 Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM bez instalace a registrace. Přímo na stránce najdete **Nápovědu**. Aplikace slouží k orientačnímu prohlížení, není určena k diagnostice.
 
-**Použijte vlastní zařízení.** Import uloží místní kopie včetně osobních údajů. I po zavření stránky je může otevřít každý se stejným profilem prohlížeče.
+**Použijte vlastní zařízení.** V běžném režimu import uloží místní kopie včetně osobních údajů. I po zavření stránky je může otevřít každý se stejným profilem prohlížeče.
 
-1. Otevřete odkaz výše, zvolte **Uložení při importu** a klikněte na **Vybrat soubory** nebo **Vybrat složku**.
+1. Otevřete odkaz výše, v nabídce **Komprese** vyberte způsob uložení a klikněte na **Přidat snímky** nebo **Vybrat složku**.
 2. Složku včetně podsložek můžete také přetáhnout přímo do stránky. Vlastní server nepotřebujete. Vyberte jeden nebo více souborů DICOM ze svého zařízení. Můžete vybrat i soubor ZIP. Pokud máte katalog DICOMDIR, přidejte celou složku včetně odkazovaných souborů.
-3. Import běží na pozadí. Tlačítkem **Zastavit** ho přerušíte po aktuálním souboru. Už uložené snímky zůstanou dostupné. Když stejnou složku vyberete znovu, prohlížeč přeskočí soubory se stejným identifikátorem.
+3. Import běží na pozadí. Tlačítkem **Zastavit** ho přerušíte po aktuálním souboru. Už uložené snímky zůstanou dostupné. Počet snímků zahrnuje jednotlivé obrazy ve vícesnímkových souborech. Zprávy, katalogy a nepodporované podklady SBI se do něj nepočítají. Jde o výsledek indexování, úplné dekódování probíhá při prohlížení.
 4. První série se otevře automaticky. Další vyberete v seznamu **Studie**. Kolečkem nad obrazem nebo šipkami procházejte snímky, podle potřeby upravte jas, kontrast nebo zvětšení.
 
-Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. Uloží je do místního úložiště (IndexedDB). Pro odstranění kopií zavřete ostatní karty s aplikací, v poslední klikněte na **Smazat vše** a potvrďte. Originály na disku zůstanou beze změny.
+Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. V běžném režimu je uloží do místního úložiště (IndexedDB). Pro odstranění kopií zavřete ostatní karty s aplikací, v poslední klikněte na **Smazat vše** a potvrďte. Originály na disku zůstanou beze změny.
 
 Pokud vám prohlížeč pomohl, můžete [podpořit jeho další vývoj](https://buymeacoffee.com/jelenabraum). Příspěvek je dobrovolný a nemá vliv na používání aplikace.
 
-Snímek posunete tažením myší nebo prstem. Posuvníkem **Zvětšení** přiblížíte oblast uprostřed obrazu. Tlačítko **Přizpůsobit** vrátí celý snímek do středu a upraví jeho velikost podle okna.
+### Dočasné prohlížení
+
+- [Jen teď](https://jelenabraum.github.io/dicom-viewer/?mode=temp) umožňuje prohlížení bez zápisu studií do databáze. Pro přímé otevření bez načtení uložených studií použijte tento odkaz.
+- Při importu se zpracovává vždy jeden soubor. Dočasný režim si ponechá odkazy na vybrané soubory a položky ZIP rozbaluje podle potřeby. Listování archivem proto může být pomalejší. Obnovením stránky se dočasná série zavře. Návrat do běžného režimu znovu načte uložené studie. Ostatní karty se nemění. Nejde o záruku bezpečného vymazání dat ze zařízení.
+
+### JPEG Baseline
+
+Podporované jsou 8bitové snímky bez znaménka (MONOCHROME1/2, RGB, YBR_FULL a YBR_FULL_422), včetně vícesnímkových souborů a snímků rozdělených na více fragmentů. Import prověří strukturu každého snímku. První snímek dekóduje hned, ostatní při listování. Chyba uvnitř dat se tak může projevit až při zobrazení. Samostatné soubory JPG nelze otevřít.
+
+Jeden snímek musí mít jeden sekvenční průchod a nejvýše 32 MiB komprimovaných dat. Limit je 65 536 fragmentů na soubor, 524 288 bloků 8 × 8 na snímek a 224 MiB pro alokace sledované dekodérem. Zpracování JPEG v pracovním vlákně má časový limit 30 sekund. Starší verze tyto série nezobrazí. Originály si ponechte.
+
+### Když se něco nenačte
+
+V části **Studie** otevřete **Podrobnosti importu**. Najdete tam důvody přeskočení souborů a doporučený postup. **Kopírovat kódy** přenese do schránky jen verzi aplikace, kódy potíží a případně rozpoznané kódování. Pokud prohlížeč kopírování nepovolí, označený text zkopírujte ručně. Aplikace sama žádné hlášení neposílá.
+
+Při stejném identifikátoru prohlížeč porovná obsah celých souborů včetně hlaviček. Odlišné kódování může vyvolat konflikt i při stejných pixelech. Původní kopie zůstane uložená. Pokud ji mezitím přidala jiná karta, obnovte stránku a zkontrolujte studii. Při hlášení potíží neposílejte soubory ani snímky obrazovky.
 
 ### Ovládání obrazu
+
+Snímek posunete tažením myší nebo prstem. Posuvníkem **Zvětšení** přiblížíte oblast uprostřed obrazu. Tlačítko **Přizpůsobit** vrátí celý snímek do středu a upraví jeho velikost podle okna.
 
 - **Jas** a **Kontrast** upravíte posuvníky, zadáním středu a šířky okna nebo tažením pravým tlačítkem myši. Svislý pohyb mění střed, vodorovný šířku. Menší šířka znamená větší kontrast.
 - **Původní** použije okno uložené v souboru, případně výchozí rozsah snímku. **Automaticky** nastaví okno podle aktuálního řezu a omezí vliv krajních hodnot. U vhodných CT jsou dostupné také orientační předvolby pro kosti, plíce, mozek, měkké tkáně a cévy. Ruční nastavení zůstává při listování stejné.
@@ -26,6 +43,8 @@ Snímek posunete tažením myší nebo prstem. Posuvníkem **Zvětšení** přib
 - Klávesy ← a → přepínají snímky. F přepíná celou obrazovku, I inverzi a L lupu. R obnoví okno a 0 přizpůsobí obraz.
 
 ### 3D zobrazení CT a MR
+
+**Vlastní 3D rekonstrukce jsou ve vývoji.** V modelu mohou chybět jemné detaily, sousední struktury mohou splynout a po změně prahu může zůstat zobrazený poslední úspěšný náhled. V takovém případě se nad modelem objeví zpráva s původním prahem. Výsledek porovnejte s původními řezy ve 2D. Rekonstrukce není určena k diagnostice.
 
 V pravidelné sérii samostatných řezů vyberte **3D**. Tažením nebo šipkami na plátně otáčíte objemem, kolečkem měníte zvětšení. Práh potlačí slabší intenzity, krytí určuje průhlednost. Pro CT se známou škálou HU používá náhled rozsah −1000 až 1500 HU. U MR a ostatních sérií vychází z okna jasu a kontrastu při otevření. Pokud je vidět příliš málo, snižte práh nebo ve 2D změňte okno. Práh je hodnota náhledu od 0 do 254.
 
@@ -71,7 +90,7 @@ Rozbalte **Výkon a úložiště** nad seznamem studií. Prohlížeč si zapamat
 
 Limit se týká uložených rozbalených pixelů, nikoli celkové spotřeby paměti. Při změně série nebo profilu se mezipaměť vyprázdní. Panel ukazuje také součet velikostí místních kopií bez indexu a režie databáze.
 
-U studie zvolte požadovaný režim a **Změnit kompresi**. Prohlížeč obnoví a porovná obsah každého souboru před nahrazením místní kopie. Při přerušení zůstanou hotové převody uložené. Větší soubory mohou při převodu dočasně vyžadovat více místa a paměti. DICOM RLE už je komprimovaný a ukládá se beze změny.
+U studie zvolte požadovaný režim a **Změnit kompresi**. Prohlížeč obnoví a porovná obsah každého souboru před nahrazením místní kopie. Při přerušení zůstanou hotové převody uložené. Větší soubory mohou při převodu dočasně vyžadovat více místa a paměti. Soubory DICOM s RLE a JPEG Baseline se ukládají beze změny.
 
 ### Archivy a katalogy
 
@@ -87,7 +106,7 @@ Experimentální dekodér čte pouze kanál 4 ze šestikanálové varianty 6.1 s
 ### Omezení webové verze
 
 - K načtení stránky potřebujete internet. Snímky vybíráte ze zařízení. Web neumí načíst soukromý balíček ze serveru.
-- Prohlížeč zobrazí nekomprimované černobílé snímky DICOM s 8 nebo 16 bity na vzorek (Implicit VR Little Endian a Explicit VR Little Endian i Big Endian, u 8bitového Big Endian pouze OB). Umí také nekomprimované 8bitové RGB s prokládanými i oddělenými kanály. Zobrazí nekomprimované 8bitové YBR_FULL a YBR_FULL_422 s prokládanými kanály (u 4:2:2 se sudým počtem sloupců). Podporuje také DICOM RLE Lossless pro 8bitové a 16bitové černobílé obrazy a 8bitové planární RGB (jeden fragment na snímek). JPEG, JPEG-LS a JPEG 2000 zatím nepodporuje. Komprese při ukládání v prohlížeči je samostatná volba.
+- Prohlížeč zobrazí nekomprimované černobílé snímky DICOM s 8 nebo 16 bity na vzorek (Implicit VR Little Endian a Explicit VR Little Endian i Big Endian, u 8bitového Big Endian pouze OB). Umí také nekomprimované 8bitové RGB s prokládanými i oddělenými kanály. Zobrazí nekomprimované 8bitové YBR_FULL a YBR_FULL_422 s prokládanými kanály (u 4:2:2 se sudým počtem sloupců). Podporuje také DICOM RLE Lossless pro 8bitové a 16bitové černobílé obrazy a 8bitové planární RGB (jeden fragment na snímek). Podporuje také JPEG Baseline uvnitř DICOM. JPEG Extended, JPEG Lossless, JPEG-LS a JPEG 2000 zatím nepodporuje. Komprese při ukládání v prohlížeči je samostatná volba.
 - U strukturovaných zpráv o dávce rentgenového záření (X-Ray Radiation Dose SR) zobrazí strom položek včetně číselných hodnot a jednotek. Jde o základní textový náhled.
 - Při prvním importu prohlížeč uloží místní kopie souborů a index. Snímky seskupí podle studie, série, modality a typu obrazu. Při dalším otevření načte index a při procházení čte jednotlivé snímky podle výkonnostního profilu. Na disku potřebujete místo pro uložené kopie i index.
 - Při importu platí limit 256 MiB na jednotlivý soubor DICOM a 16 777 216 pixelů na jeden obraz. Celá složka může být větší.
@@ -105,6 +124,12 @@ npm run dev
 ```
 
 Adresu aplikace zobrazí terminál. Produkční sestavení vytvoříte příkazem `npm run build`. Testy spustíte pomocí `npm test`.
+
+### Zkouška aktualizace a návratu
+
+Pro test `node test/upgrade.js` připravte v samostatné pracovní kopii tag `v0.13.1` pomocí `npm ci` a `npm run build -- --mode pages`. Zkopírujte obsah jeho `dist` do `build/baseline-0131` v aktuální pracovní kopii. Nové sestavení vytvořte příkazem `node scripts/build-preview.js`. Pro kontrolu produkčního sestavení vytvořte `dist` příkazem `npm run build -- --mode pages` a pro běh testu nastavte proměnnou prostředí `TEST_PRODUCTION=1`. Použijte pouze vlastní zkontrolovaná sestavení bez dat.
+
+Test vyžaduje dostupný modul `playwright-core` (např. přes `NODE_PATH`), nainstalovaný Chrome a Edge a odpovídající prohlížeče Playwright Firefox a WebKit. Lze zadat výběr, například `node test/upgrade.js chrome firefox`. Volba `mobile` emuluje telefon v Chromu. Test spustí obě verze na stejné místní adrese v izolovaném profilu a používá výhradně umělé soubory.
 
 ## Nasazení na GitHub Pages
 
