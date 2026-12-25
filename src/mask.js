@@ -1,3 +1,5 @@
+import { pack, unpack } from './layers.js';
+
 // The volume is in patient-axis order. Map each source pixel through the
 // signed axis permutation, never through an instance number or screen size.
 export function createMask(grid, data) {
@@ -29,11 +31,28 @@ export function createMask(grid, data) {
   function swap(from, to) {
     const last = from.pop();
     if (!last) return;
-    to.push({item:last.item, pixels:slice(last.item,last.pixels)});
+    if (last.volume) {
+      to.push({item:last.item,volume:pack(data)});
+      data=unpack(last.volume,data.length);
+    } else to.push({item:last.item, pixels:slice(last.item,last.pixels)});
     return last.item;
   }
   return {
-    w,h,slices,undo,redo,
+    w,h,slices,undo,redo,grid,size,
+    get data() { return data; },
+    index(item,x,y) { return slices.get(item)+x*step[0]+y*step[1]; },
+    applySlice(item,pixels) {
+      undo.push({item,pixels:slice(item,pixels)});
+      if (undo.length>limit) undo.shift();
+      redo.length=0;
+    },
+    applySplit(item,result) {
+      const previous=undo.findIndex(entry=>entry.volume);
+      if (previous>=0) undo.splice(0,previous+1);
+      undo.push({item,volume:pack(data)});
+      redo.length=0;
+      data=result;
+    },
     matches: other => other.sorted.length === slices.size && other.sorted.every(item => slices.has(item)),
     sample(dims) {
       if (size.every((n,i) => n===dims[i])) return data.slice();
@@ -48,7 +67,7 @@ export function createMask(grid, data) {
       return result;
     },
     slice, back:()=>swap(undo,redo), forward:()=>swap(redo,undo),
-    stroke(item, radius, value) {
+    stroke(item, radius, value, active=255) {
       if (!slices.has(item)) return;
       const before = slice(item);
       let last, changed = false;
@@ -61,7 +80,7 @@ export function createMask(grid, data) {
             for (let i=Math.max(0,cx-radius); i<=Math.min(w-1,cx+radius); i++) {
               if ((i-cx)**2+(j-cy)**2>radius**2) continue;
               const p=slices.get(item)+j*step[1]+i*step[0];
-              if (data[p]===value) continue;
+              if (data[p]===value || (data[p] && data[p]!==active)) continue;
               if (!changed) {
                 undo.push({item,pixels:before});
                 if (undo.length>limit) undo.shift();

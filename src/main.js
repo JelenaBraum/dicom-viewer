@@ -353,7 +353,7 @@ async function drawCurrent(version) {
     renderDicom($('canvas'), displayed.image, tones.settings());
     $('position').textContent = (index + 1) + ' / ' + frameCount;
     viewport.layout();
-    editor.show(item);
+    editor.show(item,current,displayed.image);
     scheduleFrame();
   } catch {
     if (version !== drawVersion || !current) return;
@@ -518,12 +518,13 @@ async function add(files, mode, choice = compression.value) {
         } catch { issues.add('UNVERIFIED'); }
       } else if (image) {
         const key = mode === 'restore' ? record.key : image.id;
+        const generation = mode === 'restore' ? record.generation : crypto.getRandomValues(new Uint32Array(4)).join('-');
         if (!temporary && mode !== 'package' && needsIndex) {
           try {
             const save = mode === 'restore' ? replaceFile : saveFile;
             // Older viewers interpret all version 2 fragments as RLE. Force
             // them to recheck the original JPEG syntax and skip it safely.
-            await save({ key, file: packed ?? file, image, indexVersion: image.jpeg ? 3 : 2 });
+            await save({ key, generation, file: packed ?? file, image, indexVersion: image.jpeg ? 3 : 2 });
           } catch (error) {
             if (error?.name === 'ConstraintError') {
               issues.add('UNVERIFIED');
@@ -540,7 +541,7 @@ async function add(files, mode, choice = compression.value) {
         }
         const size = mode === 'restore' ? record.size : (packed ?? file).size;
         const persisted = !temporary && mode !== 'package';
-        const item = { key, size, image, persisted, file: persisted ? null : record.archive ?? file,
+        const item = { key, generation, draftId:mode==='restore'?record.draftId:undefined, size, image, persisted, file: persisted ? null : record.archive ?? file,
           entry: temporary ? record.zipEntry : undefined };
         items.push(item);
         keys.set(key, item);

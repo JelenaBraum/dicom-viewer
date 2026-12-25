@@ -23,8 +23,8 @@ export async function loadFiles() {
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) return;
-      const { key, image, indexVersion, file } = cursor.value;
-      records.push({ key, image, indexVersion, size: file.size });
+      const { key, image, indexVersion, file, draft, generation } = cursor.value;
+      records.push({ key, image, indexVersion, generation, draftId:draft?.id, size: file.size });
       cursor.continue();
     };
   });
@@ -40,11 +40,35 @@ export const loadFile = async key => (await loadRecord(key)).file;
 export const saveFile = record => transaction('readwrite', store => store.add(record));
 // A conversion must never bring back a study deleted in another tab.
 export const replaceFile = record => transaction('readwrite', store => {
-  const request = store.getKey(record.key);
+  const request = store.get(record.key);
   request.onsuccess = () => {
     if (request.result === undefined) store.transaction.abort();
-    else store.put(record);
+    else store.put({ ...record, draft:request.result.draft, generation:request.result.generation });
   };
 });
 export const deleteFiles = keys => transaction('readwrite', store => keys.forEach(key => store.delete(key)));
 export const clearFiles = () => transaction('readwrite', store => store.clear());
+
+// Attach one packed draft to the first physical slice. Study deletion then
+// removes it atomically, including in older versions of the viewer.
+export async function writeDraft(anchor, draft) {
+  const expected=anchor.draftId;
+  const before=await loadRecord(anchor.key);
+  const copy=new Blob([await before.file.arrayBuffer()],{type:before.file.type});
+  await transaction('readwrite',store=>{
+    const request=store.get(anchor.key);
+    request.onsuccess=()=>{
+      const record=request.result;
+      if (!record || record.draft?.id!==expected || record.generation!==anchor.generation ||
+          record.file.size!==before.file.size || JSON.stringify(record.image)!==JSON.stringify(before.image)) {
+        store.transaction.abort();
+        return;
+      }
+      record.file=copy;
+      if (draft) record.draft=draft;
+      else delete record.draft;
+      store.put(record);
+    };
+  });
+  anchor.draftId=draft?.id;
+}

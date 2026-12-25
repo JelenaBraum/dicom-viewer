@@ -15,11 +15,14 @@ Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. V 
 
 Pokud vám prohlížeč pomohl, můžete [podpořit jeho další vývoj](https://buymeacoffee.com/jelenabraum). Příspěvek je dobrovolný a nemá vliv na používání aplikace.
 
-### Vývojový náhled 0.19
+### Vývojový náhled 0.20
 
 Na [testovacím webu](https://jelenalab.github.io/dicom-viewer/) používejte jen umělá data. **Co je nového?** u čísla verze otevře místní přehled posledního stabilního vydání.
 
-- **3D → Povrch → Vytvořit masku** přenese výběr před vyhlazením do původních řezů pravidelné CT nebo MR série v plném rozlišení (mimo SBI). U MR je práh relativní k obrazovému oknu. Štětec a guma upravují jeden řez, historie pojme až 40 tahů podle velikosti řezu. **Objem** promítá růžovou masku i přes zakryté části. Zmenšený náhled může vynechat jemné úpravy. Jediná maska v kartě se po obnovení stránky ztratí, neukládá se s pohledem.
+- **3D → Povrch → Vytvořit masku** přenese výběr před vyhlazením do původních řezů pravidelné CT nebo MR série v plném rozlišení (mimo SBI). U MR je práh relativní k obrazovému oknu. Štětec a guma upravují jeden řez, historie pojme až 40 tahů podle velikosti řezu. **Objem** promítá aktivní vrstvu růžově i přes zakryté části. Zmenšený náhled může vynechat jemné úpravy.
+- **Rozdělit** používá dva body na jednom řezu. Výběr se šíří v celé masce po šesti sousedech, bez vážení fyzické rozteče. Druhá část přejde do volné vrstvy. Zkontrolujte výsledek po řezech, hlavně u silných řezů. Vrátit lze poslední rozdělení. Tři vrstvy se nepřekrývají.
+- **Nová maska MR → Popředí a pozadí** vybere na jednom řezu propojené body s intenzitou bližší prvnímu vzorku než druhému. Nahradí aktivní vrstvu na tomto řezu. Ve 3D porovnejte povrch aktivní vrstvy bez vyhlazení a po dvou průchodech. Vyhlazení nepřepisuje vrstvy.
+- **Uložit masku** uloží jednu kopii tří vrstev na sérii v místním profilu bez historie. Po úpravě uložení opakujte. **Načíst masku** ověří shodu série. **Smazat uloženou masku** ponechá otevřenou pracovní kopii a snímky. Smazání studie smaže i její masku. Při obnovení stránky se neuložené změny ztratí, stejně jako při zavření karty. V režimu Jen teď a u balíčku jsou úpravy dočasné.
 - **Otevřít vyšetření** umožní vybrat soubory nebo složku. Na sdíleném počítači zvolte před výběrem **Jen teď**. Kompresi najdete v nabídce **Výkon a úložiště**.
 - **Skrýt studie** uvolní místo pro obraz. Seznam vrátíte tlačítkem **Zobrazit studie**. Klávesou Tab se dostanete i k odkazu **Přejít na snímek**.
 - Vyhledejte název studie, série nebo typ vyšetření i bez diakritiky. **Zobrazit vše** zruší hledání i skrytí technických sérií. Filtr nemění rozsah mazání. Smaže se celá vybraná studie včetně skrytých sérií.

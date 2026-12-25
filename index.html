@@ -34,8 +34,11 @@
       <p>Rekonstrukce může vynechat jemné detaily. Zobrazení spektrálních dat SBI je experimentální. Pokud jsou dostupné běžné řezy CT, začněte jimi.</p></details>
     <details><summary>Jak upravím vlastní masku?</summary>
       <p>V 3D zvolte <b>Povrch</b>. Nastavte práh a ořez, případně klikněte na souvislou část. Po dopočítání v plném rozlišení zvolte <b>Vytvořit masku</b>. Převezme se výběr před vyhlazením. U MR závisí práh na nastavení obrazového okna.</p>
-      <p>Ve 2D kreslete štětcem nebo gumou na aktuálním řezu. Poloměr 0 upravuje jednotlivé pixely. Posun vrátí tažení obrazu. Vrátit a Zopakovat přejdou na upravený řez. Ve 3D v režimu Objem růžová projekce ukáže masku i přes zakryté části. Jemné změny kontrolujte v původních řezech.</p>
-      <p>V kartě je jedna pracovní maska. Obnovením nebo zavřením stránky ji ztratíte. Uložený pohled ji neobsahuje. Původní snímky zůstávají beze změny.</p>
+      <p>Ve 2D kreslete štětcem nebo gumou na aktuálním řezu. Poloměr 0 upravuje jednotlivé pixely. Posun vrátí tažení obrazu. Vrátit a Zopakovat přejdou na upravený řez. Ve 3D v režimu Objem růžová projekce ukáže aktivní vrstvu i přes zakryté části. Jemné změny kontrolujte v původních řezech.</p>
+      <p>Každý bod patří nejvýše jedné ze tří vrstev. Vyberte vrstvu a zvolte <b>Rozdělit</b>. Klikněte do obou částí téže vrstvy na jednom řezu. Druhá část přejde do volné vrstvy podle vzdálenosti po sousedních bodech v celém objemu. Hranice je odhad. Zkontrolujte ji i v dalších řezech, případně zvolte Vrátit.</p>
+      <p>U MR můžete začít tlačítkem <b>Nová maska MR</b>. Zvolte <b>Popředí a pozadí</b> a klikněte nejprve dovnitř oblasti a potom na okolí. Souvislé body s intenzitou bližší prvnímu vzorku nahradí aktivní vrstvu jen na tomto řezu.</p>
+      <p>V nabídce 3D přepínejte mezi původní a vyhlazenou maskou. Oba povrchy vycházejí z aktivní vrstvy včetně ručních úprav. Vyhlazení může skrýt tenké části. Data masky zůstávají stejná.</p>
+      <p><b>Uložit masku</b> uloží kopii všech vrstev v prohlížeči k této sérii bez historie tahů. Na sdíleném zařízení ji může otevřít každý se stejným profilem. Po dalších úpravách ji uložte znovu. <b>Zavřít masku</b> zahodí pracovní kopii. <b>Smazat uloženou masku</b> odstraní jen uloženou kopii. Smazáním studie odstraníte i její masky. V režimu Jen teď a v soukromém balíčku se maska neukládá.</p>
     </details>
     <details><summary>Proč se část souborů nezobrazila?</summary>
       <p>V části <b>Podrobnosti importu</b> najdete příčinu i kódy pro hlášení chyby.</p>
@@ -102,14 +105,25 @@
   <button id="screen" title="Celá obrazovka (F)">Celá obrazovka</button>
   <button id="more" aria-controls="extras" aria-expanded="false">Nástroje ▾</button>
 </div>
+<div class="tools" id="drafts">
+  <button id="start-mr" hidden>Nová maska MR</button>
+  <button id="save-mask" hidden>Uložit masku</button>
+  <button id="load-mask" hidden>Načíst masku</button>
+  <button id="delete-mask" hidden>Smazat uloženou masku</button>
+  <small id="draft-note" role="status"></small>
+</div>
 <div id="editor" class="tools" hidden role="group" aria-label="Úpravy masky">
-  <label><input id="see-mask" type="checkbox" checked> Maska · jen v této kartě</label>
+  <label><input id="see-mask" type="checkbox" checked> Maska</label>
+  <select id="active-layer" aria-label="Aktivní vrstva"><option value="255">1 · Růžová</option><option value="2">2 · Tyrkysová</option><option value="3">3 · Žlutá</option></select>
+  <button id="split-mask" aria-pressed="false">Rozdělit</button>
+  <button id="mr-seeds" hidden aria-pressed="false">Popředí a pozadí</button>
   <button id="move-mask" aria-pressed="true">Posun</button>
   <button id="brush" aria-pressed="false">Štětec</button>
   <button id="erase" aria-pressed="false">Guma</button>
   <label>Poloměr <input id="radius" type="range" min="0" max="30" value="4"><output id="radius-value">4</output> px</label>
   <button id="undo">Vrátit</button><button id="redo">Zopakovat</button>
-  <button id="drop-mask">Zahodit masku</button>
+  <button id="drop-mask">Zavřít masku</button>
+  <small id="edit-note" role="status"></small>
 </div>
 <div class="tools tones">
   <label for="preset" class="sr-only">Obrazové okno</label>
@@ -154,11 +168,11 @@
     </fieldset>
     <fieldset id="volume-controls" disabled>
       <div class="tools"><select id="palette" aria-label="Barva"><option value="ivory">Slonová kost</option><option value="ice">Ledová modř</option><option value="copper">Měď</option><option value="gray">Šedá</option></select><button id="reset3">Výchozí</button></div>
-      <div class="tools model-mode"><select id="mode3" aria-label="Zobrazení"><option value="volume">Objem</option><option value="surface">Povrch</option></select><button id="bone3">Kosti CT</button></div>
+      <div class="tools model-mode"><select id="mode3" aria-label="Zobrazení"><option value="volume">Objem</option><option value="surface">Povrch</option><option value="raw-mask" disabled>Maska · původní</option><option value="smooth-mask" disabled>Maska · vyhlazená</option></select><button id="bone3">Kosti CT</button></div>
       <div class="tools"><label for="orient3"><input type="checkbox" id="orient3" checked> Orientace</label>
         <select id="direction3" aria-label="Pohled na pacienta"><option value="">Natočit…</option></select>
       </div>
-      <div hidden><input type="checkbox" id="overlay3"> <label for="overlay3">Promítnout masku i přes zakryté části</label></div>
+      <div hidden><input type="checkbox" id="overlay3"> <label for="overlay3">Promítnout aktivní vrstvu i přes zakryté části</label></div>
       <div id="surface-options" hidden>
         <label>Horní mez<input id="upper3" type="range" min="1" max="255" value="255"><output></output></label>
         <label>Vyhlazení<input id="smooth3" type="range" min="0" max="3" value="1"><output></output></label>

@@ -11,7 +11,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
-- Create a temporary full-resolution mask from a 3D surface selection, edit individual slices with brush, eraser and undo/redo, and inspect its projection in volume mode.
+- Split touching regions into up to three layers, select MR foreground from two samples, compare original and smoothed surfaces, and save, reopen or delete local drafts independently.
+- Create a full-resolution mask from a 3D surface selection, edit individual slices with brush, eraser and undo/redo, and inspect its projection in volume mode.
 - Browse series with on-demand thumbnails, Czech descriptions, original labels, phase counts, possible gap warnings and reversible filters.
 - Return to the last viewed frame when switching series in a tab. Play multiframe images with pause, speed controls and an explicit fallback when timing is unavailable.
 - Read a Czech summary of the latest stable version from the viewer without an external request.
@@ -156,7 +157,6 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
-- Create a temporary full-resolution mask from a 3D surface selection, edit individual slices with brush, eraser and undo/redo, and inspect its projection in volume mode.
 - Browse frames with the mouse wheel and drop local folders including subfolders.
 - Recognize spectral CT base data (SBI), explain reconstruction requirements and prioritize available axial and MPR images.
 

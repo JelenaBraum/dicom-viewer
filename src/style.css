@@ -285,3 +285,8 @@ body:has(#empty:not([hidden])):has(#filters[hidden]){
 #editor input{accent-color:#ff99c6}
 #volume-controls label[for=overlay3]{display:inline}
 #make-mask{margin-top:6px}
+#drafts:has(button:not([hidden])),#drafts:has(#draft-note:not(:empty)){margin-top:7px}
+#draft-note,#edit-note{font-size:13px;color:#f5deb2}
+#editor #active-layer{max-width:100%}
+#guide3[hidden]{display:none}
+#volume-controls #mode3{max-width:100%}
