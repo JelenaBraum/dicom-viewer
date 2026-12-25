@@ -1,13 +1,20 @@
+import { estimate } from './guide3.js';
 import { mesh, project } from './surface.js';
 import { renderer } from './volume.js';
 
-let volume, model, key, pick, version = 0;
+let guideKey, volume, model, key, pick, version = 0;
 self.onmessage = ({ data: { next, view, side, id } }) => {
   if (next) {
     volume = next;
+    guideKey = null;
     model = pick = null;
   }
   const current = ++version;
+  const settings = JSON.stringify([view.crop,view.surface,view.surface && view.upper]);
+  if (guideKey !== settings) {
+    self.postMessage({ id, guide: estimate(volume,view) });
+    guideKey = settings;
+  }
   if (view.surface) {
     try {
       if (view.point && pick) {
@@ -24,20 +31,29 @@ self.onmessage = ({ data: { next, view, side, id } }) => {
       pick = result.pick;
       const rgba = result.rgba;
       self.postMessage({ rgba, side, id, seed: view.seed, triangles: model.count/3 }, [rgba.buffer]);
-    } catch {
-      self.postMessage({ id, error: true });
+    } catch (error) {
+      self.postMessage({ id, error: error.code === 'COMPLEX' ? 'complex' : 'surface' });
     }
     return;
   }
   model = pick = null;
-  const { row, rgba } = renderer(volume, view, side);
+  let row, rgba;
+  try { ({ row, rgba } = renderer(volume, view, side)); }
+  catch { self.postMessage({ id, error: 'volume' }); return; }
   let y = 0;
   function paint() {
     if (version !== current) return;
     const stop = performance.now() + 16;
-    while (y < side && performance.now() < stop) row(y++);
+    try {
+      while (y < side && performance.now() < stop) row(y++);
+    } catch { self.postMessage({ id, error: 'volume' }); return; }
     if (y < side) setTimeout(paint, 0);
-    else self.postMessage({ rgba, side, id }, [rgba.buffer]);
+    else {
+      for (let i=3;i<rgba.length;i+=4) {
+        if (rgba[i]) return self.postMessage({ rgba, side, id }, [rgba.buffer]);
+      }
+      self.postMessage({ id, side, error: 'empty' });
+    }
   }
   paint();
 };

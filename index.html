@@ -17,6 +17,7 @@
       <p>Posuňte jezdec Zvětšení a táhněte snímek myší nebo prstem. Přizpůsobit vrátí celý obraz do okna. U černobílých snímků zkuste Automaticky nebo upravte jas a kontrast. Původní obnoví výchozí nastavení obrazu.</p></details>
     <details><summary>Kdy funguje 3D a zobrazení ve třech rovinách?</summary>
       <p>Vyberte sérii alespoň tří pravidelně rozmístěných řezů se shodnou orientací a potřebnými údaji o poloze. Zkuste MPR pro pohled ze tří stran nebo 3D pro otáčení tažením. U jednotlivého rentgenu tyto možnosti nejsou dostupné.</p>
+      <p>V 3D posouvejte práh pod modelem. Šipky na klávesnici ho mění po jednom kroku. Barevná lišta odhaduje souvislost dat ve výřezu před vyhlazením a skrytím drobných částí. I v šedé oblasti může zůstat malý detail. Strany na kostce patří pacientovi. Kliknutím na stěnu nastavíte pohled.</p>
       <p>Rekonstrukce může vynechat jemné detaily. Zobrazení spektrálních dat SBI je experimentální. Pokud jsou dostupné běžné řezy CT, začněte jimi.</p></details>
     <details><summary>Proč se část souborů nezobrazila?</summary>
       <p>V části <b>Podrobnosti importu</b> najdete příčinu i kódy pro hlášení chyby.</p>
@@ -86,14 +87,25 @@
 </div>
 </div>
 <dialog id="volume" aria-labelledby="volume-title">
-  <div class="tools"><h2 id="volume-title">3D · Objem série</h2><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><small id="grid3"></small><button id="close-volume" autofocus>Zpět na 2D</button></div>
+  <div class="tools"><h2 id="volume-title">3D · Série</h2><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><small id="grid3"></small><button id="close-volume" autofocus>Zpět na 2D</button></div>
   <p id="volume-info" role="status"></p>
   <div class="scene">
-    <div><canvas id="projection" tabindex="0" hidden aria-label="3D náhled série"></canvas></div>
+    <div><canvas id="projection" tabindex="0" hidden aria-label="3D náhled série"></canvas>
+      <svg id="cube3" viewBox="-1.8 -1.8 3.6 3.6" aria-hidden="true" style="display:none"></svg>
+    </div>
+    <fieldset id="guide3" disabled>
+      <label for="threshold">Práh intenzity <strong id="level3"></strong></label>
+      <span id="hint3"></span>
+      <input id="threshold" type="range" min="0" max="254" aria-describedby="hint3"><output hidden></output>
+      <canvas id="map3" width="255" height="1" aria-hidden="true"></canvas>
+      <small>Odhad · <span>● prázdné</span> <span>● útržky</span> <span>● přechod</span> <span>● souvislé</span></small>
+    </fieldset>
     <fieldset id="volume-controls" disabled>
       <div class="tools"><select id="palette" aria-label="Barva"><option value="ivory">Slonová kost</option><option value="ice">Ledová modř</option><option value="copper">Měď</option><option value="gray">Šedá</option></select><button id="reset3">Výchozí</button></div>
       <div class="tools model-mode"><select id="mode3" aria-label="Zobrazení"><option value="volume">Objem</option><option value="surface">Povrch</option></select><button id="bone3">Kosti CT</button></div>
-      <label>Práh intenzity<input id="threshold" type="range" min="0" max="254"><output></output></label>
+      <div class="tools"><label for="orient3"><input type="checkbox" id="orient3" checked> Orientace</label>
+        <select id="direction3" aria-label="Pohled na pacienta"><option value="">Natočit…</option></select>
+      </div>
       <div id="surface-options" hidden>
         <label>Horní mez<input id="upper3" type="range" min="1" max="255" value="255"><output></output></label>
         <label>Vyhlazení<input id="smooth3" type="range" min="0" max="3" value="1"><output></output></label>

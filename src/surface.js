@@ -144,7 +144,7 @@ export function mesh(volume, options) {
         norm = Math.sqrt(norm) || 1;
         for (let d=3; d<6; d++) vertices[e*6+d] /= norm;
       }
-      if (count >= 7500000) throw new Error('Model je příliš složitý. Zmenšete výřez nebo zvyšte práh.');
+      if (count >= 7500000) throw Object.assign(new Error('Model je příliš složitý.'), { code: 'COMPLEX' });
       if (count%12288===0) { chunk = new Float32Array(12288*6); chunks.push(chunk); }
       for (let d=0; d<6; d++) chunk[(count%12288)*6+d] = vertices[e*6+d];
       count++;
