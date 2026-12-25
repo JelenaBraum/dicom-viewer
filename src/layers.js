@@ -43,7 +43,7 @@ export function divide(data,[w,h],a,b,label,destination) {
   return data;
 }
 
-// Foreground and background are relative intensities in this MR slice.
+// Foreground and background are relative intensities in the current slice.
 // Grow only connected foreground, leaving other layers untouched.
 export function foreground(pixels,w,values,a,b,label) {
   const fg=values[a], bg=values[b];

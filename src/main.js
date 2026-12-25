@@ -6,7 +6,7 @@ import { extractEntry } from './zip.js';
 import { version } from '../package.json';
 import { importIssues } from './issues.js';
 import { openVolume } from './view3d.js';
-import { geometry } from './geometry.js';
+import { maskGrid } from './drafts.js';
 import { sampleLimit } from './volume.js';
 import { openPlanes } from './mpr.js';
 import { setupTones } from './tones.js';
@@ -809,7 +809,6 @@ function updateMaskTools(group = current) {
   if ($('extras').hidden) return;
   const surface = $('surface-mask'), hint = $('mask-hint');
   surface.hidden = true;
-  $('mask-tools').classList.remove('can-draw');
   if (group?.[0]?.image.report) {
     hint.textContent = 'Masky lze použít jen u obrazových sérií.';
     return;
@@ -820,22 +819,18 @@ function updateMaskTools(group = current) {
   }
   maskSeries = group;
   const image = group[0].image;
-  if (image.kind === 'sbiCT' || !['CT','MR','NIfTI'].includes(image.modality) || image.report) {
+  if (!['CT','MR','NIfTI'].includes(image.modality)) {
     hint.textContent = 'Pro masky vyberte běžnou sérii řezů CT, MR nebo NIfTI.';
     return;
   }
   try {
-    const grid = geometry(group,1024);
+    const grid = maskGrid(group);
     const limit = sampleLimit(grid.axes,profile.value);
     const full = grid.axes.every(axis=>axis.length<=limit);
     surface.hidden = !full;
     hint.textContent = full
-      ? 'Ve 3D upravte práh a zvolte Vytvořit masku.'
-      : 'Ze zmenšeného 3D náhledu nelze vytvořit masku. Zkuste vyšší profil ve Výkon a úložiště nebo menší sérii.';
-    if (image.modality!=='CT' && grid.axes.reduce((n,a)=>n*a.length,1)<=56*1024**2) {
-      $('mask-tools').classList.add('can-draw');
-      hint.textContent += ' Na řezu můžete kreslit štětcem.';
-    }
+      ? 'Štětcem kreslíte na aktuálním řezu. Z 3D povrchu převezmete výběr přes více řezů.'
+      : 'Na řezu můžete kreslit i při zmenšeném 3D náhledu. Pro masku z povrchu zkuste vyšší profil výkonu.';
   } catch (error) {
     hint.textContent = error.message;
   }

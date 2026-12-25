@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { maskGrid } from '../src/drafts.js';
 import { geometry, plane, tintPlane } from '../src/geometry.js';
 
 function phantom() {
@@ -9,6 +10,23 @@ function phantom() {
       orientation: [1,0,0,0,1,0], spacing: [2,0.5] },
   } }));
 }
+
+test('slice masks accept regular CT and reject SBI, gaps and oversized grids', () => {
+  const group=phantom();
+  assert.equal(maskGrid(group).sorted.length,3);
+  group[1].image.kind='sbiCT';
+  assert.throws(()=>maskGrid(group),/SBI/);
+  const irregular=phantom();
+  irregular[0].image.spatial.position[2]=9;
+  assert.throws(()=>maskGrid(irregular));
+  const large=Array.from({length:225},(_,z)=>{
+    const {image}=phantom()[0];
+    image.rows=image.columns=512;
+    image.spatial.position[2]=z;
+    return {image};
+  });
+  assert.throws(()=>maskGrid(large),/příliš velká/);
+});
 
 test('asymmetric phantom sorts by physical position, aligns all views and keeps pixel pitch', () => {
   const grid = geometry(phantom());

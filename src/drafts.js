@@ -15,22 +15,38 @@ async function convert(operation,pixels,size) {
   } finally { worker.terminate(); }
 }
 
+const maskLimit = 56*1024**2;
+
+export function maskGrid(group) {
+  if (group.some(({image})=>image.kind==='sbiCT' || image.kind==='sbi'))
+    throw new Error('Pro masku zvolte běžné řezy místo experimentální série SBI.');
+  const grid=geometry(group,1024);
+  if (grid.axes.reduce((n,a)=>n*a.length,1)>maskLimit)
+    throw new Error('Série je pro masku příliš velká. Vyberte menší sérii.');
+  return grid;
+}
+
 export function draftControls(working,accept,replace) {
   const get=id=>document.getElementById(id);
   const save=get('save-mask'), load=get('load-mask'), remove=get('delete-mask'), start=get('start-mr');
   const message=get('draft-note');
-  let group, pending=false;
+  let group, pending=false, drawable=false;
   function refresh(next) {
-    if (group!==next) message.textContent='';
+    if (group!==next) {
+      message.textContent='';
+      drawable=false;
+      if (next && ['CT','MR','NIfTI'].includes(next[0]?.image.modality)) {
+        try { maskGrid(next); drawable=true; }
+        catch { /* Tools explains why the series cannot be edited. */ }
+      }
+    }
     group=next;
     const mask=working();
     const saved=group?.find(it=>it.draftId);
     const active=mask && group?.length===mask.slices.size && group.every(it=>mask.slices.has(it));
     save.hidden=!active || !group.every(it=>it.persisted);
     load.hidden=remove.hidden=!saved;
-    start.hidden=active || !['MR','NIfTI'].includes(group?.[0]?.image.modality) ||
-      (group[0].image.kind==='nifti' && (!group[0].image.spatial || group.length<3));
-    start.textContent=group?.[0]?.image.kind==='nifti'?'Nová maska':'Nová maska MR';
+    start.hidden=active || !drawable;
     for (const button of [save,load,remove,start]) button.disabled=pending;
   }
   async function run(action) {
@@ -47,10 +63,10 @@ export function draftControls(working,accept,replace) {
         note('Uložená maska smazána.');
         return;
       }
-      const grid=geometry(source,1024);
+      const grid=maskGrid(source);
       const n=grid.axes.reduce((p,a)=>p*a.length,1);
       const first=grid.sorted[0];
-      if (n>56*1024**2 || (anchor && anchor!==first)) throw new Error();
+      if (anchor && anchor!==first) throw new Error();
       if (action===save) {
         if (!mask?.matches(grid) || !source.every(it=>it.persisted)) throw new Error();
         if (anchor && !confirm('Přepsat dříve uloženou masku této série?')) return;
@@ -70,10 +86,10 @@ export function draftControls(working,accept,replace) {
         data=await convert('unpack',new Uint8Array(await draft.blob.arrayBuffer()),n);
       } else data=new Uint8Array(n);
       if (source!==group || mask!==working() || !replace()) return;
-      accept(grid,data);
-      note(action===load?'Načtena uložená maska.':'Zvolte Popředí a pozadí nebo Štětec.');
+      accept(grid,data,action===start);
+      note(action===load?'Načtena uložená maska.':'Kreslete štětcem nebo zvolte Popředí a pozadí.');
     } catch {
-      note(action===start?'Zvolte pravidelnou sérii MR nebo NIfTI do 56 Mi voxelů.':
+      note(action===start?'Zvolte pravidelnou sérii CT, MR nebo NIfTI do 56 Mi voxelů.':
         'Operace se nezdařila. Ověřte volné místo, shodu série a změny v jiných kartách.');
     } finally { pending=false; refresh(group); }
   }

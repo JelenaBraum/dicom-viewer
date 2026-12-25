@@ -13,11 +13,11 @@ export function maskEditor(viewport, jump) {
   const colors={255:[255,65,148],2:[28,218,244],3:[255,190,38]};
   const replace=()=>!mask || confirm('Nahradit otevřenou pracovní masku včetně neuložených úprav?');
   const drafts=draftControls(()=>mask,accept,replace);
-  function accept(grid,data) {
+  function accept(grid,data,draw=false) {
     mask=createMask(grid,data);
     layerChoice.value='255';
     visible.checked=true;
-    tool('move-mask');
+    tool(draw?'brush':'move-mask');
     drafts(group);
     panel.scrollIntoView({block:'nearest'});
   }
@@ -98,7 +98,7 @@ export function maskEditor(viewport, jump) {
       box.classList.remove('editing');
       return;
     }
-    get('mr-seeds').hidden=!['MR','NIfTI'].includes(item.image.modality);
+    get('mr-seeds').hidden=false;
     get('undo').disabled=!mask.undo.length;
     get('redo').disabled=!mask.redo.length;
     if (layer.hidden) return;

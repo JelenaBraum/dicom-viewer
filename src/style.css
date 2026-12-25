@@ -229,7 +229,6 @@ aside{padding:12px 15px;min-width:0}
 #extras .tools{padding:4px;font-size:13px;color:#c0d3de}
 #extras b{min-width:75px}
 #mask-tools{margin:6px 0;padding:5px 8px 8px;border:1px solid #925374;border-radius:6px;background:#281e2b}
-#mask-tools:not(.can-draw) #start-mr{display:none}
 #mask-tools b,#mask-help{color:#ffb5d6}
 #mask-tools #mask-help{background:transparent;text-decoration:underline}
 #mask-hint{padding:0 4px;font-size:13px;color:#e8dce6}
