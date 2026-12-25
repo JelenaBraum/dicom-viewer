@@ -1,9 +1,17 @@
 import { estimate } from './guide3.js';
-import { mesh, project, surfaceCosts, triangleLimit } from './surface.js';
+import { segment, mesh, project, surfaceCosts, triangleLimit } from './surface.js';
 import { renderer } from './volume.js';
 
 let guideKey, guide, costs, volume, model, key, pick, version = 0;
-self.onmessage = ({ data: { next, view, side, id } }) => {
+self.onmessage = ({ data: { next, view, side, id, capture } }) => {
+  if (capture) {
+    try {
+      const mask=segment(volume,view,true);
+      if (!mask.includes(255)) throw new Error();
+      self.postMessage({id,mask},[mask.buffer]);
+    } catch { self.postMessage({id,maskError:true}); }
+    return;
+  }
   if (next) {
     volume = next;
     guideKey = null;
@@ -11,7 +19,7 @@ self.onmessage = ({ data: { next, view, side, id } }) => {
   }
   const current = ++version;
   const settings = JSON.stringify([view.crop,view.surface,view.surface && view.upper,view.surface && view.smooth]);
-  if (guideKey !== settings) {
+  if (!view.fromMask && guideKey !== settings) {
     guide=estimate(volume,view);
     if (view.surface) {
       costs=surfaceCosts(volume,view);
@@ -22,17 +30,18 @@ self.onmessage = ({ data: { next, view, side, id } }) => {
     }
     guideKey = settings;
   }
-  self.postMessage({ id, guide, triangleLimit, costs: view.surface ? costs : null });
+  if (!view.fromMask) self.postMessage({ id, guide, triangleLimit, costs: view.surface ? costs : null });
   if (view.surface) {
     try {
       if (view.point && pick) {
         const seed = pick(...view.point);
         if (seed != null) view.seed = seed;
       }
-      const signature = JSON.stringify([view.threshold,view.upper,view.smooth,view.crop,view.clean,view.seed]);
+      const signature = JSON.stringify([view.fromMask,view.threshold,view.upper,view.smooth,view.crop,view.clean,view.seed]);
       if (!model || key !== signature) {
         model = pick = null;
-        model = mesh(volume, view);
+        const source=view.fromMask ? {data:volume.mask,size:volume.size,extent:volume.extent} : volume;
+        model = mesh(source, view);
         key = signature;
       }
       const result = project(model, volume, view, side);

@@ -1,25 +1,85 @@
 <!doctype html>
-<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="description" content="Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM přímo v prohlížeči. Bez instalace a registrace."><title>DICOM prohlížeč – snímky z vyšetření bez instalace</title></head>
-<body><header><div><h1>DICOM prohlížeč</h1><p id="mode-note">Snímky se ukládají do tohoto prohlížeče.</p></div>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="description" content="Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM nebo NIfTI přímo v prohlížeči. Bez instalace a registrace."><title>DICOM prohlížeč – snímky z vyšetření bez instalace</title></head>
+<body><a class="skip" href="#view">Přejít na snímek</a>
+<header><div class="brand"><h1>DICOM prohlížeč</h1><div class="release"><span id="app-version"></span> · <button id="news" aria-haspopup="dialog">Co je nového?</button></div><p id="mode-note">Snímky se ukládají do tohoto prohlížeče.</p></div>
 <div class="modes"><button id="temporary">Jen teď</button></div>
-<label class="compression">Komprese<select id="compression" aria-describedby="compression-hint"><option value="full">Plná velikost</option><option value="medium" selected>Střední (doporučeno)</option><option value="strong">Silná</option></select><small id="compression-hint"></small></label>
 <label class="upload">Přidat snímky<input id="files" type="file" multiple></label><label class="upload">Vybrat složku<input class="files" type="file" webkitdirectory multiple></label><button id="open-help" aria-haspopup="dialog">Nápověda</button></header>
+<dialog id="updates" aria-labelledby="updates-title">
+  <div class="help-head"><h2 id="updates-title">Co je nového?</h2><button id="close-news" autofocus>Zavřít</button></div>
+  <div class="help-body"><h3>Stabilní verze 0.20.0 · 25. 12. 2026</h3>
+    <p><b>Otevřete i NIfTI.</b> Soubory .nii a .nii.gz přetáhněte přímo do prohlížeče. Rozbalí se automaticky.</p>
+    <p><b>Najděte správnou sérii.</b> Pomohou miniatury a hledání podle názvu. Při přepínání sérií se vrátíte na poslední řez. Vícesnímkové obrazy můžete přehrát.</p>
+    <p><b>Nástroje → Masky.</b> Označte oblast na řezu nebo začněte z 3D povrchu. Výběr zkontrolujte ve třech rovinách a uložte v prohlížeči. Obrázkový návod najdete pod tlačítkem Jak na masky?</p>
+    <p><b>Více místa pro snímek.</b> Seznam studií můžete skrýt. Listování i ukládání masek je rychlejší.</p>
+  </div>
+</dialog>
 <dialog id="help" aria-labelledby="help-title">
   <div class="help-head"><h2 id="help-title">Jak si prohlédnout snímky</h2><button id="close-help" autofocus>Zavřít</button></div>
   <div class="help-body">
     <ol>
       <li><b>Jen teď</b> otevře prázdný prohlížeč bez ukládání snímků. Obnovením stránky dočasné snímky zmizí. V běžném režimu zůstanou uložené.</li>
       <li><b>CD nebo složka</b> · Přes Vybrat složku přidejte celé vyšetření. DICOMDIR je jen seznam.</li>
-      <li><b>ZIP nebo soubory</b> · Přetáhněte je na stránku nebo zvolte Přidat snímky.</li>
-      <li>V seznamu <b>Studie</b> vyberte sérii. Listujte kolečkem nad obrazem nebo šipkami.</li>
+      <li><b>ZIP nebo soubory</b> · Přetáhněte je na stránku nebo zvolte Vybrat soubory. Další přidáte přes Přidat snímky. Komprese je ve Výkon a úložiště.</li>
+      <li>V seznamu <b>Studie</b> vyberte sérii. Listujte kolečkem nad obrazem nebo šipkami. Shift a šipky posouvají obraz. Klávesa 0 obnoví celý snímek.</li>
     </ol>
     <details><summary>Jak přiblížit detail nebo upravit jas?</summary>
       <p>Posuňte jezdec Zvětšení a táhněte snímek myší nebo prstem. Přizpůsobit vrátí celý obraz do okna. U černobílých snímků zkuste Automaticky nebo upravte jas a kontrast. Původní obnoví výchozí nastavení obrazu.</p></details>
+    <details><summary>Jak najít sérii a přehrát snímky?</summary>
+      <p>Hledejte podle názvu studie, série nebo typu vyšetření. Volba Skrýt technické série schová i zaměřovací snímky, podklady SBI a zprávy. Zrušíte ji tlačítkem Zobrazit vše. Filtr nemění uložené studie. Při návratu k sérii v otevřené kartě se obnoví poslední zobrazený snímek.</p>
+      <p>Počet fází vychází z časových značek jednotlivých řezů. Nepravidelná rozteč může znamenat chybějící řez. Bez údajů o poloze ani na koncích série úplnost ověřit nelze.</p>
+      <p>U vícesnímkového souboru zvolte Přehrát. Rychlost 1× používá dostupné časování DICOM, jinak přibližně 8 snímků za sekundu. Přehrávání může být pomalejší podle výkonu zařízení. Končí na posledním snímku souboru.</p></details>
     <details><summary>Kdy funguje 3D a zobrazení ve třech rovinách?</summary>
       <p><strong>Vlastní 3D rekonstrukce jsou ve vývoji.</strong> Jemné detaily mohou chybět a sousední struktury mohou splynout. Výsledek porovnejte s původními řezy ve 2D. Model není určen k diagnostice.</p>
       <p>Vyberte sérii alespoň tří pravidelně rozmístěných řezů se shodnou orientací a potřebnými údaji o poloze. Zkuste MPR pro pohled ze tří stran nebo 3D pro otáčení tažením. U jednotlivého rentgenu tyto možnosti nejsou dostupné.</p>
       <p>V 3D posouvejte práh pod modelem. Šipky na klávesnici ho mění po jednom kroku. U objemu lišta odhaduje souvislost dat. U povrchu fialový proužek upozorňuje na riziko překročení limitu trojúhelníků. Odhad zohledňuje vyhlazení jen přibližně a nepočítá se skrytím drobných částí. Po výpočtu má přednost skutečný výsledek pro daný práh. U CT modrá ukazuje výraznější příměs hodnot pod prahem předvolby Kosti CT. Zelená zvýrazňuje hustší struktury, mezi které mohou patřit i jiné tkáně nebo materiály než kosti. I v šedé oblasti může zůstat malý detail. Strany na kostce patří pacientovi. Kliknutím na stěnu nastavíte pohled.</p>
       <p>Rekonstrukce může vynechat jemné detaily. Zobrazení spektrálních dat SBI je experimentální. Pokud jsou dostupné běžné řezy CT, začněte jimi.</p></details>
+    <details><summary>Co když nevím, jaký mám formát?</summary>
+      <p>Zvolte <b>Vybrat soubory</b> nebo <b>Vybrat složku</b>. Prohlížeč rozpozná DICOM i NIfTI (.nii a .nii.gz). Soubor .nii.gz nemusíte rozbalovat. U 4D dat najdete každý objem zvlášť v seznamu sérií.</p>
+      <p>U NIfTI nelze spolehlivě určit druh vyšetření. Intenzity označené jako relativní jsou přepočtené pro zobrazení. Při chybějící nebo rozporné orientaci zobrazíme jen původní řezy. U zvířat názvy stran a rovin odpovídají lidské soustavě souřadnic.</p>
+    </details>
+    <details id="mask-guide"><summary>Co je maska a jak s ní začít?</summary>
+      <p>Otevřete sérii a nad snímkem zvolte <b>Nástroje → Masky</b>. Tady můžete začít novou masku nebo načíst uloženou.</p>
+      <p>Maska je jako průhledná fólie položená na snímek. Barvou si na ní označíte třeba jednu kost, abyste mohli sledovat její tvar na sousedních řezech nebo si ji prohlédnout ve 3D. <b>Původní snímky se nezmění.</b> Co do výběru patří, určujete vy. Barva neoznačuje nález.</p>
+      <h3>Jak začít na řezu CT, MR nebo NIfTI</h3>
+      <ol>
+        <li>Najděte řez, kde je vybraná oblast dobře odlišitelná od okolí. Zvolte <b>Nová maska na řezu</b>. Rovnou můžete kreslit štětcem. Pro výběr podle jasu pokračujte druhým krokem.</li>
+        <li>Zvolte <b>Popředí a pozadí</b>. Klikněte nejprve dovnitř oblasti (1), potom těsně vedle ní do odlišně světlého okolí (2).</li>
+      </ol>
+      <div class="mask-example"><figure>
+        <svg viewBox="0 0 180 132" role="img" aria-label="Bod 1 ve světlé oblasti vlevo, bod 2 v tmavším okolí.">
+          <ellipse cx="90" cy="66" rx="79" ry="58" fill="#b5bbc0"/>
+          <ellipse cx="90" cy="66" rx="73" ry="52" fill="#626972"/>
+          <path fill="#343a41" d="M37 73Q20 47 61 29T137 43Q160 71 131 93T65 98Z"/>
+          <path fill="#808991" d="M107 39C146 32 156 82 120 86S84 48 107 39Z"/>
+          <path fill="#e2e4e6" d="M45 47C65 26 94 48 79 65S66 94 45 83Q25 70 45 47Z"/>
+          <g fill="#10222b" stroke="#62ecd4" stroke-width="2"><circle cx="55" cy="61" r="13"/><circle cx="89" cy="83" r="13"/></g>
+          <g fill="white" text-anchor="middle" font-size="17" font-weight="bold"><text x="55" y="67">1</text><text x="89" y="89">2</text></g>
+        </svg><figcaption>Dva body na témže řezu</figcaption>
+      </figure><figure>
+        <svg viewBox="0 0 180 132" role="img" aria-label="Růžová vrstva pokrývá vybranou světlou oblast, okolí zůstává šedé.">
+          <ellipse cx="90" cy="66" rx="79" ry="58" fill="#b5bbc0"/>
+          <ellipse cx="90" cy="66" rx="73" ry="52" fill="#626972"/>
+          <path fill="#343a41" d="M37 73Q20 47 61 29T137 43Q160 71 131 93T65 98Z"/>
+          <path fill="#808991" d="M107 39C146 32 156 82 120 86S84 48 107 39Z"/>
+          <path fill="#fb639f" d="M45 47C65 26 94 48 79 65S66 94 45 83Q25 70 45 47Z"/>
+        </svg><figcaption>Výběr na jednom řezu</figcaption>
+      </figure></div>
+      <p>Podle jasu se vybere souvislá oblast podobnější prvnímu bodu. <b>Výběr nahradí aktivní vrstvu jen na tomto řezu.</b> Pokud se rozlije do okolí, zvolte <b>Vrátit</b> a zkuste jinou dvojici bodů. Pro prostorový tvar přejděte na sousední řezy a pokračujte ve stejné masce.</p>
+      <h3>Jak začít z 3D, třeba u CT</h3>
+      <p>Zvolte <b>Maska z 3D povrchu</b> nebo <b>3D → Povrch</b>. Upravte práh a ořez. Kliknutím můžete vybrat souvislou část. Po dokončení výpočtu zvolte <b>Vytvořit masku</b>. Přenesete výběr z celého objemu před vyhlazením. U MR závisí práh i na nastavení obrazového okna.</p>
+      <p><b>Tlačítko není dostupné?</b> Maska potřebuje pravidelnou sérii s ověřenou geometrií. Ze zmenšeného 3D náhledu ani z experimentálního SBI ji vytvořit nelze. Pokud máte dost paměti, zkuste ve <b>Výkon a úložiště</b> vyšší profil a otevřete 3D znovu.</p>
+      <h3>Jak výběr opravit a zkontrolovat</h3>
+      <ul>
+        <li><b>Štětec</b> přidává, <b>Guma</b> ubírá na aktuálním řezu. Poloměr 0 upravuje jednotlivé pixely. <b>Posun</b> vrátí tažení obrazu. <b>Vrátit</b> a <b>Zopakovat</b> přejdou na upravený řez.</li>
+        <li>Vypněte a zapněte políčko <b>Maska</b> a porovnejte okraje s původním snímkem. V <b>MPR · 3 roviny</b> zapněte <b>Zobrazit aktivní vrstvu</b>. Mezery mezi řezy nejlépe uvidíte z boku nebo zepředu.</li>
+        <li>Ve 3D v režimu <b>Objem</b> je růžová projekce vidět i přes zakryté části. Porovnejte původní a vyhlazený povrch masky. Vyhlazení může skrýt tenké části, samotnou masku nemění.</li>
+      </ul>
+      <h3>Jak oddělit dvě spojené části</h3>
+      <p>K dispozici máte tři barevné vrstvy. Každý bod patří nejvýše jedné. Vyberte vrstvu, zvolte <b>Rozdělit</b> a na stejném řezu klikněte do první a potom do druhé části této vrstvy. Druhá část přejde do prázdné vrstvy <b>v celém objemu</b>. Hranice se odhaduje podle počtu kroků mezi sousedními body. Zkontrolujte ji na dalších řezech a případně zvolte <b>Vrátit</b>.</p>
+      <h3>Jak se k práci vrátit</h3>
+      <p><b>Uložit masku</b> uloží všechny vrstvy k sérii v tomto prohlížeči bez historie tahů. Po dalších úpravách ji uložte znovu. Příště otevřete stejnou sérii a zvolte <b>Načíst masku</b>. Ve stejném profilu prohlížeče ji může otevřít i někdo jiný. V režimu <b>Jen teď</b> ani v soukromém balíčku se maska neukládá.</p>
+      <p><b>Zavřít masku</b> zahodí pracovní kopii včetně neuložených změn. <b>Smazat uloženou masku</b> odstraní jen uloženou kopii. Smazáním studie odstraníte i její masky.</p>
+    </details>
     <details><summary>Proč se část souborů nezobrazila?</summary>
       <p>V části <b>Podrobnosti importu</b> najdete příčinu i kódy pro hlášení chyby.</p>
       <p>Na CD bývají také programy a jiné soubory. V souborech DICOM lze otevřít i 8bitový JPEG Baseline. Samostatné JPG ani JPEG Extended, JPEG Lossless, JPEG-LS a JPEG 2000 zatím nelze zobrazit. Zaheslovaný ZIP nejprve rozbalte v zařízení. Jeden soubor DICOM může mít nejvýše 256 MiB a jeden obraz 16 777 216 pixelů.</p>
@@ -30,8 +90,10 @@
     <p>Prohlížeč slouží k orientačnímu prohlížení. Výsledky vyšetření proberte s lékařem.</p>
   </div>
 </dialog>
-<main><aside><div class="aside-head"><h2>Studie</h2><button id="clear" class="quiet">Smazat vše</button></div><details class="performance">
+<main><aside id="library" tabindex="-1" aria-label="Studie a import"><div class="aside-head"><h2>Studie</h2><button id="clear" class="quiet">Smazat vše</button></div><details class="performance">
 <summary>Výkon a úložiště</summary>
+<label class="compression">Komprese<select id="compression" aria-describedby="compression-hint"><option value="full">Plná velikost</option><option value="medium" selected>Střední (doporučeno)</option><option value="strong">Silná</option></select><small id="compression-hint"></small></label>
+
 <label>Profil <select id="profile"><option value="low">Úsporný</option><option value="balanced" selected>Vyvážený</option><option value="high">Výkonný</option></select></label>
 <p id="cache-info"></p><p id="storage-info"></p>
 <small>Velikost nezahrnuje index. Kompresi změníte u studie.</small>
@@ -45,24 +107,88 @@
   <button id="copy-codes">Kopírovat kódy</button>
   <small id="copy-state" role="status"></small>
 </details>
-<div id="importing" hidden><progress id="progress"></progress> <button id="stop" class="quiet">Zastavit</button></div><div id="studies"></div><footer class="support"><a href="https://buymeacoffee.com/jelenabraum" target="_blank" rel="noopener noreferrer">Podpořit vývoj</a><small>Dobrovolný příspěvek · otevře se externí stránka</small></footer></aside>
-<section class="viewer"><div id="spectral" hidden><h2>Spektrální data CT (SBI)</h2><p>Tuto variantu SBI nelze bezpečně načíst. Může být nepodporovaná nebo poškozená. Zvolte běžné CT řezy.</p><p id="alternative"></p><button id="open-series">Otevřít řezy ze stejné studie</button></div><div id="empty">
-  <h2>Otevřete snímky z vyšetření</h2>
-  <p>Přetáhněte sem složku, soubory DICOM nebo ZIP z vyšetření.</p>
-  <label class="upload">Vybrat soubory<input class="files" type="file" multiple></label>
+<div id="importing" hidden><progress aria-label="Průběh zpracování souborů" id="progress"></progress> <button id="stop" class="quiet">Zastavit</button></div><div id="filters" hidden>
+  <input id="find-series" type="search" placeholder="Hledat studii nebo sérii" aria-label="Hledat studii nebo sérii" autocomplete="off">
+  <label><input id="hide-tech" type="checkbox"> Skrýt technické série</label>
+  <div><span id="matches" role="status"></span> <button id="reset-filter" class="quiet">Zobrazit vše</button></div>
+</div><div id="studies"></div><footer class="support"><a href="https://buymeacoffee.com/jelenabraum" target="_blank" rel="noopener noreferrer">Podpořit vývoj</a><small>Dobrovolný příspěvek · otevře se externí stránka</small></footer></aside>
+<section class="viewer" id="view" tabindex="-1" aria-label="Zobrazení vyšetření"><div id="spectral" hidden><h2>Spektrální data CT (SBI)</h2><p>Tuto variantu SBI nelze bezpečně načíst. Může být nepodporovaná nebo poškozená. Zvolte běžné CT řezy.</p><p id="alternative"></p><button id="open-series">Otevřít řezy ze stejné studie</button></div><div id="empty">
+  <svg class="scan" viewBox="0 0 116 96" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <path d="M5 26V9h17m72 0h17v17M5 70v17h17m72 0h17V70"/>
+    <path d="m15 60 43 23 43-23M15 48l43 23 43-23" stroke-opacity=".55"/>
+    <path fill="#143d42" d="m15 36 43-23 43 23-43 23z"/>
+    <ellipse cx="58" cy="36" rx="20" ry="11"/><path d="m48 36 8-4 12 5-7 4z" fill="currentColor"/>
+  </svg>
+  <h2>Otevřít vyšetření</h2>
+  <p>Přetáhněte sem vyšetření nebo celou složku. Otevřít můžete DICOM, NIfTI i ZIP.</p>
+  <div class="choose">
+    <label class="upload">Vybrat soubory<input class="files" type="file" multiple></label>
+    <label class="upload folder">Vybrat složku<input class="files" type="file" webkitdirectory multiple></label>
+  </div>
+  <div class="privacy"><strong>Snímky zůstanou v tomto prohlížeči.</strong><br>Uvidí je každý, kdo používá stejný profil.
+    <div>Chcete je otevřít bez uložení? <button id="once">Jen teď</button></div>
+  </div>
   <button class="quiet" id="start-help" aria-haspopup="dialog">Jak začít s CD nebo složkou?</button>
-  <p class="privacy"><strong>Použijte vlastní zařízení.</strong> Uložené snímky uvidí každý se stejným profilem prohlížeče. Pro otevření bez uložení zvolte <b>Jen teď</b>.</p>
   <small>Pouze pro orientaci, nikoli k diagnostice.</small>
 </div><div id="image-area" hidden><div class="toolbar">
 <div class="tools">
   <strong class="sbi-warning" hidden>SBI · experimentální CT · pouze pro orientaci</strong>
-  <button id="previous" aria-label="Předchozí snímek">←</button><span id="position"></span><button id="next" aria-label="Další snímek">→</button>
+  <button id="library-toggle" aria-controls="library" aria-expanded="true">Skrýt studie</button>
+  <button id="previous" aria-label="Předchozí snímek">←</button><span id="position" aria-live="polite" aria-atomic="true"></span><button id="next" aria-label="Další snímek">→</button>
+  <div id="cine" hidden><button id="play">Přehrát</button>
+    <select id="speed" aria-label="Rychlost přehrávání"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    <small id="timing"></small></div>
   <label class="zoom">Zvětšení <input id="zoom" type="range" min="25" max="500" step="5" value="100"></label>
   <button id="fit" title="Vycentrovat a obnovit orientaci (0)">Přizpůsobit</button>
   <button id="show3" title="Prostorové zobrazení série">3D</button>
   <button id="mpr" title="Rekonstrukce ve třech rovinách">MPR · 3 roviny</button>
   <button id="screen" title="Celá obrazovka (F)">Celá obrazovka</button>
   <button id="more" aria-controls="extras" aria-expanded="false">Nástroje ▾</button>
+</div>
+<div id="extras" hidden>
+  <section id="mask-tools" aria-label="Masky">
+    <div class="tools">
+      <b>Masky</b>
+      <button id="surface-mask" hidden aria-haspopup="dialog">Maska z 3D povrchu</button>
+      <button id="mask-help" aria-haspopup="dialog">Jak na masky?</button>
+    </div>
+    <div id="mask-hint"></div>
+  </section>
+  <div class="tools" role="group" aria-label="Orientace">
+    <b>Orientace</b>
+    <button id="rotate">Otočit 90°</button>
+    <button id="mirror" aria-pressed="false">Zrcadlit ↔</button>
+    <button id="flip" aria-pressed="false">Zrcadlit ↕</button>
+  </div>
+  <div class="tools" role="group" aria-label="Detaily obrazu">
+    <b>Detail</b>
+    <button id="invert" aria-pressed="false">Invertovat</button>
+    <button id="lens-toggle" aria-pressed="false">Lupa 2×</button>
+    <canvas id="histogram" width="192" height="44" aria-label="Histogram vstupních intenzit"></canvas>
+  </div>
+  <small>← → řezy · Shift + šipky posun · Ctrl + kolečko přiblížení · Pravé tlačítko a tah pro jas a kontrast · I inverze · L lupa · R obnovit okno · 0 přizpůsobit · F celá obrazovka</small>
+</div>
+<div id="mask-controls">
+<div class="tools" id="drafts">
+  <button id="start-mr" hidden>Nová maska na řezu</button>
+  <button id="save-mask" hidden>Uložit masku</button>
+  <button id="load-mask" hidden>Načíst masku</button>
+  <button id="delete-mask" hidden>Smazat uloženou masku</button>
+  <small id="draft-note" role="status"></small>
+</div>
+<div id="editor" class="tools" hidden role="group" aria-label="Úpravy masky">
+  <label><input id="see-mask" type="checkbox" checked> Maska</label>
+  <select id="active-layer" aria-label="Aktivní vrstva"><option value="255">1 · Růžová</option><option value="2">2 · Tyrkysová</option><option value="3">3 · Žlutá</option></select>
+  <button id="split-mask" aria-pressed="false">Rozdělit</button>
+  <button id="mr-seeds" hidden aria-pressed="false">Popředí a pozadí</button>
+  <button id="move-mask" aria-pressed="true">Posun</button>
+  <button id="brush" aria-pressed="false">Štětec</button>
+  <button id="erase" aria-pressed="false">Guma</button>
+  <label>Poloměr <input id="radius" type="range" min="0" max="30" value="4"><output id="radius-value">4</output> px</label>
+  <button id="undo">Vrátit</button><button id="redo">Zopakovat</button>
+  <button id="drop-mask">Zavřít masku</button>
+  <small id="edit-note" role="status"></small>
+</div>
 </div>
 <div class="tools tones">
   <label for="preset" class="sr-only">Obrazové okno</label>
@@ -75,17 +201,7 @@
   <div class="tone"><label for="width-range">Kontrast</label><input id="width-range" type="range" min="1" step="any"><input aria-label="Šířka okna" id="width" type="number" min="1" step="any"></div>
   <button id="reset-tone" title="Obnovit jas, kontrast a inverzi (R)">Obnovit</button>
 </div>
-<div id="extras" hidden>
-  <div class="tools">
-    <button id="invert" aria-pressed="false">Invertovat</button>
-    <button id="rotate">Otočit 90°</button>
-    <button id="mirror" aria-pressed="false">Zrcadlit ↔</button>
-    <button id="flip" aria-pressed="false">Zrcadlit ↕</button>
-    <button id="lens-toggle" aria-pressed="false">Lupa 2×</button>
-    <canvas id="histogram" width="192" height="44" aria-label="Histogram vstupních intenzit"></canvas>
-  </div>
-  <small>← → řezy · Ctrl + kolečko přiblížení · Pravé tlačítko a tah pro jas a kontrast · I inverze · L lupa · R obnovit okno · 0 přizpůsobit · F celá obrazovka</small>
-</div>
+
 </div>
 <dialog id="volume" aria-labelledby="volume-title">
   <div class="tools"><h2 id="volume-title">3D · Série</h2><small>3D je ve vývoji. Detaily mohou chybět nebo splývat. Ověřte je ve 2D.</small><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><small id="grid3"></small><button id="close-volume" autofocus>Zpět na 2D</button></div>
@@ -103,20 +219,24 @@
     </fieldset>
     <fieldset id="volume-controls" disabled>
       <div class="tools"><select id="palette" aria-label="Barva"><option value="ivory">Slonová kost</option><option value="ice">Ledová modř</option><option value="copper">Měď</option><option value="gray">Šedá</option></select><button id="reset3">Výchozí</button></div>
-      <div class="tools model-mode"><select id="mode3" aria-label="Zobrazení"><option value="volume">Objem</option><option value="surface">Povrch</option></select><button id="bone3">Kosti CT</button></div>
+      <div class="tools model-mode"><select id="mode3" aria-label="Zobrazení"><option value="volume">Objem</option><option value="surface">Povrch</option><option value="raw-mask" disabled>Maska · původní</option><option value="smooth-mask" disabled>Maska · vyhlazená</option></select><button id="bone3">Kosti CT</button></div>
       <div class="tools"><label for="orient3"><input type="checkbox" id="orient3" checked> Orientace</label>
         <select id="direction3" aria-label="Pohled na pacienta"><option value="">Natočit…</option></select>
       </div>
+      <div hidden><input type="checkbox" id="overlay3"> <label for="overlay3">Promítnout aktivní vrstvu i přes zakryté části</label></div>
       <div id="surface-options" hidden>
         <label>Horní mez<input id="upper3" type="range" min="1" max="255" value="255"><output></output></label>
         <label>Vyhlazení<input id="smooth3" type="range" min="0" max="3" value="1"><output></output></label>
         <div><input id="clean3" type="checkbox" checked> <label for="clean3">Skrýt drobné části</label></div>
         <button id="all3">Zobrazit všechny části</button>
+        <button id="make-mask" disabled>Vytvořit masku</button>
+        <p id="mask-note"></p>
         <p>Kliknutím vyberete souvislou část. Dotýkající se kosti mohou zůstat spojené.</p>
       </div>
       <label>Krytí (%)<input id="opacity" type="range" min="1" max="100"><output></output></label>
       <label>Zvětšení (%)<input id="zoom3" type="range" min="50" max="350"><output></output></label>
       <h3>Ořez · hranice v %</h3>
+      <div class="tools"><button id="center-crop">Středních 50 %</button><button id="full-crop">Celý rozsah</button></div>
       <label>Zprava<input id="x0" type="range" min="0" max="100"><output></output></label>
       <label>Zleva<input id="x1" type="range" min="0" max="100"><output></output></label>
       <label>Zepředu<input id="y0" type="range" min="0" max="100"><output></output></label>
@@ -130,7 +250,7 @@
   </div>
 </dialog>
 <dialog id="planes" aria-labelledby="plane-title">
-  <div class="tools"><h2 id="plane-title">MPR · Tři roviny</h2><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><button id="close-planes" autofocus>Zpět na 2D</button></div>
+  <div class="tools"><h2 id="plane-title">MPR · Tři roviny</h2><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><label hidden><input type="checkbox" id="mpr-mask"> Zobrazit aktivní vrstvu</label><button id="close-planes" autofocus>Zpět na 2D</button></div>
   <p id="plane-info" role="status"></p><div id="panels"></div>
 </dialog>
-<div class="canvas-wrap"><span id="orientation" hidden></span><canvas id="lens" width="168" height="168" hidden></canvas><article id="report" hidden></article><canvas title="Táhnutím posunete snímek, kolečkem procházíte sérii" id="canvas" aria-label="DICOM snímek"></canvas></div></div></section></main><script type="module" src="/src/main.js"></script></body></html>
+<div class="canvas-wrap"><span id="orientation" hidden></span><canvas hidden aria-hidden="true" id="mask-layer"></canvas><canvas id="lens" width="168" height="168" hidden></canvas><article id="report" hidden></article><canvas title="Táhnutím posunete snímek, kolečkem procházíte sérii" id="canvas" aria-label="Snímek vyšetření"></canvas></div></div></section></main><script type="module" src="/src/main.js"></script></body></html>

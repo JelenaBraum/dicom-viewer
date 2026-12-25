@@ -1,3 +1,5 @@
+import { displaySamples } from './nifti.js';
+import { cineTiming } from './series.js';
 import { ImportError } from './issues.js';
 import { sbiChannel, decodeSbi } from './sbi.js';
 import { spatialTags } from './geometry.js';
@@ -116,7 +118,7 @@ export async function parseDicom(file, onJpeg) {
     throw new ImportError('DAMAGED', 'Obrazová data jsou neúplná nebo poškozená.');
   }
   const image = {
-    ...common, spatial: spatialTags(dataset), rows, columns, frames, bitsAllocated, bitsStored, signed,
+    ...common, spatial: spatialTags(dataset), rows, columns, frames, timing: cineTiming(dataset,frames), bitsAllocated, bitsStored, signed,
     rescaleType: dataset.string('x00281054'),
     slope: numberValue(dataset, 'x00281053', 1),
     intercept: numberValue(dataset, 'x00281052', 0),
@@ -184,15 +186,21 @@ function windowValue(value, center, width) {
   return Math.round(Math.max(0, Math.min(1, (value - (center - 0.5)) / (width - 1) + 0.5)) * 255);
 }
 
-export function renderDicom(canvas, image, { frame = 0, center, width, invert = false } = {}) {
+// Keep only the last grayscale transfer function, never source pixels.
+let lastWindow;
+export function renderDicom(canvas, image, { frame = 0, center, width, invert = false, thumbnail = false } = {}) {
   if (image.kind === 'sbi') throw new Error('Spektrální data SBI nelze přímo zobrazit.');
   if (!Number.isInteger(frame) || frame < 0 || frame >= image.frames) throw new Error('Požadovaný snímek neexistuje.');
   if (!Number.isFinite(center) || !Number.isFinite(width) || width < 1) ({ center, width } = defaultWindow(image));
-  if (canvas.width !== image.columns) canvas.width = image.columns;
-  if (canvas.height !== image.rows) canvas.height = image.rows;
+  const scale = thumbnail ? Math.min(1, 96 / Math.max(image.columns,image.rows)) : 1;
+  const w = Math.max(1,Math.round(image.columns*scale)), h = Math.max(1,Math.round(image.rows*scale));
+  const source = p => Math.floor((Math.floor(p/w)+0.5)*image.rows/h)*image.columns +
+    Math.floor((p%w+0.5)*image.columns/w);
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Snímek se nepodařilo zobrazit.');
-  const output = context.createImageData(image.columns, image.rows);
+  const output = context.createImageData(w,h);
   const count = image.rows * image.columns;
   if (image.photometric === 'RGB') {
     const start = image.pixelOffset + frame * frameSize(image);
@@ -201,7 +209,8 @@ export function renderDicom(canvas, image, { frame = 0, center, width, invert = 
       const scaled = windowValue(v, center, width);
       lut[v] = invert ? 255 - scaled : scaled;
     }
-    for (let i = 0; i < count; i++) {
+    for (let p = 0; p < w*h; p++) {
+      const i = thumbnail ? source(p) : p;
       if (image.ybr) {
         // Native 4:2:2 packs Y1 Y2 Cb Cr for each horizontal pixel pair.
         const paired = image.ybr === 'YBR_FULL_422';
@@ -209,35 +218,41 @@ export function renderDicom(canvas, image, { frame = 0, center, width, invert = 
         const y = image.bytes[pos + (paired ? i % 2 : 0)];
         const cb = image.bytes[pos + (paired ? 2 : 1)] - 128;
         const cr = image.bytes[pos + (paired ? 3 : 2)] - 128;
-        output.data[i * 4] = lut[clampByte(y + 1.402 * cr)];
-        output.data[i * 4 + 1] = lut[clampByte(y - 0.344136 * cb - 0.714136 * cr)];
-        output.data[i * 4 + 2] = lut[clampByte(y + 1.772 * cb)];
+        output.data[p * 4] = lut[clampByte(y + 1.402 * cr)];
+        output.data[p * 4 + 1] = lut[clampByte(y - 0.344136 * cb - 0.714136 * cr)];
+        output.data[p * 4 + 2] = lut[clampByte(y + 1.772 * cb)];
       } else for (let channel = 0; channel < 3; channel++) {
         const offset = image.planar ? channel * count + i : i * 3 + channel;
-        output.data[i * 4 + channel] = lut[image.bytes[start + offset]];
+        output.data[p * 4 + channel] = lut[image.bytes[start + offset]];
       }
-      output.data[i * 4 + 3] = 255;
+      output.data[p * 4 + 3] = 255;
     }
     context.putImageData(output, 0, 0);
     return;
   }
   const reverse = (image.photometric === 'MONOCHROME1') !== invert;
   const range = 2 ** image.bitsStored;
-  const lut = new Uint8Array(range);
-  for (let i = 0; i < range; i++) {
-    const sample = image.signed && i >= range / 2 ? i - range : i;
-    const scaled = windowValue(sample * image.slope + image.intercept, center, width);
-    lut[i] = reverse ? 255 - scaled : scaled;
+  const key = [range,image.signed,image.slope,image.intercept,center,width,reverse];
+  if (!lastWindow || !key.every((value,i)=>value===lastWindow.key[i])) {
+    const lut = new Uint8Array(range);
+    for (let i = 0; i < range; i++) {
+      const sample = image.signed && i >= range / 2 ? i - range : i;
+      const scaled = windowValue(sample * image.slope + image.intercept, center, width);
+      lut[i] = reverse ? 255 - scaled : scaled;
+    }
+    lastWindow = {key,lut};
   }
+  const {lut} = lastWindow;
   const stride = image.bitsAllocated / 8;
-  let offset = image.pixelOffset + frame * count * stride;
-  for (let i = 0; i < count; i++, offset += stride) {
+  const base = image.pixelOffset + frame * count * stride;
+  for (let p = 0; p < w*h; p++) {
+    const offset = base + (thumbnail ? source(p) : p)*stride;
     const raw = stride === 1 ? image.bytes[offset] : readWord(image, offset);
     const gray = lut[raw & (range - 1)];
-    output.data[i * 4] = gray;
-    output.data[i * 4 + 1] = gray;
-    output.data[i * 4 + 2] = gray;
-    output.data[i * 4 + 3] = 255;
+    output.data[p * 4] = gray;
+    output.data[p * 4 + 1] = gray;
+    output.data[p * 4 + 2] = gray;
+    output.data[p * 4 + 3] = 255;
   }
   context.putImageData(output, 0, 0);
 }
@@ -287,7 +302,7 @@ export async function readFrame(file, image, frame) {
   const bytes = image.packing ? await unpackBlock(file, image, frame, size)
     : new Uint8Array(await file.slice(start, start + size).arrayBuffer());
   if (bytes.length !== size) throw new Error('Neúplná obrazová data.');
-  return { ...image, bytes, frames: 1, pixelOffset: 0 };
+  return { ...image, bytes:image.nativeBytes?displaySamples(bytes,image):bytes, frames: 1, pixelOffset: 0 };
 }
 
 export async function readReport(file, image) {

@@ -2,18 +2,39 @@
 
 ## [Otevřít prohlížeč DICOM](https://jelenabraum.github.io/dicom-viewer/)
 
-Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM bez instalace a registrace. Přímo na stránce najdete **Nápovědu**. Aplikace slouží k orientačnímu prohlížení, není určena k diagnostice.
+Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM nebo NIfTI bez instalace a registrace. Přímo na stránce najdete **Nápovědu**. Aplikace slouží k orientačnímu prohlížení, není určena k diagnostice.
+
+Prohlížeč podporuje také NIfTI-1 a NIfTI-2 (jednosouborové `.nii` a `.nii.gz`). Stačí přetáhnout soubor, formát se rozpozná automaticky. Každý objem 4D souboru má vlastní sérii. U stejně velkých studií pomůže rozlišovací kód za rozměry. Pokud nelze ověřit prostorovou orientaci, zůstanou dostupné původní řezy bez MPR a 3D.
+
+Podporujeme skalární 2D až 4D data (8/16/32bitová celá čísla a konečné hodnoty float32/64), do 256 MiB před i po rozbalení, nejvýše 8 192 řezů celkem a 512 objemů. Dvojice .hdr/.img, komplexní a barevná data zatím neotevřeme. Relativní intenzity používají pro zobrazení společnou 16bitovou škálu souboru. Aplikace uchovává vzorky a vybrané údaje pro zobrazení, proto si originál ponechte. U zvířat počítejte s lidským označením směrů.
 
 **Použijte vlastní zařízení.** V běžném režimu import uloží místní kopie včetně osobních údajů. I po zavření stránky je může otevřít každý se stejným profilem prohlížeče.
 
 1. Otevřete odkaz výše, v nabídce **Komprese** vyberte způsob uložení a klikněte na **Přidat snímky** nebo **Vybrat složku**.
-2. Složku včetně podsložek můžete také přetáhnout přímo do stránky. Vlastní server nepotřebujete. Vyberte jeden nebo více souborů DICOM ze svého zařízení. Můžete vybrat i soubor ZIP. Pokud máte katalog DICOMDIR, přidejte celou složku včetně odkazovaných souborů.
+2. Složku včetně podsložek můžete také přetáhnout přímo do stránky. Vlastní server nepotřebujete. Vyberte jeden nebo více souborů DICOM nebo NIfTI ze svého zařízení. Můžete vybrat i soubor ZIP. Pokud máte katalog DICOMDIR, přidejte celou složku včetně odkazovaných souborů.
 3. Import běží na pozadí. Tlačítkem **Zastavit** ho přerušíte po aktuálním souboru. Už uložené snímky zůstanou dostupné. Počet snímků zahrnuje jednotlivé obrazy ve vícesnímkových souborech. Zprávy, katalogy a nepodporované podklady SBI se do něj nepočítají. Jde o výsledek indexování, úplné dekódování probíhá při prohlížení.
 4. První série se otevře automaticky. Další vyberete v seznamu **Studie**. Kolečkem nad obrazem nebo šipkami procházejte snímky, podle potřeby upravte jas, kontrast nebo zvětšení.
 
 Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. V běžném režimu je uloží do místního úložiště (IndexedDB). Pro odstranění kopií zavřete ostatní karty s aplikací, v poslední klikněte na **Smazat vše** a potvrďte. Originály na disku zůstanou beze změny.
 
 Pokud vám prohlížeč pomohl, můžete [podpořit jeho další vývoj](https://buymeacoffee.com/jelenabraum). Příspěvek je dobrovolný a nemá vliv na používání aplikace.
+
+### Procházení sérií a práce s maskami
+
+**Co je nového?** u čísla verze otevře místní přehled posledního stabilního vydání.
+
+- **Nástroje → Masky** nabízí podle série vstup do 3D povrchu, prázdnou masku u CT, MR a NIfTI nebo načtení uložené masky. **Jak na masky?** otevře obrázkový návod. Po sbalení Nástrojů zůstane editor nad snímkem.
+- **3D → Povrch → Vytvořit masku** přenese výběr před vyhlazením do původních řezů pravidelné CT nebo MR série v plném rozlišení (mimo SBI). U MR je práh relativní k obrazovému oknu. Štětec a guma upravují jeden řez, historie pojme až 40 tahů podle velikosti řezu. **Objem** promítá aktivní vrstvu růžově i přes zakryté části. Zmenšený náhled může vynechat jemné úpravy.
+- V **MPR** lze zapnout nebo vypnout růžový překryv aktivní vrstvy. Při příliš složitém povrchu vyzkoušejte **Ořez → Středních 50 %**. Výřez omezí každou osu na prostřední polovinu. **Celý rozsah** vrátí původní hranice.
+- **Rozdělit** používá dva body na jednom řezu. Výběr se šíří v celé masce po šesti sousedech, bez vážení fyzické rozteče. Druhá část přejde do volné vrstvy. Zkontrolujte výsledek po řezech, hlavně u silných řezů. Vrátit lze poslední rozdělení. Tři vrstvy se nepřekrývají.
+- **Nová maska na řezu** zapne štětec bez nutnosti vytvořit povrch. **Popředí a pozadí** vybere na jednom řezu propojené body s intenzitou bližší prvnímu vzorku než druhému. Nahradí aktivní vrstvu na tomto řezu. Ve 3D porovnejte povrch aktivní vrstvy bez vyhlazení a po dvou průchodech. Vyhlazení nepřepisuje vrstvy.
+- **Uložit masku** uloží jednu kopii tří vrstev na sérii v místním profilu bez historie. Po úpravě uložení opakujte. **Načíst masku** ověří shodu série. **Smazat uloženou masku** ponechá otevřenou pracovní kopii a snímky. Smazání studie smaže i její masku. Při obnovení stránky se neuložené změny ztratí, stejně jako při zavření karty. V režimu Jen teď a u balíčku jsou úpravy dočasné.
+- **Otevřít vyšetření** umožní vybrat soubory nebo složku. Na sdíleném počítači zvolte před výběrem **Jen teď**. Kompresi najdete v nabídce **Výkon a úložiště**.
+- **Skrýt studie** uvolní místo pro obraz. Seznam vrátíte tlačítkem **Zobrazit studie**. Klávesou Tab se dostanete i k odkazu **Přejít na snímek**.
+- Vyhledejte název studie, série nebo typ vyšetření i bez diakritiky. **Zobrazit vše** zruší hledání i skrytí technických sérií. Filtr nemění rozsah mazání. Smaže se celá vybraná studie včetně skrytých sérií.
+- Miniatury se vytvářejí z prostředního snímku viditelných sérií. Při přepínání v téže kartě se obnoví poslední zobrazený snímek. Po obnovení stránky se poloha nepamatuje.
+- Počet fází vychází z různých časových pozic v jedné sérii. Upozornění na mezeru mezi řezy je orientační. Chybějící začátek ani konec série z roztečí určit nelze.
+- **Přehrát** spustí vícesnímkový soubor. Při rychlosti 1× se použije časování DICOM, pokud je čitelné. Jinak se použije 8 snímků za sekundu. Skutečné tempo závisí na výkonu. Starší uložené položky mohou postrádat časování. Pro přehrání s časováním otevřete originál v režimu **Jen teď**.
 
 ### Dočasné prohlížení
 

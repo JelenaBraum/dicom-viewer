@@ -23,8 +23,12 @@ function release() {
 dialog.onclose = release;
 get('close-volume').onclick = () => dialog.close();
 
-export async function openVolume(items, settings, profile) {
+export async function openVolume(items, settings, profile, editor, startSurface = false) {
   release();
+  const make=get('make-mask'), overlay=get('overlay3');
+  make.disabled=true;
+  overlay.parentElement.hidden=true;
+  get('mask-note').textContent='';
   get('grid3').textContent = '';
   get('volume-title').textContent = '3D · Série';
   dialog.showModal();
@@ -47,6 +51,14 @@ export async function openVolume(items, settings, profile) {
     info.textContent = '3D nelze sestavit. Zkuste úsporný profil nebo pokračujte ve 2D.';
   }
   try {
+    const mask=editor.existing(grid);
+    overlay.checked=!!mask;
+    const limit=sampleLimit(grid.axes,profile);
+    const full=grid.axes.every(a=>a.length<=limit);
+    for (const option of get('mode3').querySelectorAll('option[value$="-mask"]')) option.disabled=!mask;
+    const allowed=full && image.kind!=='sbiCT';
+    get('mask-note').textContent=!full ? 'Maska vyžaduje plné rozlišení. Zkuste vyšší profil výkonu.' :
+      !allowed ? 'Pro experimentální SBI nelze masku vytvořit.' : 'Převezme výběr před vyhlazením. Neuložené úpravy zmizí při obnovení stránky.';
     const worker = new Worker(new URL('./volume-worker.js', import.meta.url), { type: 'module' });
     let timer, id = 0, yaw, pitch, ready = false, complete = false, dragging = false;
     signal.onabort = () => { clearTimeout(timer); worker.terminate(); };
@@ -124,11 +136,13 @@ export async function openVolume(items, settings, profile) {
       }
       get('hint3').textContent=message;
     }
-    const surface = () => mode.value === 'surface';
+    const comparing=()=>mode.value.endsWith('-mask');
+    const surface = () => mode.value === 'surface' || comparing();
     get('bone3').hidden = !ct;
     get('mix3').hidden = !ct;
     get('dense3').textContent=ct ? '● hustší struktury' : '● souvislé';
     function modelSettings() {
+      if (comparing()) return {surface:true, fromMask:true, smooth:mode.value==='smooth-mask'?2:0, upper:255, clean:false};
       return { surface: surface(), smooth: smooth.valueAsNumber, upper: upper.valueAsNumber, clean: clean.checked };
     }
     function restore(state) {
@@ -140,22 +154,36 @@ export async function openVolume(items, settings, profile) {
       yaw = state?.yaw ?? 0.35;
       pitch = state?.pitch ?? -0.15;
       palette.value = state?.color ?? (ct ? 'ivory' : 'ice');
-      sliders.forEach((key,i) => { get(key).value = state?.values[i] ?? (i === 0 && !ct ? 55 : defaults[i]); });
+      sliders.forEach((key,i) => { get(key).value = state?.values?.[i] ?? (i === 0 && !ct ? 55 : defaults[i]); });
       refresh();
     }
     function send(side, next) {
       const [threshold, opacity, zoom, ...crop] = values();
-      const view = { ct, yaw, pitch, threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
+      const view = { overlay: overlay.checked, ct, yaw, pitch, threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
+      if (view.fromMask) {
+        view.seed=view.point=null;
+        view.threshold=127;
+      }
       sent = view;
       point = null;
-      worker.postMessage({ next, view, side, id: ++id }, next ? [next.data.buffer] : []);
+      worker.postMessage({ next, view, side, id: ++id }, next ? [next.data.buffer, ...(next.mask ? [next.mask.buffer] : [])] : []);
     }
     // Finish one fast preview during continuous dragging. Only the newest
     // pending camera position matters. A new volume replaces any old work.
     let previewBusy = false, pending = false;
+    on(make,'click',()=>{
+      if (make.disabled || !dialog.open || !editor.replace()) return;
+      make.disabled=true;
+      info.textContent='Připravuji masku…';
+      worker.postMessage({capture:true,id:++id,view:{...shown,seed}});
+    });
     function refresh(next) {
+      make.disabled=true;
+      overlay.parentElement.hidden=!mask || surface();
       clearTimeout(timer);
-      get('volume-title').textContent=surface() ? '3D · Povrch' : '3D · Objem';
+      get('guide3').hidden=comparing();
+      get('save3').disabled=comparing();
+      get('volume-title').textContent=comparing() ? '3D · Vrstva '+get('active-layer').selectedOptions[0].textContent+' · '+mode.selectedOptions[0].textContent : surface() ? '3D · Povrch' : '3D · Objem';
       get('risk3').hidden=!surface();
       const nextKey=guideKey({crop:values().slice(3),...modelSettings()});
       if (next) results.clear();
@@ -164,7 +192,7 @@ export async function openVolume(items, settings, profile) {
         guide=costs=null;
         paintGuide();
       } else hint();
-      get('surface-options').hidden = !surface();
+      get('surface-options').hidden = !surface() || comparing();
       get('opacity').parentElement.hidden = surface();
       get('all3').disabled = seed == null;
       for (const field of [smooth,upper]) field.nextElementSibling.value = field.value;
@@ -181,6 +209,17 @@ export async function openVolume(items, settings, profile) {
     }
     worker.onmessage = ({ data }) => {
       if (signal.aborted || data.id !== id) return;
+      if (!dialog.open) return;
+      if (data.maskError) {
+        info.textContent='Masku nelze vytvořit. Zkontrolujte výběr a volnou paměť.';
+        make.disabled=false;
+        return;
+      }
+      if (data.mask) {
+        dialog.close();
+        editor.accept(grid,data.mask);
+        return;
+      }
       if (data.guide) {
         if (guideKey(sent)!==activeKey) return;
         guide=data.guide;
@@ -189,7 +228,7 @@ export async function openVolume(items, settings, profile) {
         paintGuide();
         return;
       }
-      if (sent.surface && sent.seed==null && !sent.point && (data.error==='complex' || data.triangles!=null)) {
+      if (sent.surface && !sent.fromMask && sent.seed==null && !sent.point && (data.error==='complex' || data.triangles!=null)) {
         const key=guideKey(sent);
         if (!results.has(key)) {
           if (results.size>=12) results.delete(results.keys().next().value);
@@ -207,16 +246,22 @@ export async function openVolume(items, settings, profile) {
         }
         stale=true;
         const reason={
-          complex:'Povrch je příliš složitý. Zmenšete výřez nebo změňte práh.',
+          complex:'Povrch je příliš složitý. V Ořezu zkuste Středních 50 %, menší výřez nebo jiný práh.',
           surface:'Povrch nelze sestavit. Zkuste menší výřez.',
           volume:'Objem nelze vykreslit. Zkuste úsporný profil.',
           empty:'Objem není vidět. Snižte práh nebo upravte ořez a zvětšení.',
         }[data.error] || 'Prázdný povrch. Snižte práh či vyhlazení nebo upravte horní mez a ořez.';
+        if (sent.fromMask || shown?.fromMask) {
+          canvas.hidden=true;
+          shown=null;
+          info.textContent=data.triangles===0?'Vrstva je v tomto výřezu prázdná. Zkontrolujte výběr vrstvy a vyhlazení.':reason;
+          return;
+        }
         info.textContent=reason+(shown ? ' Zůstává poslední náhled ('+(shown.surface?'povrch':'objem')+', práh '+shown.threshold+').' : '');
         return;
       }
       if (data.triangles != null) {
-        seed = data.seed;
+        if (!sent.fromMask) seed = data.seed;
         get('all3').disabled = seed == null;
       }
       shown=sent;
@@ -229,6 +274,11 @@ export async function openVolume(items, settings, profile) {
       if (!complete) return;
       if (data.side === resolution) {
         if (surface()) {
+          if (sent.fromMask) {
+            info.textContent=(sent.smooth?'Vyhlazeno ve dvou průchodech':'Bez vyhlazení')+' · '+data.triangles.toLocaleString('cs-CZ')+' trojúhelníků · Původní maska se nemění.';
+            return;
+          }
+          make.disabled=!allowed;
           info.textContent = (seed == null ? 'Povrch' : 'Vybraná část') + ' · ' +
             data.triangles.toLocaleString('cs-CZ') + ' trojúhelníků · Tažením otáčíte, kliknutím vybíráte.';
           return;
@@ -239,7 +289,7 @@ export async function openVolume(items, settings, profile) {
         timer = setTimeout(() => send(resolution), 160);
       }
     };
-    restore();
+    restore({surface:startSurface});
     on(dialog, 'input', event => {
       if ([orient,direction].includes(event.target)) return;
       const i = sliders.indexOf(event.target.id);
@@ -288,7 +338,7 @@ export async function openVolume(items, settings, profile) {
       refresh();
     });
     on(canvas, 'pointerup', e => {
-      if (stale || !surface() || !complete || !start || Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>3) return;
+      if (stale || comparing() || !surface() || !complete || !start || Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>3) return;
       const rect = canvas.getBoundingClientRect();
       point = [(e.clientX-rect.left)/rect.width, (e.clientY-rect.top)/rect.height];
     });
@@ -299,6 +349,13 @@ export async function openVolume(items, settings, profile) {
       get('zoom3').value = get('zoom3').valueAsNumber - Math.sign(e.deltaY)*10;
       refresh();
     });
+    function cropTo(margin) {
+      seed=point=null;
+      sliders.slice(3).forEach((key,i)=>{ get(key).value=i%2 ? 100-margin : margin; });
+      refresh();
+    }
+    on(get('center-crop'),'click',()=>cropTo(25));
+    on(get('full-crop'),'click',()=>cropTo(0));
     on(get('reset3'), 'click', () => restore());
     const slot = () => 'dicom-view-' + get('slot').value;
     const note = get('view-note');
@@ -329,7 +386,7 @@ export async function openVolume(items, settings, profile) {
     });
     const low = ct ? -1000 : settings.center-settings.width/2;
     const width = ct ? 2500 : settings.width;
-    const limit = sampleLimit(grid.axes, profile);
+
     const Raw = image.signed ? Int16Array : Uint16Array;
     for (const cap of limit > 56 ? [56,limit] : [limit]) {
       const { size, map, extent } = layout(grid.axes, cap);
@@ -361,7 +418,9 @@ export async function openVolume(items, settings, profile) {
       ready = true;
       complete = cap === limit;
       get('volume-controls').disabled = get('guide3').disabled = false;
-      refresh({ data, size, extent, gain: native ? image.slope*255/width : 1,
+      const selected=mask?.sample(size);
+      if (selected) for (let i=0;i<selected.length;i++) selected[i]=selected[i]===mask.label?255:0;
+      refresh({ data, mask:selected, size, extent, gain: native ? image.slope*255/width : 1,
         bias: native ? (image.intercept-low)*255/width : 0 });
     }
   } catch { failed(); }

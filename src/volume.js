@@ -56,7 +56,7 @@ export function interpolate(data, nx, ny, nz, x, y, z) {
   return u*(1-z)+v*z;
 }
 
-export function renderer({ data, size, extent, gain = 1, bias = 0 }, view, side) {
+export function renderer({ data, mask, size, extent, gain = 1, bias = 0 }, view, side) {
   const { yaw, pitch, zoom, threshold, opacity, color, crop } = view;
   const [nx,ny,nz] = size;
   const scale = size.map((v,i) => v / extent[i]);
@@ -94,11 +94,14 @@ export function renderer({ data, size, extent, gain = 1, bias = 0 }, view, side)
       let x = nx/2+(origin[0]+start*direction[0])*scale[0];
       let y = ny/2+(origin[1]+start*direction[1])*scale[1];
       let z = nz/2+(origin[2]+start*direction[2])*scale[2];
-      let light = 0, remain = 1;
-      for (let h=0; h<count && remain>0.008 && start+h*step<end; h++, x+=dx,y+=dy,z+=dz) {
+      let light = 0, remain = 1, hit = false;
+      const overlay = view.overlay && mask;
+      for (let h=0; h<count && (remain>0.008 || (overlay && !hit)) && start+h*step<end; h++, x+=dx,y+=dy,z+=dz) {
         const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
         if (ix<0 || iy<0 || iz<0 || ix>=nx || iy>=ny || iz>=nz) continue;
         const p = ix+nx*(iy+ny*iz);
+        if (overlay && mask[p]) hit=true;
+        if (remain<=0.008) continue;
         const value = Math.min(255, (fine ? sample(x,y,z) : data[p])*gain+bias);
         if (value <= threshold) continue;
         const gx = (sample(x-1,y,z)-sample(x+1,y,z))*scale[0]*gain;
@@ -116,6 +119,14 @@ export function renderer({ data, size, extent, gain = 1, bias = 0 }, view, side)
       rgba[p+1] = g*light;
       rgba[p+2] = blue*light;
       rgba[p+3] = 255*(1-remain);
+      // Project through occluding anatomy too, so additions below the threshold remain visible.
+      if (hit) {
+        const alpha=0.5+0.5*(1-remain);
+        rgba[p]=(127.5+0.5*(1-remain)*rgba[p])/alpha;
+        rgba[p+1]=(32.5+0.5*(1-remain)*rgba[p+1])/alpha;
+        rgba[p+2]=(74+0.5*(1-remain)*rgba[p+2])/alpha;
+        rgba[p+3]=255*alpha;
+      }
     }
   }
   return { rgba, row };

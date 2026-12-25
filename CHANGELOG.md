@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.20.0] - 2026-12-25
+
+### Added
+
+- Open NIfTI-1 and NIfTI-2 scans (.nii and .nii.gz), with separate series for each 4D volume.
+- Find series by thumbnail or name, filter technical images, resume the last slice and play multiframe images.
+- Draw masks on CT, MR and NIfTI slices or start from a 3D surface. Edit three layers, check them in MPR and 3D, and save masks locally.
+- Read illustrated mask instructions and release highlights inside the viewer.
+
+### Changed
+
+- Simplified the toolbar and narrow layouts, improved keyboard navigation and made scrolling and mask saving more responsive.
+
+### Fixed
+
+- Reject duplicate slice identifiers in reconstructions and protect replaced studies from stale tabs.
+
 ## [0.16.0] - 2026-12-25
 
 ### Added

@@ -1,3 +1,4 @@
+import { readNifti } from './nifti.js';
 import dicomParser from 'dicom-parser';
 import { spatialTags } from './geometry.js';
 import { indexDicom } from './dicom.js';
@@ -41,6 +42,8 @@ self.onmessage = async ({ data: { file, mode, repack, zip, entry, header, legacy
     if (entry) file = await extractEntry(archive, entry);
     // Requests are serial. Keep just this source for an optional UID comparison.
     lastInput = file;
+    const nifti=await readNifti(file,mode,(done,total)=>self.postMessage({niftiProgress:true,done,total}));
+    if (nifti) { self.postMessage(nifti); return; }
     const image = await indexDicom(file, () => self.postMessage('JPEG_START'));
     if (image.directory) {
       self.postMessage({ image });

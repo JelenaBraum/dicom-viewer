@@ -23,28 +23,67 @@ export async function loadFiles() {
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) return;
-      const { key, image, indexVersion, file } = cursor.value;
-      records.push({ key, image, indexVersion, size: file.size });
+      const { key, image, indexVersion, file, draft, generation } = cursor.value;
+      records.push({ key, image, indexVersion, generation, draftId:draft?.id, size: file.size });
       cursor.continue();
     };
   });
   return records;
 }
-export async function loadRecord(key) {
+export async function loadRecord({key,generation}) {
   const record = await transaction('readonly', store => store.get(key));
-  if (!record) throw new Error('Soubor nebyl nalezen.');
+  if (!record || record.generation!==generation) throw new Error('Soubor nebyl nalezen.');
   return record;
 }
-export const loadFile = async key => (await loadRecord(key)).file;
+export const loadFile = async item => (await loadRecord(item)).file;
 // A concurrent import from another tab must never overwrite an existing UID.
+// A volume is all-or-nothing even if a quota or concurrent import interrupts the transaction.
+export const saveVolume = records => transaction('readwrite',store=>{
+  try { for (const record of records) store.add(record); }
+  catch { store.transaction.abort(); }
+});
 export const saveFile = record => transaction('readwrite', store => store.add(record));
 // A conversion must never bring back a study deleted in another tab.
 export const replaceFile = record => transaction('readwrite', store => {
-  const request = store.getKey(record.key);
+  const request = store.get(record.key);
   request.onsuccess = () => {
-    if (request.result === undefined) store.transaction.abort();
-    else store.put(record);
+    if (!request.result || request.result.generation!==record.generation) store.transaction.abort();
+    else store.put({ ...record, draft:request.result.draft, generation:request.result.generation });
   };
 });
-export const deleteFiles = keys => transaction('readwrite', store => keys.forEach(key => store.delete(key)));
+// Reject the entire deletion if a different tab replaced a slice or saved a newer draft.
+export const deleteFiles = items => transaction('readwrite', store => {
+  for (const {key,generation,draftId} of items) {
+    const request=store.get(key);
+    request.onsuccess=()=>{
+      const record=request.result;
+      if (!record || record.generation!==generation || record.draft?.id!==draftId) store.transaction.abort();
+      else store.delete(key);
+    };
+  }
+});
 export const clearFiles = () => transaction('readwrite', store => store.clear());
+
+// Attach one packed draft to the first physical slice. Study deletion then
+// removes it atomically, including in older versions of the viewer.
+export async function writeDraft(anchor, draft) {
+  const expected=anchor.draftId;
+  const before=await loadRecord(anchor);
+  const copy=new Blob([await before.file.arrayBuffer()],{type:before.file.type});
+  await transaction('readwrite',store=>{
+    const request=store.get(anchor.key);
+    request.onsuccess=()=>{
+      const record=request.result;
+      if (!record || record.draft?.id!==expected || record.generation!==anchor.generation ||
+          record.file.size!==before.file.size || JSON.stringify(record.image)!==JSON.stringify(before.image)) {
+        store.transaction.abort();
+        return;
+      }
+      record.file=copy;
+      if (draft) record.draft=draft;
+      else delete record.draft;
+      store.put(record);
+    };
+  });
+  anchor.draftId=draft?.id;
+}
