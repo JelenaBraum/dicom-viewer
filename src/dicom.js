@@ -1,7 +1,9 @@
+import { ImportError } from './issues.js';
 import { sbiChannel, decodeSbi } from './sbi.js';
 import { spatialTags } from './geometry.js';
 import dicomParser from 'dicom-parser';
 import { frameSize, unpackBlock } from './compression.js';
+import { jpegFrames, joinParts, decodeJpeg } from './jpeg.js';
 import { decodeRLE } from './rle.js';
 
 const bigEndianSyntax = '1.2.840.10008.1.2.2';
@@ -16,23 +18,24 @@ function numberValue(dataset, tag, fallback) {
   return Number.isFinite(value) ? value : fallback;
 }
 
-export class ImageLimitError extends Error {}
-
-export async function parseDicom(file) {
-  if (file.size > 256 * 1024 ** 2) throw new ImageLimitError('Soubor DICOM přesahuje 256 MiB.');
+export async function parseDicom(file, onJpeg) {
+  if (file.size > 256 * 1024 ** 2) throw new ImportError('LIMIT', 'Soubor DICOM přesahuje 256 MiB.');
   let bytes;
   let dataset;
   try {
     bytes = new Uint8Array(await file.arrayBuffer());
     // Deflated transfer syntax is unsupported. Reject before the parser inflates it.
-    dataset = dicomParser.parseDicom(bytes, { inflater() { throw new Error(); } });
-  } catch {
-    throw new Error('Soubor se nepodařilo načíst jako DICOM.');
+    dataset = dicomParser.parseDicom(bytes, { inflater() { throw new ImportError('CODEC', 'Nepodporovaný DICOM Deflate.', '1.2.840.10008.1.2.1.99'); } });
+  } catch (error) {
+    if (error instanceof ImportError) throw error;
+    const code = !bytes ? 'UNKNOWN' : String.fromCharCode(...bytes.subarray(128,132)) === 'DICM' ? 'DAMAGED' : 'OTHER';
+    throw new ImportError(code, 'Soubor se nepodařilo načíst jako DICOM.');
   }
   const syntax = dataset.string('x00020010');
   const rle = syntax === '1.2.840.10008.1.2.5';
-  if (syntax && !rle && !supportedSyntaxes.has(syntax)) {
-    throw new Error('Tento formát nebo komprese snímku zatím nejsou podporovány.');
+  const jpeg = syntax === '1.2.840.10008.1.2.4.50';
+  if (syntax && !jpeg && !rle && !supportedSyntaxes.has(syntax)) {
+    throw new ImportError('CODEC', 'Tento formát nebo komprese snímku zatím nejsou podporovány.', syntax);
   }
   if (dataset.string('x00020002') === '1.2.840.10008.1.3.10' || dataset.elements.x00041220) {
     const records = dataset.elements.x00041220?.items || [];
@@ -90,23 +93,27 @@ export async function parseDicom(file) {
   const planar = dataset.uint16('x00280006');
   const bigEndian = syntax === bigEndianSyntax;
   const ybr = !rle && planar === 0 && (photometric === 'YBR_FULL' ||
-    (photometric === 'YBR_FULL_422' && columns % 2 === 0));
+    (photometric === 'YBR_FULL_422' && (jpeg || columns % 2 === 0)));
   const rgb = (photometric === 'RGB' || ybr) && samples === 3 && bitsAllocated === 8 &&
     bitsStored === 8 && !signed && [0, 1].includes(planar);
   const monochrome = samples === 1 && ['MONOCHROME1', 'MONOCHROME2'].includes(photometric);
-  if (rows * columns > 2 ** 24) throw new ImageLimitError('Obraz přesahuje 16 777 216 pixelů.');
+  if (rows * columns > 2 ** 24) throw new ImportError('LIMIT', 'Obraz přesahuje 16 777 216 pixelů.');
   const frames = Number(dataset.string('x00280008') ?? 1);
   const pixels = dataset.elements.x7fe00010;
+  if (jpeg && (bitsAllocated !== 8 || dataset.uint16("x00280101") !== 8 || highBit !== 7 ||
+      dataset.uint16('x00280103') !== 0 || (samples === 3 && planar !== 0))) {
+    throw new ImportError('FORMAT', 'JPEG Baseline vyžaduje 8 bitů bez znaménka.');
+  }
   if (!rows || !columns || !Number.isInteger(frames) || frames < 1 || !(rgb || monochrome) ||
       ![8, 16].includes(bitsAllocated) || bitsStored < 1 || bitsStored > bitsAllocated ||
       (highBit != null && highBit !== bitsStored - 1) ||
       !pixels || (bigEndian && bitsAllocated === 8 && pixels.vr !== 'OB') ||
-      !!pixels.encapsulatedPixelData !== rle) {
-    throw new Error('Uspořádání obrazových dat tohoto souboru není podporováno.');
+      !!pixels.encapsulatedPixelData !== (rle || jpeg)) {
+    throw new ImportError('FORMAT', 'Uspořádání obrazových dat tohoto souboru není podporováno.');
   }
   const requiredBytes = rows * columns * frames * (photometric === 'YBR_FULL_422' ? 2 : samples) * (bitsAllocated / 8);
-  if (!Number.isSafeInteger(requiredBytes) || (!rle && (pixels.length < requiredBytes || pixels.dataOffset + requiredBytes > bytes.length))) {
-    throw new Error('Obrazová data jsou neúplná nebo poškozená.');
+  if (!Number.isSafeInteger(requiredBytes) || (!jpeg && !rle && (pixels.length < requiredBytes || pixels.dataOffset + requiredBytes > bytes.length))) {
+    throw new ImportError('DAMAGED', 'Obrazová data jsou neúplná nebo poškozená.');
   }
   const image = {
     ...common, spatial: spatialTags(dataset), rows, columns, frames, bitsAllocated, bitsStored, signed,
@@ -118,10 +125,18 @@ export async function parseDicom(file) {
     photometric: ybr ? 'RGB' : photometric, ybr: ybr ? photometric : undefined,
     bigEndian, planar, bytes, pixelOffset: pixels.dataOffset,
   };
+  if (jpeg) {
+    onJpeg?.();
+    image.jpeg = photometric;
+    image.ybr = undefined;
+    image.fragments = jpegFrames(bytes, pixels, image);
+    image.bytes = await decodeJpeg(joinParts(bytes, image.fragments[0]), image);
+    image.pixelOffset = 0;
+  }
   if (rle) {
-    if (pixels.fragments?.length !== frames || (rgb && planar !== 1)) throw new Error('Neplatné uspořádání DICOM RLE.');
+    if (pixels.fragments?.length !== frames || (rgb && planar !== 1)) throw new ImportError('FORMAT', 'Neplatné uspořádání DICOM RLE.');
     image.fragments = pixels.fragments.map(({ position, length }) => {
-      if (position + length > bytes.length || length < 64) throw new Error('Neúplný blok RLE.');
+      if (position + length > bytes.length || length < 64) throw new ImportError('DAMAGED', 'Neúplný blok RLE.');
       return { position, length };
     });
     const first = image.fragments[0];
@@ -227,8 +242,8 @@ export function renderDicom(canvas, image, { frame = 0, center, width, invert = 
   context.putImageData(output, 0, 0);
 }
 
-export async function indexDicom(file) {
-  const image = await parseDicom(file);
+export async function indexDicom(file, onJpeg) {
+  const image = await parseDicom(file, onJpeg);
   if (image.directory) return image;
   if (image.kind === 'sbi') {
     const { file: source, ...metadata } = image;
@@ -252,6 +267,14 @@ export async function readFrame(file, image, frame) {
       : new Uint8Array(await file.slice(start,end).arrayBuffer());
     if (block.length !== image.channelLength) throw new Error('Neúplný blok SBI.');
     return { ...image, bytes: decodeSbi(block) };
+  }
+  if (image.jpeg) {
+    const parts = image.fragments[frame];
+    const start = parts[0].position, last = parts.at(-1), end = last.position + last.length;
+    const block = new Uint8Array(await file.slice(start,end).arrayBuffer());
+    if (block.length !== end-start) throw new Error('Neúplná data JPEG.');
+    const bytes = await decodeJpeg(joinParts(block,parts,start), image);
+    return { ...image, bytes, frames: 1, pixelOffset: 0 };
   }
   if (image.fragments) {
     const { position, length } = image.fragments[frame];

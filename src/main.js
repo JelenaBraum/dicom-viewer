@@ -1,4 +1,7 @@
 import './style.css';
+import { extractEntry } from './zip.js';
+import { version } from '../package.json';
+import { importIssues } from './issues.js';
 import { openVolume } from './view3d.js';
 import { openPlanes } from './mpr.js';
 import { setupTones } from './tones.js';
@@ -11,6 +14,9 @@ import { loadRecord, loadFile, loadFiles, saveFile, replaceFile, deleteFiles, cl
 import { canCompress } from './compression.js';
 
 const $ = id => document.getElementById(id);
+const modeName = new URLSearchParams(location.search).get('mode');
+// Old bookmarks must never reveal stored studies.
+const temporary = modeName === 'temp' || modeName === 'demo';
 const help = $('help');
 $('open-help').onclick = $('start-help').onclick = () => {
   help.showModal();
@@ -31,13 +37,13 @@ const cache = new FrameCache(decodeFrame, state => {
 });
 const profile = $('profile');
 try {
-  const saved = localStorage.getItem('dicom-viewer.profile');
+  const saved = !temporary && localStorage.getItem('dicom-viewer.profile');
   if (['low', 'balanced', 'high'].includes(saved)) profile.value = saved;
 } catch { /* Preferences are optional. */ }
 cache.setProfile(profile.value);
 profile.onchange = () => {
   cache.setProfile(profile.value);
-  try { localStorage.setItem('dicom-viewer.profile', profile.value); } catch { /* Session only. */ }
+  try { if (!temporary) localStorage.setItem('dicom-viewer.profile', profile.value); } catch { /* Session only. */ }
   if (displayed) cache.schedule(seriesIndex, index, displayed.image.bytes.length);
 };
 function formatBytes(bytes) {
@@ -54,6 +60,29 @@ function usage(records) {
 let busy = false;
 let stopped = false;
 const status = message => { $('status').textContent = message; };
+function showIssues(issues) {
+  const panel = $('issues');
+  const codes = issues?.codes();
+  panel.hidden = !codes;
+  panel.open = false;
+  $('copy-state').textContent = '';
+  $('codes').value = codes ? 'DICOM Viewer ' + version + '\n' + codes : '';
+  $('reasons').replaceChildren(...(issues?.lines() ?? []).map(line => {
+    const item = document.createElement('li');
+    item.textContent = line;
+    return item;
+  }));
+}
+$('copy-codes').onclick = async () => {
+  const text = $('codes').value;
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copy-state').textContent = 'Zkopírováno.';
+  } catch {
+    $('codes').select();
+    $('copy-state').textContent = 'Zkopírujte označený text ručně.';
+  }
+};
 const compression = $('compression');
 function describeCompression() {
   $('compression-hint').textContent = !canCompress ? 'Tento prohlížeč podporuje pouze plnou velikost.' : {
@@ -136,6 +165,10 @@ function renderList() {
         section.append(panel);
       }
     }
+    if (temporary) {
+      $('studies').append(section);
+      continue;
+    }
     const remove = document.createElement('button');
     remove.textContent = 'Smazat studii';
     remove.disabled = busy;
@@ -162,6 +195,7 @@ function clearDisplay() {
   current = null;
   displayed = null;
   drawVersion++;
+  $('position').textContent = '—';
   $('canvas').width = 0;
   $('report').replaceChildren();
   tones.clear();
@@ -231,7 +265,7 @@ async function drawCurrent(version) {
       $('canvas').width = 0;
       $('position').textContent = (index + 1) + ' / ' + frameCount;
       const record = item.file ? item : await loadRecord(item.key);
-      const lines = await readReport(record.file, record.image ?? item.image);
+      const lines = await readReport(record.entry ? await extractEntry(record.file, record.entry) : record.file, record.image ?? item.image);
       if (version !== drawVersion || !current) return;
       for (const { depth, label, value } of lines) {
         const row = document.createElement('div');
@@ -268,14 +302,26 @@ $('stop').onclick = () => { stopped = true; };
 
 function workerRequest(worker, data) {
   return new Promise((resolve, reject) => {
-    worker.onmessage = event => resolve(event.data);
-    worker.onerror = reject;
+    let timer;
+    worker.onmessage = event => {
+      if (event.data === 'JPEG_START') {
+        timer = setTimeout(() => {
+          worker.terminate();
+          reject(new Error('Časový limit JPEG.'));
+        }, 30000);
+        return;
+      }
+      clearTimeout(timer);
+      resolve(event.data);
+    };
+    worker.onerror = event => { clearTimeout(timer); reject(event); };
     worker.postMessage(data);
   });
 }
 
 function setBusy(active) {
   busy = active;
+  if (!temporary) $('temporary').disabled = active;
   $('show3').disabled = $('mpr').disabled = active;
   compression.disabled = active || !canCompress;
   $('importing').hidden = !active;
@@ -320,24 +366,27 @@ async function recompress(records, mode) {
 async function add(files, mode, choice = compression.value) {
   if (busy || !files.length) return;
   setBusy(true);
-  const level = mode === 'import' ? choice : 'full';
+  const level = mode === 'import' && !temporary ? choice : 'full';
   let originalSize = 0, storedSize = 0, fallbacks = 0;
   stopped = false;
-  const keys = new Set(items.map(item => item.key));
-  let worker, added = 0, failed = 0, oversized = 0, duplicates = 0, storageError = false;
+  const keys = new Map(items.map(item => [item.key, item]));
+  const issues = importIssues();
+  showIssues();
+  let worker, added = 0, frames = 0, storageError = false;
   const progress = $('progress');
   progress.max = files.length;
   progress.value = 0;
   status(`Zpracováno 0 z ${files.length} souborů.`);
   const references = new Set();
-  let directories = 0, zipErrors = 0;
+  let directories = 0;
   try {
     const queue = Array.from(files);
     for (let cursor = 0; cursor < queue.length; cursor++) {
       if (stopped) break;
       const record = queue[cursor];
       let file = mode === 'restore' || record.zipEntry ? null : record;
-      let image = mode === 'restore' && record.indexVersion === 2 ? record.image : null;
+      let image = mode === 'restore' && (record.indexVersion === 2 ||
+        (record.indexVersion === 3 && record.image?.jpeg)) ? record.image : null;
       if (image?.kind === 'sbi' && !image.checkedSbi) {
         worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
         try {
@@ -368,18 +417,17 @@ async function add(files, mode, choice = compression.value) {
         if (mode === 'import' && file && /\.zip$/i.test(file.name)) {
           const result = await workerRequest(worker, { file, zip: true });
           if (result?.entries?.length) {
-            queue.splice(cursor, 1, ...result.entries.map(zipEntry => ({ zipEntry })));
+            queue.splice(cursor, 1, ...result.entries.map(zipEntry => ({ zipEntry, archive: file })));
             progress.max = queue.length;
             cursor--;
             continue;
           }
-          zipErrors++;
+          issues.add('ZIP');
           progress.value++;
           continue;
         }
         const result = await workerRequest(worker, { file, mode: level, entry: record.zipEntry });
-        if (result?.limit) { oversized++; progress.value++; continue; }
-        if (result?.archiveError) zipErrors++;
+        if (!result?.image) issues.add(result?.code, result?.encoding);
         image = result?.image;
         packed = result?.packed;
         if (result?.fallback) fallbacks++;
@@ -387,22 +435,42 @@ async function add(files, mode, choice = compression.value) {
       if (image?.directory) {
         directories++;
         for (const id of image.references) references.add(id);
-      } else if (!image) failed++;
-      else if (keys.has(image.id)) duplicates++;
-      else {
+      } else if (image && keys.has(image.id)) {
+        const existing = keys.get(image.id);
+        try {
+          const compare = existing.file ? existing : await loadRecord(existing.key);
+          issues.add(needsIndex ? await workerRequest(worker, { compare }) : 'UNVERIFIED');
+        } catch { issues.add('UNVERIFIED'); }
+      } else if (image) {
         const key = mode === 'restore' ? record.key : image.id;
-        if (mode !== 'package' && needsIndex) {
-          try { await saveFile({ key, file: packed ?? file, image, indexVersion: 2 }); }
-          catch { storageError = true; if (mode === 'import') break; }
+        if (!temporary && mode !== 'package' && needsIndex) {
+          try {
+            const save = mode === 'restore' ? replaceFile : saveFile;
+            // Older viewers interpret all version 2 fragments as RLE. Force
+            // them to recheck the original JPEG syntax and skip it safely.
+            await save({ key, file: packed ?? file, image, indexVersion: image.jpeg ? 3 : 2 });
+          } catch (error) {
+            if (error?.name === 'ConstraintError') {
+              issues.add('UNVERIFIED');
+              progress.value++;
+              continue;
+            }
+            storageError = true;
+            if (mode === 'import') break;
+          }
         }
         if (mode === 'import') {
           originalSize += record.zipEntry?.bytes ?? file.size;
           storedSize += (packed ?? file).size;
         }
-        keys.add(key);
         const size = mode === 'restore' ? record.size : (packed ?? file).size;
-        items.push({ key, file: mode === 'package' ? file : null, size, image, persisted: mode !== 'package' });
+        const persisted = !temporary && mode !== 'package';
+        const item = { key, size, image, persisted, file: persisted ? null : record.archive ?? file,
+          entry: temporary ? record.zipEntry : undefined };
+        items.push(item);
+        keys.set(key, item);
         added++;
+        if (!image.report && image.kind !== 'sbi') frames += image.frames;
       }
       progress.value++;
       if (progress.value === 1 || progress.value % 25 === 0) {
@@ -411,20 +479,23 @@ async function add(files, mode, choice = compression.value) {
       }
     }
     const missing = [...references].filter(id => !keys.has(id)).length;
+    if (directories && (missing || !references.size)) issues.add('CATALOG');
+    if (storageError) issues.add('STORAGE');
+    showIssues(issues);
+    const reasons = issues.lines();
     status([
       stopped ? 'Import zastaven.' : '',
-      `Načteno ${added} z ${queue.length} souborů.`,
+      `Načteno ${added} z ${queue.length} souborů. Snímků: ${frames}.`,
+      reasons.length === 1 ? reasons[0] : reasons.length ? 'Přeskočené soubory najdete v podrobnostech importu.' : '',
       directories ? `DICOMDIR: ${references.size} odkazů, chybí ${missing}. ${missing || !added ? 'Vyberte celou složku se snímky.' : ''}` : '',
-      zipErrors ? 'Některá data ZIP nelze otevřít. Zkontrolujte velikost, šifrování a formát nebo archiv rozbalte.' : '',
       originalSize && level !== 'full' ? savings(originalSize, storedSize) : '',
       fallbacks ? `Komprese se nezdařila u ${fallbacks} souborů. Použita plná velikost.` : '',
-      duplicates ? `Duplicitní soubory: ${duplicates}.` : '',
-      oversized ? `Přes limit 256 MiB na soubor nebo 16 777 216 pixelů na obraz: ${oversized}.` : '',
-      failed ? `Nečitelné nebo nepodporované soubory: ${failed}.` : '',
-      storageError ? 'Ukládání selhalo. Zkontrolujte volné místo.' : '',
+      storageError && reasons.length > 1 ? 'Ukládání selhalo. Zkontrolujte volné místo.' : '',
       mode === 'package' ? 'Snímky z balíčku se neukládají.' : '',
     ].filter(Boolean).join(' '));
   } catch {
+    issues.add('UNKNOWN');
+    showIssues(issues);
     status('Zpracování na pozadí selhalo. Zkuste import zopakovat.');
   } finally {
     worker?.terminate();
@@ -517,18 +588,46 @@ $('show3').onclick = $('mpr').onclick = event => {
 $('previous').onclick = () => { index--; draw(); };
 $('next').onclick = () => { index++; draw(); };
 $('clear').onclick = async () => {
+  if (temporary) return;
   if (!confirm('Smazat všechny uložené studie?')) return;
-  try { await clearFiles(); items.length = 0; clearDisplay(); renderList(); $('empty').hidden = false; $('image-area').hidden = true; status('Studie byly smazány.'); }
+  try { await clearFiles(); showIssues(); items.length = 0; clearDisplay(); renderList(); $('empty').hidden = false; $('image-area').hidden = true; status('Studie byly smazány.'); }
   catch { status('Studie se nepodařilo smazat.'); }
 };
+function switchMode(mode) {
+  const url = new URL(location.href);
+  if (mode) url.searchParams.set('mode', mode);
+  else url.searchParams.delete('mode');
+  location.replace(url);
+}
+
 async function initialize() {
+  $('temporary').onclick = () => switchMode(temporary ? '' : 'temp');
+  if (temporary) {
+    document.body.classList.add('temporary');
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) location.reload();
+    });
+    $('temporary').textContent = 'Zpět k uloženým studiím';
+    $('mode-note').textContent = 'Jen teď · bez uložení';
+    document.querySelector('.privacy').textContent = 'Snímky se neukládají. Obnovením nebo zavřením stránky zmizí. Návrat do běžného režimu otevře uložené studie.';
+    $('clear').hidden = true;
+    $('clear').disabled = true;
+    restoring = false;
+    status('Vyberte soubory nebo složku.');
+    return;
+  }
   for (const input of inputs) input.disabled = true;
   $('clear').disabled = true;
   try {
     const saved = await loadFiles();
     if (saved.length) await add(saved, 'restore');
     else status('Vyberte soubory nebo složku.');
-  } catch { status('Místní úložiště není dostupné. Zkontrolujte nastavení prohlížeče.'); }
+  } catch {
+    const issues = importIssues();
+    issues.add('STORAGE');
+    showIssues(issues);
+    status('Místní úložiště není dostupné. Zkontrolujte nastavení prohlížeče.');
+  }
   finally {
     restoring = false;
     for (const input of inputs) input.disabled = false;

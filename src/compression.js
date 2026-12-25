@@ -141,12 +141,17 @@ export async function repackFile(file, image, mode) {
   const original = await restoreOriginal(file, image);
   const packed = await packFile(original, metadata, mode);
   const restored = await restoreOriginal(packed.file, packed.image);
-  if (restored.size !== original.size) throw new Error('Kontrola velikosti selhala.');
+  if (!await sameBytes(original, restored)) throw new Error('Kontrola dat selhala.');
+  return packed;
+}
+
+export async function sameBytes(original, restored) {
+  if (restored.size !== original.size) return false;
   const chunk = 1024 * 1024;
   for (let i = 0; i < original.size; i += chunk) {
     const a = new Uint8Array(await original.slice(i, i + chunk).arrayBuffer());
     const b = new Uint8Array(await restored.slice(i, i + chunk).arrayBuffer());
-    if (a.length !== b.length || a.some((value, j) => value !== b[j])) throw new Error('Kontrola dat selhala.');
+    if (a.length !== b.length || a.some((value, j) => value !== b[j])) return false;
   }
-  return packed;
+  return true;
 }

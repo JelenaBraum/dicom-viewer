@@ -1,12 +1,21 @@
 import dicomParser from 'dicom-parser';
 import { spatialTags } from './geometry.js';
-import { ImageLimitError, indexDicom } from './dicom.js';
-import { packFile, repackFile, restoreOriginal } from './compression.js';
+import { indexDicom } from './dicom.js';
+import { ImportError } from './issues.js';
+import { packFile, repackFile, restoreOriginal, sameBytes } from './compression.js';
 import { extractEntry, zipEntries } from './zip.js';
 
-let archive;
-self.onmessage = async ({ data: { file, mode, repack, zip, entry, header, legacySbi } }) => {
+let archive, lastInput;
+self.onmessage = async ({ data: { file, mode, repack, zip, entry, header, legacySbi, compare } }) => {
   try {
+    if (compare) {
+      if (compare.entry) compare.file = await extractEntry(compare.file, compare.entry);
+      const match = lastInput.size === (compare.image.packing?.originalSize ?? compare.file.size) &&
+        await sameBytes(lastInput, await restoreOriginal(compare.file, compare.image));
+      self.postMessage(match ? 'DUPLICATE' : 'CONFLICT');
+      return;
+    }
+    lastInput = null;
     if (legacySbi) {
       const original = await restoreOriginal(file, legacySbi);
       const image = await indexDicom(original);
@@ -30,7 +39,9 @@ self.onmessage = async ({ data: { file, mode, repack, zip, entry, header, legacy
       return;
     }
     if (entry) file = await extractEntry(archive, entry);
-    const image = await indexDicom(file);
+    // Requests are serial. Keep just this source for an optional UID comparison.
+    lastInput = file;
+    const image = await indexDicom(file, () => self.postMessage('JPEG_START'));
     if (image.directory) {
       self.postMessage({ image });
       return;
@@ -42,10 +53,9 @@ self.onmessage = async ({ data: { file, mode, repack, zip, entry, header, legacy
       self.postMessage({ image, packed: entry ? file : null, fallback: true });
     }
   } catch (error) {
-    if (error instanceof ImageLimitError) {
-      self.postMessage({ limit: true });
-      return;
-    }
-    self.postMessage(zip || entry ? { archiveError: true } : null);
+    if (compare) self.postMessage('UNVERIFIED');
+    else if (legacySbi || repack || header) self.postMessage(null);
+    else if (error instanceof ImportError) self.postMessage({ code: error.code, encoding: error.encoding });
+    else self.postMessage({ code: zip || (entry && !lastInput) ? 'ZIP' : 'UNKNOWN' });
   }
 };

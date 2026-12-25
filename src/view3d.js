@@ -1,3 +1,4 @@
+import { boneLevel, faces, visibleFaces } from './guide3.js';
 import { geometry } from './geometry.js';
 import { decodeFrame } from './decoder.js';
 import { supportsCT } from './tones.js';
@@ -6,7 +7,7 @@ import { layout, insert, sampleLimit, averageSbi } from './volume.js';
 const get = id => document.getElementById(id);
 const dialog = get('volume'), canvas = get('projection'), info = get('volume-info');
 const sliders = ['threshold','opacity','zoom3','x0','x1','y0','y1','z0','z1'];
-const defaults = [125,55,120,0,100,0,100,0,100];
+const defaults = [boneLevel,55,120,0,100,0,100,0,100];
 let session;
 
 function release() {
@@ -14,7 +15,10 @@ function release() {
   session = null;
   canvas.width = 0;
   canvas.hidden = true;
-  get('volume-controls').disabled = true;
+  get('volume-controls').disabled = get('guide3').disabled = true;
+  get('cube3').style.display = 'none';
+  get('map3').width = 255;
+  get('hint3').textContent = get('level3').textContent = '';
 }
 dialog.onclose = release;
 get('close-volume').onclick = () => dialog.close();
@@ -22,6 +26,7 @@ get('close-volume').onclick = () => dialog.close();
 export async function openVolume(items, settings, profile) {
   release();
   get('grid3').textContent = '';
+  get('volume-title').textContent = '3D · Série';
   dialog.showModal();
   const controller = session = new AbortController();
   const { signal } = controller;
@@ -49,9 +54,80 @@ export async function openVolume(items, settings, profile) {
     const values = () => sliders.map(key => get(key).valueAsNumber);
     const palette = get('palette');
     const mode = get('mode3'), smooth = get('smooth3'), upper = get('upper3'), clean = get('clean3');
-    let seed = null, point = null;
+    let seed = null, point = null, guide, sent, shown, stale = false;
+    const cube=get('cube3'), orient=get('orient3'), direction=get('direction3');
+    const threshold=get('threshold');
+    direction.replaceChildren(new Option('Natočit…',''));
+    faces.forEach(([label],i)=>direction.add(new Option(['Zprava','Zleva','Zepředu','Zezadu','Od hlavy','Od nohou'][i],i)));
+    function turn(i) {
+      [,yaw,pitch]=faces[i];
+      direction.value='';
+      refresh();
+    }
+    on(direction,'change',()=>{ if (direction.value) turn(+direction.value); });
+    on(cube,'click',e=>{ if (e.target.dataset.face) turn(+e.target.dataset.face); });
+    function drawCube() {
+      cube.style.display=shown && orient.checked ? 'block' : 'none';
+      if (!shown || !orient.checked) return;
+      cube.replaceChildren();
+      for (const {i,label,x,y,z,points} of visibleFaces(shown.yaw,shown.pitch)) {
+        const node=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag);
+        const group=node('g'), face=node('polygon'), text=node('text'), title=node('title');
+        face.setAttribute('points',points.map(p=>p.join(',')).join(' '));
+        face.setAttribute('fill', ['#23485c','#175d59','#493e63'][i>>1]);
+        face.dataset.face=i;
+        title.textContent=label;
+        group.append(title,face);
+        if (z< -0.39) {
+          text.setAttribute('x',x);
+          text.setAttribute('y',y);
+          text.textContent=label;
+          group.append(text);
+        }
+        cube.append(group);
+      }
+    }
+    on(orient,'change',drawCube);
+    const results=new Map();
+    let costs, limit3, activeKey;
+    const guideKey=view=>JSON.stringify([view.crop,view.surface,view.surface && view.upper,
+      view.surface && view.clean,view.surface && view.smooth]);
+    function paintGuide() {
+      const ctx=get('map3').getContext('2d');
+      ctx.clearRect(0,0,255,3);
+      guide?.forEach((v,i)=>{
+        const exact=results.get(activeKey)?.get(i);
+        const code=exact===0 ? 0 : exact>0 && !v ? 2 : v;
+        ctx.fillStyle=['#627589','#ff8584','#ffce70','#56dec1',null,null,'#8db6ff'][code];
+        ctx.fillRect(i,0,1,3);
+        if (exact==='complex' || (exact==null && costs && costs[i]>=limit3*0.95)) {
+          ctx.fillStyle='#ef9cfa';
+          ctx.fillRect(i,0,1,exact==='complex' ? 3 : 1);
+        }
+      });
+      hint();
+    }
+    function hint() {
+      const t=threshold.valueAsNumber;
+      get('level3').textContent=t;
+      const exact=results.get(activeKey)?.get(t);
+      const label=['Spíš prázdné','Málo dat nebo útržky','Přechod',ct ? 'Hustší struktury' : 'Spíš souvislé',
+        'Riziko limitu','Blízko limitu','I méně husté tkáně'];
+      let message=guide ? label[guide[t]] : 'Počítám odhad…';
+      if (costs && costs[t]>=limit3*0.95) message+=' · Riziko limitu';
+      if (costs && guide && costs[t]) message+=' · ≈ '+Math.round(costs[t]).toLocaleString('cs-CZ')+' △';
+      if (exact==='complex') message='Překročen limit povrchu';
+      else if (exact===0) message='Prázdný povrch';
+      else if (exact>0) {
+        const extra=guide && guide[t] ? label[guide[t]]+' · ' : '';
+        message=extra+'Sestaveno · '+exact.toLocaleString('cs-CZ')+' △';
+      }
+      get('hint3').textContent=message;
+    }
     const surface = () => mode.value === 'surface';
     get('bone3').hidden = !ct;
+    get('mix3').hidden = !ct;
+    get('dense3').textContent=ct ? '● hustší struktury' : '● souvislé';
     function modelSettings() {
       return { surface: surface(), smooth: smooth.valueAsNumber, upper: upper.valueAsNumber, clean: clean.checked };
     }
@@ -69,7 +145,8 @@ export async function openVolume(items, settings, profile) {
     }
     function send(side, next) {
       const [threshold, opacity, zoom, ...crop] = values();
-      const view = { yaw, pitch, threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
+      const view = { ct, yaw, pitch, threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
+      sent = view;
       point = null;
       worker.postMessage({ next, view, side, id: ++id }, next ? [next.data.buffer] : []);
     }
@@ -78,6 +155,15 @@ export async function openVolume(items, settings, profile) {
     let previewBusy = false, pending = false;
     function refresh(next) {
       clearTimeout(timer);
+      get('volume-title').textContent=surface() ? '3D · Povrch' : '3D · Objem';
+      get('risk3').hidden=!surface();
+      const nextKey=guideKey({crop:values().slice(3),...modelSettings()});
+      if (next) results.clear();
+      if (next || activeKey!==nextKey) {
+        activeKey=nextKey;
+        guide=costs=null;
+        paintGuide();
+      } else hint();
       get('surface-options').hidden = !surface();
       get('opacity').parentElement.hidden = surface();
       get('all3').disabled = seed == null;
@@ -95,28 +181,56 @@ export async function openVolume(items, settings, profile) {
     }
     worker.onmessage = ({ data }) => {
       if (signal.aborted || data.id !== id) return;
-      if (data.error) {
-        previewBusy = false;
-        canvas.hidden = true;
-        info.textContent = 'Povrch se nepodařilo sestavit. Zmenšete výřez, zvyšte práh nebo přepněte na objem.';
-        if (pending) refresh();
+      if (data.guide) {
+        if (guideKey(sent)!==activeKey) return;
+        guide=data.guide;
+        costs=data.costs;
+        limit3=data.triangleLimit;
+        paintGuide();
         return;
       }
-      if (!pending && data.triangles != null) {
+      if (sent.surface && sent.seed==null && !sent.point && (data.error==='complex' || data.triangles!=null)) {
+        const key=guideKey(sent);
+        if (!results.has(key)) {
+          if (results.size>=12) results.delete(results.keys().next().value);
+          results.set(key,new Map());
+        }
+        results.get(key).set(sent.threshold,data.error || data.triangles);
+        if (key===activeKey) paintGuide();
+      }
+      if (pending) { previewBusy=false; return refresh(); }
+      if (data.error || data.triangles===0) {
+        previewBusy = false;
+        if (data.error==='empty' && data.side!==resolution && complete && !dragging) {
+          timer=setTimeout(()=>send(resolution),160);
+          return;
+        }
+        stale=true;
+        const reason={
+          complex:'Povrch je příliš složitý. Zmenšete výřez nebo změňte práh.',
+          surface:'Povrch nelze sestavit. Zkuste menší výřez.',
+          volume:'Objem nelze vykreslit. Zkuste úsporný profil.',
+          empty:'Objem není vidět. Snižte práh nebo upravte ořez a zvětšení.',
+        }[data.error] || 'Prázdný povrch. Snižte práh či vyhlazení nebo upravte horní mez a ořez.';
+        info.textContent=reason+(shown ? ' Zůstává poslední náhled ('+(shown.surface?'povrch':'objem')+', práh '+shown.threshold+').' : '');
+        return;
+      }
+      if (data.triangles != null) {
         seed = data.seed;
         get('all3').disabled = seed == null;
       }
+      shown=sent;
+      stale=false;
+      drawCube();
       canvas.width = canvas.height = data.side;
       canvas.getContext('2d').putImageData(new ImageData(data.rgba, data.side), 0, 0);
       canvas.hidden = false;
       previewBusy = false;
-      if (pending) return refresh();
       if (!complete) return;
       if (data.side === resolution) {
         if (surface()) {
-          info.textContent = data.triangles ? (seed == null ? 'Povrch' : 'Vybraná část') + ' · ' +
-            data.triangles.toLocaleString('cs-CZ') + ' trojúhelníků · Tažením otáčíte, kliknutím vybíráte.'
-            : 'Výběr je prázdný. Snižte práh nebo vyhlazení, případně obnovte výřez.';
+          info.textContent = (seed == null ? 'Povrch' : 'Vybraná část') + ' · ' +
+            data.triangles.toLocaleString('cs-CZ') + ' trojúhelníků · Tažením otáčíte, kliknutím vybíráte.';
           return;
         }
         info.textContent = '3D · ' + resolution + ' px · Tažením otáčíte, kolečkem přibližujete.';
@@ -126,7 +240,8 @@ export async function openVolume(items, settings, profile) {
       }
     };
     restore();
-    on(get('volume-controls'), 'input', event => {
+    on(dialog, 'input', event => {
+      if ([orient,direction].includes(event.target)) return;
       const i = sliders.indexOf(event.target.id);
       if (event.target === get('slot')) return;
       if (i === 0 || i >= 3 || event.target === upper || event.target === clean) seed = point = null;
@@ -150,7 +265,7 @@ export async function openVolume(items, settings, profile) {
     });
     on(get('bone3'), 'click', () => {
       mode.value = 'surface';
-      get('threshold').value = 125;
+      get('threshold').value = boneLevel;
       upper.value = 255;
       smooth.value = 1;
       clean.checked = true;
@@ -173,7 +288,7 @@ export async function openVolume(items, settings, profile) {
       refresh();
     });
     on(canvas, 'pointerup', e => {
-      if (!surface() || !complete || !start || Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>3) return;
+      if (stale || !surface() || !complete || !start || Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>3) return;
       const rect = canvas.getBoundingClientRect();
       point = [(e.clientX-rect.left)/rect.width, (e.clientY-rect.top)/rect.height];
     });
@@ -221,7 +336,7 @@ export async function openVolume(items, settings, profile) {
       const native = cap === limit;
       const data = new (native ? Raw : Uint8ClampedArray)(size[0]*size[1]*size[2]);
       get('grid3').textContent = (native && size.every((n,i) => n === grid.axes[i].length)
-        ? 'Plné rozlišení' : 'Zmenšený náhled') + ' · ' + size.join(' × ');
+        ? 'Plné rozlišení' : 'Zmenšený náhled') + ' · ' + size.join(' × ') + (grid.oblique ? ' · Šikmé řezy, orientace je přibližná.' : '');
       let count = 0;
       const average = native && image.kind === 'sbiCT' && size.some((n,i) => n < grid.axes[i].length);
       const total = average ? grid.sorted.length : map[2].length;
@@ -245,7 +360,7 @@ export async function openVolume(items, settings, profile) {
       seed = point = null;
       ready = true;
       complete = cap === limit;
-      get('volume-controls').disabled = false;
+      get('volume-controls').disabled = get('guide3').disabled = false;
       refresh({ data, size, extent, gain: native ? image.slope*255/width : 1,
         bias: native ? (image.intercept-low)*255/width : 0 });
     }
