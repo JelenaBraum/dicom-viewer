@@ -107,6 +107,10 @@ header{flex-wrap:wrap;gap:8px}
 .help-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: #1a2734 }
 .help-head h2 { margin: 0 }
 .help-body { padding: 0 20px 6px }
+#mask-guide h3 { font-size: 1em; margin: 1.4em 0 .4em; color: #80e2d0 }
+.mask-example { display: flex; gap: 12px; text-align: center; font-size: .9em }
+.mask-example figure { flex: 1; min-width: 0; margin: 0 }
+.mask-example svg { display: block; width: 100%; background: #070d12; border-radius: 8px; margin-bottom: 4px }
 #help ol { padding-left: 22px }
 #help li { margin-bottom: 12px }
 #help details { border-top: 1px solid #304253 }

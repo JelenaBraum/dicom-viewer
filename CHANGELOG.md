@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Changed
 
+- Explain mask selection, correction, layers and local saving with an illustrated guide.
 - Simplified the opening screen and storage choices. Added a collapsible study list, compact image controls and grouped advanced tools.
 - Improved narrow layouts, keyboard navigation, focus visibility and accessible labels for import and image controls.
 

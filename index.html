@@ -36,13 +36,47 @@
       <p>Zvolte <b>Vybrat soubory</b> nebo <b>Vybrat složku</b>. Prohlížeč rozpozná DICOM i NIfTI (.nii a .nii.gz). Soubor .nii.gz nemusíte rozbalovat. U 4D dat najdete každý objem zvlášť v seznamu sérií.</p>
       <p>U NIfTI nelze spolehlivě určit druh vyšetření. Intenzity označené jako relativní jsou přepočtené pro zobrazení. Při chybějící nebo rozporné orientaci zobrazíme jen původní řezy. U zvířat názvy stran a rovin odpovídají lidské soustavě souřadnic.</p>
     </details>
-    <details><summary>Jak upravím vlastní masku?</summary>
-      <p>V 3D zvolte <b>Povrch</b>. Nastavte práh a ořez, případně klikněte na souvislou část. Po dopočítání v plném rozlišení zvolte <b>Vytvořit masku</b>. Převezme se výběr před vyhlazením. U MR závisí práh na nastavení obrazového okna.</p>
-      <p>Ve 2D kreslete štětcem nebo gumou na aktuálním řezu. Poloměr 0 upravuje jednotlivé pixely. Posun vrátí tažení obrazu. Vrátit a Zopakovat přejdou na upravený řez. Ve 3D v režimu Objem růžová projekce ukáže aktivní vrstvu i přes zakryté části. Jemné změny kontrolujte v původních řezech.</p>
-      <p>Každý bod patří nejvýše jedné ze tří vrstev. Vyberte vrstvu a zvolte <b>Rozdělit</b>. Klikněte do obou částí téže vrstvy na jednom řezu. Druhá část přejde do volné vrstvy podle vzdálenosti po sousedních bodech v celém objemu. Hranice je odhad. Zkontrolujte ji i v dalších řezech, případně zvolte Vrátit.</p>
-      <p>U MR můžete začít tlačítkem <b>Nová maska MR</b>. Zvolte <b>Popředí a pozadí</b> a klikněte nejprve dovnitř oblasti a potom na okolí. Souvislé body s intenzitou bližší prvnímu vzorku nahradí aktivní vrstvu jen na tomto řezu.</p>
-      <p>V nabídce 3D přepínejte mezi původní a vyhlazenou maskou. Oba povrchy vycházejí z aktivní vrstvy včetně ručních úprav. Vyhlazení může skrýt tenké části. Data masky zůstávají stejná. V MPR lze zapnout růžový překryv aktivní vrstvy ve všech třech rovinách.</p>
-      <p><b>Uložit masku</b> uloží kopii všech vrstev v prohlížeči k této sérii bez historie tahů. Na sdíleném zařízení ji může otevřít každý se stejným profilem. Po dalších úpravách ji uložte znovu. <b>Zavřít masku</b> zahodí pracovní kopii. <b>Smazat uloženou masku</b> odstraní jen uloženou kopii. Smazáním studie odstraníte i její masky. V režimu Jen teď a v soukromém balíčku se maska neukládá.</p>
+    <details id="mask-guide"><summary>Co je maska a jak s ní začít?</summary>
+      <p>Maska je jako průhledná fólie položená na snímek. Barvou si na ní označíte třeba jednu kost, abyste mohli sledovat její tvar na sousedních řezech nebo si ji prohlédnout ve 3D. <b>Původní snímky se nezmění.</b> Co do výběru patří, určujete vy. Barva neoznačuje nález.</p>
+      <h3>První pokus na MR nebo NIfTI</h3>
+      <ol>
+        <li>Najděte řez, kde je vybraná oblast dobře odlišitelná od okolí. Zvolte <b>Nová maska MR</b> nebo u NIfTI <b>Nová maska</b>.</li>
+        <li>Zvolte <b>Popředí a pozadí</b>. Klikněte nejprve dovnitř oblasti (1), potom těsně vedle ní do odlišně světlého okolí (2).</li>
+      </ol>
+      <div class="mask-example"><figure>
+        <svg viewBox="0 0 180 132" role="img" aria-label="Bod 1 ve světlé oblasti vlevo, bod 2 v tmavším okolí.">
+          <ellipse cx="90" cy="66" rx="79" ry="58" fill="#b5bbc0"/>
+          <ellipse cx="90" cy="66" rx="73" ry="52" fill="#626972"/>
+          <path fill="#343a41" d="M37 73Q20 47 61 29T137 43Q160 71 131 93T65 98Z"/>
+          <path fill="#808991" d="M107 39C146 32 156 82 120 86S84 48 107 39Z"/>
+          <path fill="#e2e4e6" d="M45 47C65 26 94 48 79 65S66 94 45 83Q25 70 45 47Z"/>
+          <g fill="#10222b" stroke="#62ecd4" stroke-width="2"><circle cx="55" cy="61" r="13"/><circle cx="89" cy="83" r="13"/></g>
+          <g fill="white" text-anchor="middle" font-size="17" font-weight="bold"><text x="55" y="67">1</text><text x="89" y="89">2</text></g>
+        </svg><figcaption>Dva body na témže řezu</figcaption>
+      </figure><figure>
+        <svg viewBox="0 0 180 132" role="img" aria-label="Růžová vrstva pokrývá vybranou světlou oblast, okolí zůstává šedé.">
+          <ellipse cx="90" cy="66" rx="79" ry="58" fill="#b5bbc0"/>
+          <ellipse cx="90" cy="66" rx="73" ry="52" fill="#626972"/>
+          <path fill="#343a41" d="M37 73Q20 47 61 29T137 43Q160 71 131 93T65 98Z"/>
+          <path fill="#808991" d="M107 39C146 32 156 82 120 86S84 48 107 39Z"/>
+          <path fill="#fb639f" d="M45 47C65 26 94 48 79 65S66 94 45 83Q25 70 45 47Z"/>
+        </svg><figcaption>Výběr na jednom řezu</figcaption>
+      </figure></div>
+      <p>Podle jasu se vybere souvislá oblast podobnější prvnímu bodu. <b>Výběr nahradí aktivní vrstvu jen na tomto řezu.</b> Pokud se rozlije do okolí, zvolte <b>Vrátit</b> a zkuste jinou dvojici bodů. Pro prostorový tvar označte oblast i na dalších řezech.</p>
+      <h3>Jak začít z 3D, třeba u CT</h3>
+      <p>V nabídce <b>3D → Povrch</b> upravte práh a ořez. Kliknutím můžete vybrat souvislou část. Po dokončení výpočtu zvolte <b>Vytvořit masku</b>. Přenesete výběr z celého objemu před vyhlazením. U MR závisí práh i na nastavení obrazového okna.</p>
+      <p><b>Tlačítko není dostupné?</b> Maska potřebuje pravidelnou sérii s ověřenou geometrií. Ze zmenšeného 3D náhledu ani z experimentálního SBI ji vytvořit nelze. Pokud máte dost paměti, zkuste ve <b>Výkon a úložiště</b> vyšší profil a otevřete 3D znovu.</p>
+      <h3>Jak výběr opravit a zkontrolovat</h3>
+      <ul>
+        <li><b>Štětec</b> přidává, <b>Guma</b> ubírá na aktuálním řezu. Poloměr 0 upravuje jednotlivé pixely. <b>Posun</b> vrátí tažení obrazu. <b>Vrátit</b> a <b>Zopakovat</b> přejdou na upravený řez.</li>
+        <li>Vypněte a zapněte políčko <b>Maska</b> a porovnejte okraje s původním snímkem. V <b>MPR · 3 roviny</b> zapněte <b>Zobrazit aktivní vrstvu</b>. Mezery mezi řezy nejlépe uvidíte z boku nebo zepředu.</li>
+        <li>Ve 3D v režimu <b>Objem</b> je růžová projekce vidět i přes zakryté části. Porovnejte původní a vyhlazený povrch masky. Vyhlazení může skrýt tenké části, samotnou masku nemění.</li>
+      </ul>
+      <h3>Jak oddělit dvě spojené části</h3>
+      <p>K dispozici máte tři barevné vrstvy. Každý bod patří nejvýše jedné. Vyberte vrstvu, zvolte <b>Rozdělit</b> a na stejném řezu klikněte do první a potom do druhé části této vrstvy. Druhá část přejde do prázdné vrstvy <b>v celém objemu</b>. Hranice se odhaduje podle počtu kroků mezi sousedními body. Zkontrolujte ji na dalších řezech a případně zvolte <b>Vrátit</b>.</p>
+      <h3>Jak se k práci vrátit</h3>
+      <p><b>Uložit masku</b> uloží všechny vrstvy k sérii v tomto prohlížeči bez historie tahů. Po dalších úpravách ji uložte znovu. Příště otevřete stejnou sérii a zvolte <b>Načíst masku</b>. Ve stejném profilu prohlížeče ji může otevřít i někdo jiný. V režimu <b>Jen teď</b> ani v soukromém balíčku se maska neukládá.</p>
+      <p><b>Zavřít masku</b> zahodí pracovní kopii včetně neuložených změn. <b>Smazat uloženou masku</b> odstraní jen uloženou kopii. Smazáním studie odstraníte i její masky.</p>
     </details>
     <details><summary>Proč se část souborů nezobrazila?</summary>
       <p>V části <b>Podrobnosti importu</b> najdete příčinu i kódy pro hlášení chyby.</p>

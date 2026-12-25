@@ -294,6 +294,9 @@ async function check(context) {
   await empty.click('#open-help');
   await empty.locator('#help summary').filter({ hasText:'Kdy funguje 3D' }).click();
   assert.ok(await empty.getByText('Vlastní 3D rekonstrukce jsou ve vývoji.').isVisible());
+  await empty.click('#mask-guide summary');
+  assert.equal(await empty.locator('#mask-guide svg:visible').count(),2);
+  assert.ok(await empty.locator('#mask-guide').evaluate(e=>e.scrollWidth<=e.clientWidth));
   await empty.click('#close-help');
   const support = empty.locator('footer.support a');
   assert.equal(await support.getAttribute('href'), 'https://buymeacoffee.com/jelenabraum');
