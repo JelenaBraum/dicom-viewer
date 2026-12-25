@@ -135,7 +135,7 @@ test('renders selected frame and applies inversion', async () => {
 });
 
 test('rejects compressed syntax, truncated pixels and invalid dimensions', async () => {
-  await assert.rejects(parseDicom(makeFile({ syntax: '1.2.840.10008.1.2.4.50' })), /komprese/);
+  await assert.rejects(parseDicom(makeFile({ syntax: '1.2.840.10008.1.2.4.51' })), /komprese/);
   await assert.rejects(parseDicom(makeFile({ values: [0] })), /neúplná/);
   await assert.rejects(parseDicom(makeFile({ rows: 0 })), /není podporováno/);
   await assert.rejects(parseDicom({ arrayBuffer: async () => new Uint8Array([0]).buffer }), /DICOM/);

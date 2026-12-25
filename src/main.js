@@ -302,8 +302,19 @@ $('stop').onclick = () => { stopped = true; };
 
 function workerRequest(worker, data) {
   return new Promise((resolve, reject) => {
-    worker.onmessage = event => resolve(event.data);
-    worker.onerror = reject;
+    let timer;
+    worker.onmessage = event => {
+      if (event.data === 'JPEG_START') {
+        timer = setTimeout(() => {
+          worker.terminate();
+          reject(new Error('Časový limit JPEG.'));
+        }, 30000);
+        return;
+      }
+      clearTimeout(timer);
+      resolve(event.data);
+    };
+    worker.onerror = event => { clearTimeout(timer); reject(event); };
     worker.postMessage(data);
   });
 }

@@ -10,7 +10,7 @@ const messages = {
   CODEC: 'Nepodporované kódování. Zkuste nekomprimovaný export DICOM.',
   FORMAT: 'Tuto variantu DICOM zatím nelze zobrazit.',
   DAMAGED: 'Neúplná nebo poškozená data. Zkuste novou kopii souboru.',
-  LIMIT: 'Přes limit 256 MiB na soubor nebo 16 777 216 pixelů na obraz.',
+  LIMIT: 'Překročen limit souboru, rozměrů obrazu nebo paměti dekodéru.',
   ZIP: 'Archiv nebo jeho část nelze rozbalit. Zkuste ho rozbalit v zařízení.',
   CATALOG: 'DICOMDIR je jen katalog. Přidejte složku včetně snímků.',
   DUPLICATE: 'Shodné kopie byly přeskočeny.',

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
 const allowed = [
+  /^THIRD_PARTY\.txt$/,
   /^(?:\.gitignore|\.gitattributes|LICENSE|README\.md|AGENTS\.md|CHANGELOG\.md|package(?:-lock)?\.json|vite\.config\.js|index\.html)$/,
   /^\.github\/(?:CODEOWNERS|FUNDING\.yml|workflows\/[a-zA-Z0-9_-]+\.yml)$/,
   /^docs\/decisions\/\d{4} [\w -]+\.md$/,
@@ -31,6 +32,9 @@ async function checkDist(directory, prefix = '') {
     if (/fifink|demo-worker/i.test(relative)) throw new Error('Experimental asset in public build');
     if (entry.isDirectory() && relative === 'assets') {
       await checkDist(resolve(directory, name), 'assets/');
+    } else if (entry.isFile() && relative === 'assets/THIRD_PARTY.txt') {
+      const expected = await readFile(new URL('THIRD_PARTY.txt', root));
+      if (!expected.equals(await readFile(resolve(directory, name)))) throw new Error('Invalid notices');
     } else if (!entry.isFile() || (pages && /\.(py|cmd|sh)$/.test(relative)) ||
         !/^(?:index\.html|local-server\.py|start-local\.(?:cmd|sh)|assets\/[\w.-]+\.(?:js|css))$/.test(relative)) {
       throw new Error('Public build check failed: unexpected artifact. Review the build locally.');
@@ -47,6 +51,7 @@ async function checkDist(directory, prefix = '') {
 try {
   if (!(await lstat(dist)).isDirectory()) throw new Error('Invalid public build directory.');
   await checkDist(dist);
+  await lstat(resolve(dist, 'assets/THIRD_PARTY.txt'));
 } catch (error) {
   if (pages || error.code !== 'ENOENT') throw error;
 }

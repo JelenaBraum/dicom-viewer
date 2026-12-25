@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Open unsigned 8-bit DICOM JPEG Baseline in grayscale and colour, including multiframe and fragmented images. Decode locally on demand and preserve the original compressed file.
 - Offer a discreet, optional link to support development in the viewer and repository.
 - Open files and ZIP entries in a temporary session without loading or saving studies in IndexedDB.
 - Show indexed frame counts and explain skipped files, unsupported encodings, incomplete images, limits, archives and storage failures. Offer a manual copy of fixed technical codes without source metadata.

@@ -20,6 +20,12 @@ Pokud vám prohlížeč pomohl, můžete [podpořit jeho další vývoj](https:/
 - [Jen teď](https://jelenalab.github.io/dicom-viewer/?mode=temp) umožňuje prohlížení bez zápisu studií do databáze. Pro přímé otevření bez načtení uložených studií použijte tento odkaz. Na testovacím webu zkoušejte jen syntetické soubory.
 - Při importu se zpracovává vždy jeden soubor. Dočasný režim si ponechá odkazy na vybrané soubory a položky ZIP rozbaluje podle potřeby. Listování archivem proto může být pomalejší. Obnovením stránky se dočasná série zavře. Návrat do běžného režimu znovu načte uložené studie. Ostatní karty se nemění. Nejde o záruku bezpečného vymazání dat ze zařízení.
 
+### JPEG Baseline ve vývojové verzi
+
+Podporované jsou 8bitové snímky bez znaménka (MONOCHROME1/2, RGB, YBR_FULL a YBR_FULL_422), včetně vícesnímkových souborů a snímků rozdělených na více fragmentů. Import prověří strukturu každého snímku. První snímek dekóduje hned, ostatní při listování. Chyba uvnitř dat se tak může projevit až při zobrazení. Samostatné soubory JPG nelze otevřít.
+
+Jeden snímek musí mít jeden sekvenční průchod a nejvýše 32 MiB komprimovaných dat. Limit je 65 536 fragmentů na soubor, 524 288 bloků 8 × 8 na snímek a 224 MiB pro alokace sledované dekodérem. Zpracování JPEG v pracovním vlákně má časový limit 30 sekund. Starší verze tyto série nezobrazí. Originály si ponechte.
+
 ### Když se něco nenačte ve vývojové verzi
 
 V části **Studie** otevřete **Podrobnosti importu**. Najdete tam důvody přeskočení souborů a doporučený postup. **Kopírovat kódy** přenese do schránky jen verzi aplikace, kódy potíží a případně rozpoznané kódování. Pokud prohlížeč kopírování nepovolí, označený text zkopírujte ručně. Aplikace sama žádné hlášení neposílá.
@@ -82,7 +88,7 @@ Rozbalte **Výkon a úložiště** nad seznamem studií. Prohlížeč si zapamat
 
 Limit se týká uložených rozbalených pixelů, nikoli celkové spotřeby paměti. Při změně série nebo profilu se mezipaměť vyprázdní. Panel ukazuje také součet velikostí místních kopií bez indexu a režie databáze.
 
-U studie zvolte požadovaný režim a **Změnit kompresi**. Prohlížeč obnoví a porovná obsah každého souboru před nahrazením místní kopie. Při přerušení zůstanou hotové převody uložené. Větší soubory mohou při převodu dočasně vyžadovat více místa a paměti. DICOM RLE už je komprimovaný a ukládá se beze změny.
+U studie zvolte požadovaný režim a **Změnit kompresi**. Prohlížeč obnoví a porovná obsah každého souboru před nahrazením místní kopie. Při přerušení zůstanou hotové převody uložené. Větší soubory mohou při převodu dočasně vyžadovat více místa a paměti. Soubory DICOM s RLE a JPEG Baseline se ukládají beze změny.
 
 ### Archivy a katalogy
 
@@ -98,7 +104,7 @@ Experimentální dekodér čte pouze kanál 4 ze šestikanálové varianty 6.1 s
 ### Omezení webové verze
 
 - K načtení stránky potřebujete internet. Snímky vybíráte ze zařízení. Web neumí načíst soukromý balíček ze serveru.
-- Prohlížeč zobrazí nekomprimované černobílé snímky DICOM s 8 nebo 16 bity na vzorek (Implicit VR Little Endian a Explicit VR Little Endian i Big Endian, u 8bitového Big Endian pouze OB). Umí také nekomprimované 8bitové RGB s prokládanými i oddělenými kanály. Zobrazí nekomprimované 8bitové YBR_FULL a YBR_FULL_422 s prokládanými kanály (u 4:2:2 se sudým počtem sloupců). Podporuje také DICOM RLE Lossless pro 8bitové a 16bitové černobílé obrazy a 8bitové planární RGB (jeden fragment na snímek). JPEG, JPEG-LS a JPEG 2000 zatím nepodporuje. Komprese při ukládání v prohlížeči je samostatná volba.
+- Prohlížeč zobrazí nekomprimované černobílé snímky DICOM s 8 nebo 16 bity na vzorek (Implicit VR Little Endian a Explicit VR Little Endian i Big Endian, u 8bitového Big Endian pouze OB). Umí také nekomprimované 8bitové RGB s prokládanými i oddělenými kanály. Zobrazí nekomprimované 8bitové YBR_FULL a YBR_FULL_422 s prokládanými kanály (u 4:2:2 se sudým počtem sloupců). Podporuje také DICOM RLE Lossless pro 8bitové a 16bitové černobílé obrazy a 8bitové planární RGB (jeden fragment na snímek). Ve vývojové verzi je podporován také JPEG Baseline uvnitř DICOM. JPEG Extended, JPEG Lossless, JPEG-LS a JPEG 2000 zatím nepodporuje. Komprese při ukládání v prohlížeči je samostatná volba.
 - U strukturovaných zpráv o dávce rentgenového záření (X-Ray Radiation Dose SR) zobrazí strom položek včetně číselných hodnot a jednotek. Jde o základní textový náhled.
 - Při prvním importu prohlížeč uloží místní kopie souborů a index. Snímky seskupí podle studie, série, modality a typu obrazu. Při dalším otevření načte index a při procházení čte jednotlivé snímky podle výkonnostního profilu. Na disku potřebujete místo pro uložené kopie i index.
 - Při importu platí limit 256 MiB na jednotlivý soubor DICOM a 16 777 216 pixelů na jeden obraz. Celá složka může být větší.

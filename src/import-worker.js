@@ -41,7 +41,7 @@ self.onmessage = async ({ data: { file, mode, repack, zip, entry, header, legacy
     if (entry) file = await extractEntry(archive, entry);
     // Requests are serial. Keep just this source for an optional UID comparison.
     lastInput = file;
-    const image = await indexDicom(file);
+    const image = await indexDicom(file, () => self.postMessage('JPEG_START'));
     if (image.directory) {
       self.postMessage({ image });
       return;

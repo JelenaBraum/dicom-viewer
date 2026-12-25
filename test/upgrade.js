@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { example, jpegFile } from './jpeg-fixtures.js';
 import { makeFile, syntheticSbi, zip } from './fixtures.js';
 
 const { chromium, firefox, webkit } = createRequire(import.meta.url)('playwright-core');
@@ -13,6 +14,7 @@ for (const dir of builds) {
   assert.ok(html.includes("connect-src 'none'"));
   assert.equal(html.includes('id="preview-label"'), dir === builds[1]);
   for (const file of readdirSync(dir + '/assets')) {
+    if (file === 'THIRD_PARTY.txt') continue;
     assert.match(file, /^[\w.-]+\.(js|css)$/);
     assets.set('/assets/' + file, readFileSync(dir + '/assets/' + file));
   }
@@ -101,7 +103,7 @@ async function check(context) {
   assert.deepEqual(await inspect(old), before);
   assert.match(await next.textContent('#status'), /Snímků: 5\./);
   const dicom = async opts => Buffer.from(await makeFile(opts).arrayBuffer());
-  const jpeg = await dicom({ syntax: '1.2.840.10008.1.2.4.50' });
+  const jpeg = await dicom({ syntax: '1.2.840.10008.1.2.4.51' });
   const changed = Buffer.from(multi);
   changed[changed.length - 1] ^= 1;
   await upload(next, [
@@ -112,7 +114,7 @@ async function check(context) {
   ]);
   const codes = next.locator('#codes');
   const summary = await codes.inputValue();
-  assert.match(summary, /^DICOM Viewer [0-9.a-z-]+\nDUPLICATE\nCONFLICT\nOTHER\nCODEC \/ JPEG Baseline\nCODEC$/);
+  assert.match(summary, /^DICOM Viewer [0-9.a-z-]+\nDUPLICATE\nCONFLICT\nOTHER\nCODEC \/ JPEG Extended\nCODEC$/);
   assert.match(await next.textContent('#reasons'), /přeskočeny\. \(2\)/);
   await next.click('#issues summary');
   // Check exactly what a copy would write without touching the system clipboard.
@@ -215,6 +217,42 @@ async function check(context) {
   await rollback.click('#clear');
   await rollback.waitForFunction(() => !document.querySelector('.study'));
   const empty = await visit(1);
+  assert.equal(await empty.locator('.study').count(), 0);
+  const support = empty.locator('footer.support a');
+  assert.equal(await support.getAttribute('href'), 'https://buymeacoffee.com/jelenabraum');
+  assert.equal(await support.getAttribute('rel'), 'noopener noreferrer');
+  assert.equal(await support.getAttribute('target'), '_blank');
+  const pairs = ['ybr','ybr420'].map(example);
+  await upload(empty, sample('jpeg.zip', zip(await jpegFile({
+    color: 'YBR_FULL_422', streams: pairs.map(p=>p[0]), table: false,
+  }))));
+  async function checkJpeg() {
+    for (const [i,[,expected]] of pairs.entries()) {
+      if (i) await empty.click('#next');
+      await position(empty, (i+1)+' / 2');
+      const rgb = await empty.locator('#canvas').evaluate(canvas =>
+        Array.from(canvas.getContext('2d').getImageData(0,0,8,8).data).filter((_,j)=>j%4!==3));
+      assert.ok(rgb.every((value,k)=>Math.abs(value-expected[k])<=3));
+    }
+  }
+  await checkJpeg();
+  await empty.reload();
+  await ready(empty);
+  await checkJpeg();
+  await empty.click('#clear');
+  await empty.waitForFunction(() => !document.querySelector('.study'));
+  await empty.click('#temporary');
+  await empty.waitForURL('**/?mode=temp');
+  await ready(empty);
+  await upload(empty, sample('gray.dcm', await jpegFile({ color:'MONOCHROME1' })));
+  await position(empty, '1 / 1');
+  assert.ok(await empty.locator('#canvas').evaluate(c => {
+    const data = c.getContext('2d').getImageData(0,0,8,8).data;
+    return data[0] > data[252];
+  }));
+  await empty.click('#temporary');
+  await empty.waitForURL(origin + '/');
+  await ready(empty);
   assert.equal(await empty.locator('.study').count(), 0);
   await empty.addInitScript(() => Object.defineProperty(window, 'indexedDB', { get() { throw new Error('Blocked'); } }));
   await empty.reload();

@@ -1,6 +1,6 @@
 {
   "name": "dicom-viewer",
-  "version": "0.15.0-dev.5",
+  "version": "0.16.0-dev.1",
   "private": true,
   "type": "module",
   "author": "Lenka Příplatová",
@@ -14,7 +14,8 @@
     "check:public": "node scripts/check-public.js"
   },
   "dependencies": {
-    "dicom-parser": "1.8.21"
+    "dicom-parser": "1.8.21",
+    "jpeg-js": "0.4.4"
   },
   "devDependencies": {
     "vite": "8.4.4"
