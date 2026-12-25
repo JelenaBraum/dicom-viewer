@@ -6,6 +6,8 @@ import { extractEntry } from './zip.js';
 import { version } from '../package.json';
 import { importIssues } from './issues.js';
 import { openVolume } from './view3d.js';
+import { geometry } from './geometry.js';
+import { sampleLimit } from './volume.js';
 import { openPlanes } from './mpr.js';
 import { setupTones } from './tones.js';
 import { setupViewport } from './viewport.js';
@@ -56,6 +58,7 @@ cache.setProfile(profile.value);
 profile.onchange = () => {
   cache.setProfile(profile.value);
   try { if (!temporary) localStorage.setItem('dicom-viewer.profile', profile.value); } catch { /* Session only. */ }
+  updateMaskTools();
   if (displayed) cache.schedule(seriesIndex, index, displayed.image.bytes.length);
 };
 function formatBytes(bytes) {
@@ -238,6 +241,7 @@ function clearDisplay() {
   cancelAnimationFrame(pendingDraw);
   pendingDraw = 0;
   editor.show(null);
+  updateMaskTools(null);
   showLibrary(true);
   pause();
   $('cine').hidden=true;
@@ -328,6 +332,7 @@ async function drawCurrent(version) {
     $('report').replaceChildren();
     if (item.image.report) {
       displayed = null;
+      updateMaskTools();
       $('canvas').width = 0;
       $('position').textContent = (index + 1) + ' / ' + frameCount;
       const record = item.file ? item : await loadRecord(item);
@@ -357,6 +362,7 @@ async function drawCurrent(version) {
     $('position').textContent = (index + 1) + ' / ' + frameCount;
     viewport.layout();
     editor.show(item,current,displayed.image);
+    if (!$('extras').hidden && maskSeries!==current) updateMaskTools();
     scheduleFrame();
   } catch {
     if (version !== drawVersion || !current) return;
@@ -367,6 +373,7 @@ async function drawCurrent(version) {
     displayed=null;
     $('cine').hidden=true;
     editor.show(null);
+    updateMaskTools(null);
     status('Snímek nelze zobrazit.');
   }
 }
@@ -705,12 +712,12 @@ function navigate(steps) {
   });
 }
 
-$('show3').onclick = $('mpr').onclick = event => {
+$('surface-mask').onclick = $('show3').onclick = $('mpr').onclick = event => {
   if (!current || !displayed || busy) return;
   pause();
   const source = displayed.item.image;
   const group = items.filter(({ image }) => image.studyId === source.studyId && seriesKey(image) === seriesKey(source));
-  if (event.currentTarget.id === 'show3') return openVolume(group, tones.settings(), profile.value, editor);
+  if (event.currentTarget.id !== 'mpr') return openVolume(group, tones.settings(), profile.value, editor, event.currentTarget.id === 'surface-mask');
   openPlanes(group, displayed.item, tones.settings(), profile.value, editor);
 };
 $('previous').onclick = () => navigate(-1);
@@ -796,10 +803,59 @@ function screenLabel() {
   const expanded = document.fullscreenElement === area || area.classList.contains('expanded');
   $('screen').textContent = expanded ? 'Zpět do okna' : 'Celá obrazovka';
 }
+let maskSeries;
+function updateMaskTools(group = current) {
+  maskSeries = null;
+  if ($('extras').hidden) return;
+  const surface = $('surface-mask'), hint = $('mask-hint');
+  surface.hidden = true;
+  $('mask-tools').classList.remove('can-draw');
+  if (group?.[0]?.image.report) {
+    hint.textContent = 'Masky lze použít jen u obrazových sérií.';
+    return;
+  }
+  if (!group || !displayed || !group.includes(displayed.item)) {
+    hint.textContent = 'Vyberte obrazovou sérii.';
+    return;
+  }
+  maskSeries = group;
+  const image = group[0].image;
+  if (image.kind === 'sbiCT' || !['CT','MR','NIfTI'].includes(image.modality) || image.report) {
+    hint.textContent = 'Pro masky vyberte běžnou sérii řezů CT, MR nebo NIfTI.';
+    return;
+  }
+  try {
+    const grid = geometry(group,1024);
+    const limit = sampleLimit(grid.axes,profile.value);
+    const full = grid.axes.every(axis=>axis.length<=limit);
+    surface.hidden = !full;
+    hint.textContent = full
+      ? 'Ve 3D upravte práh a zvolte Vytvořit masku.'
+      : 'Ze zmenšeného 3D náhledu nelze vytvořit masku. Zkuste vyšší profil ve Výkon a úložiště nebo menší sérii.';
+    if (image.modality!=='CT' && grid.axes.reduce((n,a)=>n*a.length,1)<=56*1024**2) {
+      $('mask-tools').classList.add('can-draw');
+      hint.textContent += ' Na řezu můžete kreslit štětcem.';
+    }
+  } catch (error) {
+    hint.textContent = error.message;
+  }
+}
+$('mask-help').onclick = () => {
+  $('open-help').onclick();
+  const guide = $('mask-guide');
+  guide.open = true;
+  guide.querySelector('summary').focus({preventScroll:true});
+  help.scrollTop = guide.offsetTop - help.querySelector('.help-head').offsetHeight;
+};
 $('more').onclick = () => {
   $('extras').hidden = !$('extras').hidden;
+  // Keep the same editor and unsaved work available when tools collapse.
+  if ($('extras').hidden) $('extras').after($('mask-controls'));
+  else $('mask-tools').append($('mask-controls'));
+  updateMaskTools();
   $('more').setAttribute('aria-expanded', String(!$('extras').hidden));
   $('more').textContent = $('extras').hidden ? 'Nástroje ▾' : 'Nástroje ▴';
+  if (!$('extras').hidden) $('mask-tools').querySelector('.tools').scrollIntoView({block:'nearest'});
 };
 document.addEventListener('fullscreenchange', screenLabel);
 $('screen').onclick = async () => {

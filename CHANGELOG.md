@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Changed
 
+- Put mask controls first in Tools, with a shortcut to the 3D surface and illustrated mask help.
 - Combine rapid navigation requests, reuse grayscale window calculations and pack and unpack saved masks in a background worker.
 - Explain mask selection, correction, layers and local saving with an illustrated guide.
 - Simplified the opening screen and storage choices. Added a collapsible study list, compact image controls and grouped advanced tools.

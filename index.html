@@ -37,6 +37,7 @@
       <p>U NIfTI nelze spolehlivě určit druh vyšetření. Intenzity označené jako relativní jsou přepočtené pro zobrazení. Při chybějící nebo rozporné orientaci zobrazíme jen původní řezy. U zvířat názvy stran a rovin odpovídají lidské soustavě souřadnic.</p>
     </details>
     <details id="mask-guide"><summary>Co je maska a jak s ní začít?</summary>
+      <p>Otevřete sérii a nad snímkem zvolte <b>Nástroje → Masky</b>. Tady můžete začít novou masku nebo načíst uloženou.</p>
       <p>Maska je jako průhledná fólie položená na snímek. Barvou si na ní označíte třeba jednu kost, abyste mohli sledovat její tvar na sousedních řezech nebo si ji prohlédnout ve 3D. <b>Původní snímky se nezmění.</b> Co do výběru patří, určujete vy. Barva neoznačuje nález.</p>
       <h3>První pokus na MR nebo NIfTI</h3>
       <ol>
@@ -64,7 +65,7 @@
       </figure></div>
       <p>Podle jasu se vybere souvislá oblast podobnější prvnímu bodu. <b>Výběr nahradí aktivní vrstvu jen na tomto řezu.</b> Pokud se rozlije do okolí, zvolte <b>Vrátit</b> a zkuste jinou dvojici bodů. Pro prostorový tvar označte oblast i na dalších řezech.</p>
       <h3>Jak začít z 3D, třeba u CT</h3>
-      <p>V nabídce <b>3D → Povrch</b> upravte práh a ořez. Kliknutím můžete vybrat souvislou část. Po dokončení výpočtu zvolte <b>Vytvořit masku</b>. Přenesete výběr z celého objemu před vyhlazením. U MR závisí práh i na nastavení obrazového okna.</p>
+      <p>Zvolte <b>Maska z 3D povrchu</b> nebo <b>3D → Povrch</b>. Upravte práh a ořez. Kliknutím můžete vybrat souvislou část. Po dokončení výpočtu zvolte <b>Vytvořit masku</b>. Přenesete výběr z celého objemu před vyhlazením. U MR závisí práh i na nastavení obrazového okna.</p>
       <p><b>Tlačítko není dostupné?</b> Maska potřebuje pravidelnou sérii s ověřenou geometrií. Ze zmenšeného 3D náhledu ani z experimentálního SBI ji vytvořit nelze. Pokud máte dost paměti, zkuste ve <b>Výkon a úložiště</b> vyšší profil a otevřete 3D znovu.</p>
       <h3>Jak výběr opravit a zkontrolovat</h3>
       <ul>
@@ -143,6 +144,30 @@
   <button id="screen" title="Celá obrazovka (F)">Celá obrazovka</button>
   <button id="more" aria-controls="extras" aria-expanded="false">Nástroje ▾</button>
 </div>
+<div id="extras" hidden>
+  <section id="mask-tools" aria-label="Masky">
+    <div class="tools">
+      <b>Masky</b>
+      <button id="surface-mask" hidden aria-haspopup="dialog">Maska z 3D povrchu</button>
+      <button id="mask-help" aria-haspopup="dialog">Jak na masky?</button>
+    </div>
+    <div id="mask-hint"></div>
+  </section>
+  <div class="tools" role="group" aria-label="Orientace">
+    <b>Orientace</b>
+    <button id="rotate">Otočit 90°</button>
+    <button id="mirror" aria-pressed="false">Zrcadlit ↔</button>
+    <button id="flip" aria-pressed="false">Zrcadlit ↕</button>
+  </div>
+  <div class="tools" role="group" aria-label="Detaily obrazu">
+    <b>Detail</b>
+    <button id="invert" aria-pressed="false">Invertovat</button>
+    <button id="lens-toggle" aria-pressed="false">Lupa 2×</button>
+    <canvas id="histogram" width="192" height="44" aria-label="Histogram vstupních intenzit"></canvas>
+  </div>
+  <small>← → řezy · Shift + šipky posun · Ctrl + kolečko přiblížení · Pravé tlačítko a tah pro jas a kontrast · I inverze · L lupa · R obnovit okno · 0 přizpůsobit · F celá obrazovka</small>
+</div>
+<div id="mask-controls">
 <div class="tools" id="drafts">
   <button id="start-mr" hidden>Nová maska MR</button>
   <button id="save-mask" hidden>Uložit masku</button>
@@ -163,6 +188,7 @@
   <button id="drop-mask">Zavřít masku</button>
   <small id="edit-note" role="status"></small>
 </div>
+</div>
 <div class="tools tones">
   <label for="preset" class="sr-only">Obrazové okno</label>
   <select id="preset">
@@ -174,21 +200,7 @@
   <div class="tone"><label for="width-range">Kontrast</label><input id="width-range" type="range" min="1" step="any"><input aria-label="Šířka okna" id="width" type="number" min="1" step="any"></div>
   <button id="reset-tone" title="Obnovit jas, kontrast a inverzi (R)">Obnovit</button>
 </div>
-<div id="extras" hidden>
-  <div class="tools" role="group" aria-label="Orientace">
-    <b>Orientace</b>
-    <button id="rotate">Otočit 90°</button>
-    <button id="mirror" aria-pressed="false">Zrcadlit ↔</button>
-    <button id="flip" aria-pressed="false">Zrcadlit ↕</button>
-  </div>
-  <div class="tools" role="group" aria-label="Detaily obrazu">
-    <b>Detail</b>
-    <button id="invert" aria-pressed="false">Invertovat</button>
-    <button id="lens-toggle" aria-pressed="false">Lupa 2×</button>
-    <canvas id="histogram" width="192" height="44" aria-label="Histogram vstupních intenzit"></canvas>
-  </div>
-  <small>← → řezy · Shift + šipky posun · Ctrl + kolečko přiblížení · Pravé tlačítko a tah pro jas a kontrast · I inverze · L lupa · R obnovit okno · 0 přizpůsobit · F celá obrazovka</small>
-</div>
+
 </div>
 <dialog id="volume" aria-labelledby="volume-title">
   <div class="tools"><h2 id="volume-title">3D · Série</h2><small>3D je ve vývoji. Detaily mohou chybět nebo splývat. Ověřte je ve 2D.</small><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><small id="grid3"></small><button id="close-volume" autofocus>Zpět na 2D</button></div>

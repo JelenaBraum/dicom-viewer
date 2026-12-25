@@ -23,6 +23,7 @@ Pokud vám prohlížeč pomohl, můžete [podpořit jeho další vývoj](https:/
 
 Na [testovacím webu](https://jelenalab.github.io/dicom-viewer/) používejte jen umělá data. **Co je nového?** u čísla verze otevře místní přehled posledního stabilního vydání.
 
+- **Nástroje → Masky** nabízí podle série vstup do 3D povrchu, prázdnou masku u MR a NIfTI nebo načtení uložené masky. **Jak na masky?** otevře obrázkový návod. Po sbalení Nástrojů zůstane editor nad snímkem.
 - **3D → Povrch → Vytvořit masku** přenese výběr před vyhlazením do původních řezů pravidelné CT nebo MR série v plném rozlišení (mimo SBI). U MR je práh relativní k obrazovému oknu. Štětec a guma upravují jeden řez, historie pojme až 40 tahů podle velikosti řezu. **Objem** promítá aktivní vrstvu růžově i přes zakryté části. Zmenšený náhled může vynechat jemné úpravy.
 - V **MPR** lze zapnout nebo vypnout růžový překryv aktivní vrstvy. Při příliš složitém povrchu vyzkoušejte **Ořez → Středních 50 %**. Výřez omezí každou osu na prostřední polovinu. **Celý rozsah** vrátí původní hranice.
 - **Rozdělit** používá dva body na jednom řezu. Výběr se šíří v celé masce po šesti sousedech, bez vážení fyzické rozteče. Druhá část přejde do volné vrstvy. Zkontrolujte výsledek po řezech, hlavně u silných řezů. Vrátit lze poslední rozdělení. Tři vrstvy se nepřekrývají.

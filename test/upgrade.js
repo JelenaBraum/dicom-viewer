@@ -350,13 +350,17 @@ async function check(context) {
   }
   await upload(empty,phantom);
   await position(empty,'1 / 8');
-  await empty.click('#show3');
-  await empty.selectOption('#mode3','surface');
+  await empty.click('#more');
+  await empty.click('#mask-tools #mask-help');
+  assert.ok(await empty.isVisible('#mask-guide[open] svg'));
+  await empty.click('#close-help');
+  await empty.click('#mask-tools #surface-mask');
+  assert.equal(await empty.inputValue('#mode3'),'surface');
   await empty.click('#make-mask');
   await empty.waitForSelector('#mask-layer');
   const masked=(x,y)=>empty.locator('#mask-layer').evaluate((c,[x,y])=>c.getContext('2d').getImageData(x,y,1,1).data[3]>0,[x,y]);
   assert.ok(await masked(18,32));
-  await empty.click('#more');
+  assert.ok(await empty.isVisible('#mask-tools #brush'));
   await empty.click('#rotate');
   await empty.click('#mirror');
   await empty.click('#more');
@@ -477,7 +481,9 @@ async function check(context) {
   await position(empty,'6 / 8');
   await empty.evaluate(()=>{for(let i=0;i<12;i++) document.querySelector('#previous').click()});
   await position(empty,'1 / 8');
-  await empty.click('#start-mr');
+  await empty.click('#more');
+  await empty.click('#mask-tools #start-mr');
+  await empty.click('#more');
   await empty.click('#mr-seeds');
   await point(18,32);
   await point(41,32);
@@ -496,6 +502,9 @@ async function check(context) {
   const scan=nifti({two:true});
   await upload(empty,sample('scan.nii.gz',gzipSync(scan)));
   await position(empty,'1 / 3');
+  await empty.click('#more');
+  assert.ok(await empty.isVisible('#mask-tools #start-mr'));
+  await empty.click('#more');
   assert.equal(await empty.locator('.series').count(),2);
   await empty.locator('.series').nth(1).click();
   await empty.click('#next');

@@ -23,7 +23,7 @@ function release() {
 dialog.onclose = release;
 get('close-volume').onclick = () => dialog.close();
 
-export async function openVolume(items, settings, profile, editor) {
+export async function openVolume(items, settings, profile, editor, startSurface = false) {
   release();
   const make=get('make-mask'), overlay=get('overlay3');
   make.disabled=true;
@@ -154,7 +154,7 @@ export async function openVolume(items, settings, profile, editor) {
       yaw = state?.yaw ?? 0.35;
       pitch = state?.pitch ?? -0.15;
       palette.value = state?.color ?? (ct ? 'ivory' : 'ice');
-      sliders.forEach((key,i) => { get(key).value = state?.values[i] ?? (i === 0 && !ct ? 55 : defaults[i]); });
+      sliders.forEach((key,i) => { get(key).value = state?.values?.[i] ?? (i === 0 && !ct ? 55 : defaults[i]); });
       refresh();
     }
     function send(side, next) {
@@ -289,7 +289,7 @@ export async function openVolume(items, settings, profile, editor) {
         timer = setTimeout(() => send(resolution), 160);
       }
     };
-    restore();
+    restore({surface:startSurface});
     on(dialog, 'input', event => {
       if ([orient,direction].includes(event.target)) return;
       const i = sliders.indexOf(event.target.id);
