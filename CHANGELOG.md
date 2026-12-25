@@ -2,30 +2,22 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Fixed
-
-- Reject duplicate slice identifiers in reconstructions and guard against reading, converting or deleting replaced images from a stale tab.
-
-### Changed
-
-- Start a mask directly on regular CT slices with the brush or two-point selection, including when the 3D preview is reduced.
-- Put mask controls first in Tools, with a shortcut to the 3D surface and illustrated mask help.
-- Combine rapid navigation requests, reuse grayscale window calculations and pack and unpack saved masks in a background worker.
-- Explain mask selection, correction, layers and local saving with an illustrated guide.
-- Simplified the opening screen and storage choices. Added a collapsible study list, compact image controls and grouped advanced tools.
-- Improved narrow layouts, keyboard navigation, focus visibility and accessible labels for import and image controls.
+## [0.20.0] - 2026-12-25
 
 ### Added
 
-- Open single-file scalar NIfTI-1 and NIfTI-2 scans, including gzip and separate volumes in 4D files. Keep uncertain geometry in 2D.
-- Check the active mask layer in all three MPR planes and switch between a central crop and the full 3D range.
-- Split touching regions into up to three layers, select MR foreground from two samples, compare original and smoothed surfaces, and save, reopen or delete local drafts independently.
-- Create a full-resolution mask from a 3D surface selection, edit individual slices with brush, eraser and undo/redo, and inspect its projection in volume mode.
-- Browse series with on-demand thumbnails, Czech descriptions, original labels, phase counts, possible gap warnings and reversible filters.
-- Return to the last viewed frame when switching series in a tab. Play multiframe images with pause, speed controls and an explicit fallback when timing is unavailable.
-- Read a Czech summary of the latest stable version from the viewer without an external request.
+- Open NIfTI-1 and NIfTI-2 scans (.nii and .nii.gz), with separate series for each 4D volume.
+- Find series by thumbnail or name, filter technical images, resume the last slice and play multiframe images.
+- Draw masks on CT, MR and NIfTI slices or start from a 3D surface. Edit three layers, check them in MPR and 3D, and save masks locally.
+- Read illustrated mask instructions and release highlights inside the viewer.
+
+### Changed
+
+- Simplified the toolbar and narrow layouts, improved keyboard navigation and made scrolling and mask saving more responsive.
+
+### Fixed
+
+- Reject duplicate slice identifiers in reconstructions and protect replaced studies from stale tabs.
 
 ## [0.16.0] - 2026-12-25
 

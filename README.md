@@ -2,16 +2,16 @@
 
 ## [Otevřít prohlížeč DICOM](https://jelenabraum.github.io/dicom-viewer/)
 
-Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM bez instalace a registrace. Přímo na stránce najdete **Nápovědu**. Aplikace slouží k orientačnímu prohlížení, není určena k diagnostice.
+Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM nebo NIfTI bez instalace a registrace. Přímo na stránce najdete **Nápovědu**. Aplikace slouží k orientačnímu prohlížení, není určena k diagnostice.
 
-**Ve vývojové verzi** můžete přidat také NIfTI-1 a NIfTI-2 (jednosouborové `.nii` a `.nii.gz`). Stačí přetáhnout soubor, formát se rozpozná automaticky. Každý objem 4D souboru má vlastní sérii. U stejně velkých studií pomůže rozlišovací kód za rozměry. Pokud nelze ověřit prostorovou orientaci, zůstanou dostupné původní řezy bez MPR a 3D.
+Prohlížeč podporuje také NIfTI-1 a NIfTI-2 (jednosouborové `.nii` a `.nii.gz`). Stačí přetáhnout soubor, formát se rozpozná automaticky. Každý objem 4D souboru má vlastní sérii. U stejně velkých studií pomůže rozlišovací kód za rozměry. Pokud nelze ověřit prostorovou orientaci, zůstanou dostupné původní řezy bez MPR a 3D.
 
 Podporujeme skalární 2D až 4D data (8/16/32bitová celá čísla a konečné hodnoty float32/64), do 256 MiB před i po rozbalení, nejvýše 8 192 řezů celkem a 512 objemů. Dvojice .hdr/.img, komplexní a barevná data zatím neotevřeme. Relativní intenzity používají pro zobrazení společnou 16bitovou škálu souboru. Aplikace uchovává vzorky a vybrané údaje pro zobrazení, proto si originál ponechte. U zvířat počítejte s lidským označením směrů.
 
 **Použijte vlastní zařízení.** V běžném režimu import uloží místní kopie včetně osobních údajů. I po zavření stránky je může otevřít každý se stejným profilem prohlížeče.
 
 1. Otevřete odkaz výše, v nabídce **Komprese** vyberte způsob uložení a klikněte na **Přidat snímky** nebo **Vybrat složku**.
-2. Složku včetně podsložek můžete také přetáhnout přímo do stránky. Vlastní server nepotřebujete. Vyberte jeden nebo více souborů DICOM ze svého zařízení. Můžete vybrat i soubor ZIP. Pokud máte katalog DICOMDIR, přidejte celou složku včetně odkazovaných souborů.
+2. Složku včetně podsložek můžete také přetáhnout přímo do stránky. Vlastní server nepotřebujete. Vyberte jeden nebo více souborů DICOM nebo NIfTI ze svého zařízení. Můžete vybrat i soubor ZIP. Pokud máte katalog DICOMDIR, přidejte celou složku včetně odkazovaných souborů.
 3. Import běží na pozadí. Tlačítkem **Zastavit** ho přerušíte po aktuálním souboru. Už uložené snímky zůstanou dostupné. Počet snímků zahrnuje jednotlivé obrazy ve vícesnímkových souborech. Zprávy, katalogy a nepodporované podklady SBI se do něj nepočítají. Jde o výsledek indexování, úplné dekódování probíhá při prohlížení.
 4. První série se otevře automaticky. Další vyberete v seznamu **Studie**. Kolečkem nad obrazem nebo šipkami procházejte snímky, podle potřeby upravte jas, kontrast nebo zvětšení.
 
@@ -19,9 +19,9 @@ Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. V 
 
 Pokud vám prohlížeč pomohl, můžete [podpořit jeho další vývoj](https://buymeacoffee.com/jelenabraum). Příspěvek je dobrovolný a nemá vliv na používání aplikace.
 
-### Vývojový náhled 0.20
+### Procházení sérií a práce s maskami
 
-Na [testovacím webu](https://jelenalab.github.io/dicom-viewer/) používejte jen umělá data. **Co je nového?** u čísla verze otevře místní přehled posledního stabilního vydání.
+**Co je nového?** u čísla verze otevře místní přehled posledního stabilního vydání.
 
 - **Nástroje → Masky** nabízí podle série vstup do 3D povrchu, prázdnou masku u CT, MR a NIfTI nebo načtení uložené masky. **Jak na masky?** otevře obrázkový návod. Po sbalení Nástrojů zůstane editor nad snímkem.
 - **3D → Povrch → Vytvořit masku** přenese výběr před vyhlazením do původních řezů pravidelné CT nebo MR série v plném rozlišení (mimo SBI). U MR je práh relativní k obrazovému oknu. Štětec a guma upravují jeden řez, historie pojme až 40 tahů podle velikosti řezu. **Objem** promítá aktivní vrstvu růžově i přes zakryté části. Zmenšený náhled může vynechat jemné úpravy.
