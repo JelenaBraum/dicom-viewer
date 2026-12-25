@@ -1,9 +1,17 @@
 <!doctype html>
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="description" content="Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM přímo v prohlížeči. Bez instalace a registrace."><title>DICOM prohlížeč – snímky z vyšetření bez instalace</title></head>
-<body><header><div><h1>DICOM prohlížeč</h1><p id="mode-note">Snímky se ukládají do tohoto prohlížeče.</p></div>
+<body><header><div><h1>DICOM prohlížeč</h1><div class="release"><span id="app-version"></span> · <button id="news" aria-haspopup="dialog">Co je nového?</button></div><p id="mode-note">Snímky se ukládají do tohoto prohlížeče.</p></div>
 <div class="modes"><button id="temporary">Jen teď</button></div>
 <label class="compression">Komprese<select id="compression" aria-describedby="compression-hint"><option value="full">Plná velikost</option><option value="medium" selected>Střední (doporučeno)</option><option value="strong">Silná</option></select><small id="compression-hint"></small></label>
 <label class="upload">Přidat snímky<input id="files" type="file" multiple></label><label class="upload">Vybrat složku<input class="files" type="file" webkitdirectory multiple></label><button id="open-help" aria-haspopup="dialog">Nápověda</button></header>
+<dialog id="updates" aria-labelledby="updates-title">
+  <div class="help-head"><h2 id="updates-title">Co je nového?</h2><button id="close-news" autofocus>Zavřít</button></div>
+  <div class="help-body"><h3>Stabilní verze 0.16.0 · 25. 12. 2026</h3>
+    <p><b>Jen teď</b> otevře snímky bez uložení do prohlížeče.</p>
+    <p>Nově otevřete i DICOM s kompresí <b>JPEG Baseline</b>. Podrobnosti importu vysvětlí, proč se některé soubory přeskočily.</p>
+    <p>Ve <b>3D</b> se zorientujete podle otočné kostky. Barevná lišta pomůže s nastavením prahu. Když výpočet selže, zůstane označený poslední náhled.</p>
+  </div>
+</dialog>
 <dialog id="help" aria-labelledby="help-title">
   <div class="help-head"><h2 id="help-title">Jak si prohlédnout snímky</h2><button id="close-help" autofocus>Zavřít</button></div>
   <div class="help-body">
@@ -15,6 +23,10 @@
     </ol>
     <details><summary>Jak přiblížit detail nebo upravit jas?</summary>
       <p>Posuňte jezdec Zvětšení a táhněte snímek myší nebo prstem. Přizpůsobit vrátí celý obraz do okna. U černobílých snímků zkuste Automaticky nebo upravte jas a kontrast. Původní obnoví výchozí nastavení obrazu.</p></details>
+    <details><summary>Jak najít sérii a přehrát snímky?</summary>
+      <p>Hledejte podle názvu studie, série nebo typu vyšetření. Volba Skrýt technické série schová i zaměřovací snímky, podklady SBI a zprávy. Zrušíte ji tlačítkem Zobrazit vše. Filtr nemění uložené studie. Při návratu k sérii v otevřené kartě se obnoví poslední zobrazený snímek.</p>
+      <p>Počet fází vychází z časových značek jednotlivých řezů. Nepravidelná rozteč může znamenat chybějící řez. Bez údajů o poloze ani na koncích série úplnost ověřit nelze.</p>
+      <p>U vícesnímkového souboru zvolte Přehrát. Rychlost 1× používá dostupné časování DICOM, jinak přibližně 8 snímků za sekundu. Přehrávání může být pomalejší podle výkonu zařízení. Končí na posledním snímku souboru.</p></details>
     <details><summary>Kdy funguje 3D a zobrazení ve třech rovinách?</summary>
       <p><strong>Vlastní 3D rekonstrukce jsou ve vývoji.</strong> Jemné detaily mohou chybět a sousední struktury mohou splynout. Výsledek porovnejte s původními řezy ve 2D. Model není určen k diagnostice.</p>
       <p>Vyberte sérii alespoň tří pravidelně rozmístěných řezů se shodnou orientací a potřebnými údaji o poloze. Zkuste MPR pro pohled ze tří stran nebo 3D pro otáčení tažením. U jednotlivého rentgenu tyto možnosti nejsou dostupné.</p>
@@ -45,7 +57,11 @@
   <button id="copy-codes">Kopírovat kódy</button>
   <small id="copy-state" role="status"></small>
 </details>
-<div id="importing" hidden><progress id="progress"></progress> <button id="stop" class="quiet">Zastavit</button></div><div id="studies"></div><footer class="support"><a href="https://buymeacoffee.com/jelenabraum" target="_blank" rel="noopener noreferrer">Podpořit vývoj</a><small>Dobrovolný příspěvek · otevře se externí stránka</small></footer></aside>
+<div id="importing" hidden><progress id="progress"></progress> <button id="stop" class="quiet">Zastavit</button></div><div id="filters" hidden>
+  <input id="find-series" type="search" placeholder="Hledat studii nebo sérii" aria-label="Hledat studii nebo sérii" autocomplete="off">
+  <label><input id="hide-tech" type="checkbox"> Skrýt technické série</label>
+  <div><span id="matches" role="status"></span> <button id="reset-filter" class="quiet">Zobrazit vše</button></div>
+</div><div id="studies"></div><footer class="support"><a href="https://buymeacoffee.com/jelenabraum" target="_blank" rel="noopener noreferrer">Podpořit vývoj</a><small>Dobrovolný příspěvek · otevře se externí stránka</small></footer></aside>
 <section class="viewer"><div id="spectral" hidden><h2>Spektrální data CT (SBI)</h2><p>Tuto variantu SBI nelze bezpečně načíst. Může být nepodporovaná nebo poškozená. Zvolte běžné CT řezy.</p><p id="alternative"></p><button id="open-series">Otevřít řezy ze stejné studie</button></div><div id="empty">
   <h2>Otevřete snímky z vyšetření</h2>
   <p>Přetáhněte sem složku, soubory DICOM nebo ZIP z vyšetření.</p>
@@ -57,6 +73,9 @@
 <div class="tools">
   <strong class="sbi-warning" hidden>SBI · experimentální CT · pouze pro orientaci</strong>
   <button id="previous" aria-label="Předchozí snímek">←</button><span id="position"></span><button id="next" aria-label="Další snímek">→</button>
+  <div id="cine" hidden><button id="play">Přehrát</button>
+    <select id="speed" aria-label="Rychlost přehrávání"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    <small id="timing"></small></div>
   <label class="zoom">Zvětšení <input id="zoom" type="range" min="25" max="500" step="5" value="100"></label>
   <button id="fit" title="Vycentrovat a obnovit orientaci (0)">Přizpůsobit</button>
   <button id="show3" title="Prostorové zobrazení série">3D</button>

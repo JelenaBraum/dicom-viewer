@@ -69,6 +69,10 @@ async function check(context) {
     await p.bringToFront();
     assert.equal(await p.locator('.study').count(), 2);
     await p.locator('.study button').filter({ hasText: '(3)' }).click();
+    if (await p.locator('#find-series').count()) {
+      await p.click('#previous');
+      await p.click('#previous');
+    }
     const pixels = [];
     for (let i=1; i<=3; i++) {
       if (i>1) await p.click('#next');
@@ -77,6 +81,7 @@ async function check(context) {
     }
     assert.ok(pixels[0] < pixels[1] && pixels[1] < pixels[2]);
     await p.locator('.study button').filter({ hasText: '(2)' }).click();
+    if (await p.locator('#find-series').count()) await p.click('#previous');
     await position(p, '1 / 2');
     await p.click('#next');
     await position(p, '2 / 2');
@@ -98,6 +103,30 @@ async function check(context) {
   const before = await inspect(old);
   const next = await visit(1);
   assert.deepEqual(await inspect(next), before);
+  await next.locator('.series').filter({hasText:'(3)'}).click();
+  await position(next,'3 / 3');
+  await next.locator('.series[aria-pressed=true] canvas[data-ready]').waitFor();
+  await next.check('#hide-tech');
+  assert.equal(await next.locator('.series:visible').count(),1);
+  await next.fill('#find-series','nezname');
+  assert.equal(await next.locator('.series:visible').count(),0);
+  await next.click('#reset-filter');
+  await next.fill('#find-series','vicesnimkovy');
+  assert.equal(await next.locator('.series:visible').count(),1);
+  await next.locator('.series:visible').click();
+  await position(next,'2 / 2');
+  await next.selectOption('#speed','0.25');
+  await next.click('#play');
+  await position(next,'1 / 2');
+  await next.click('#play');
+  assert.equal(await next.textContent('#play'),'Přehrát');
+  await next.selectOption('#speed','2');
+  await next.click('#play');
+  await position(next,'2 / 2');
+  assert.equal(await next.textContent('#play'),'Přehrát');
+  await next.click('#news');
+  assert.match(await next.textContent('#updates'),/Stabilní verze 0.16.0/);
+  await next.click('#close-news');
   await next.reload();
   await ready(next);
   assert.deepEqual(await inspect(next), before);

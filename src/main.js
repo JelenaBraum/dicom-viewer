@@ -1,4 +1,6 @@
 import './style.css';
+import { seriesButton, filterList, highlight, resetList } from './sidebar.js';
+import { frameDelay } from './series.js';
 import { extractEntry } from './zip.js';
 import { version } from '../package.json';
 import { importIssues } from './issues.js';
@@ -18,7 +20,12 @@ const modeName = new URLSearchParams(location.search).get('mode');
 // Old bookmarks must never reveal stored studies.
 const temporary = modeName === 'temp' || modeName === 'demo';
 const help = $('help');
+const updates = $('updates');
+$('app-version').textContent='v'+version;
+$('news').onclick=()=>{ pause(); updates.showModal(); };
+$('close-news').onclick=()=>updates.close();
 $('open-help').onclick = $('start-help').onclick = () => {
+  pause();
   help.showModal();
   help.scrollTop = 0;
 };
@@ -114,6 +121,7 @@ function renderList() {
     if (!series.has(key)) series.set(key, []);
     series.get(key).push(item);
   }
+  resetList();
   $('studies').replaceChildren();
   for (const [studyId, series] of studies) {
     const section = document.createElement('section');
@@ -124,15 +132,15 @@ function renderList() {
     const groups = [...series.values()].sort((a, b) => priority(a) - priority(b));
     if (!firstGroup || priority(groups[0]) < priority(firstGroup)) firstGroup = groups[0];
     const alternative = groups.find(group => priority(group) < 2);
-    for (const [number, group] of groups.entries()) {
-      group.sort((a, b) => (a.image.instanceNumber || 0) - (b.image.instanceNumber || 0));
-      const button = document.createElement('button');
-      const { modality, seriesLabel, photometric } = group[0].image;
-      const kind = { axial: 'Příčné řezy', mpr: 'Rekonstrukce', sbiCT: 'SBI · experimentální CT', sbi: 'SBI · podklady' }[group[0].image.kind];
-      const phase = group[0].image.spatial?.phase;
-      const label = [kind || modality, seriesLabel, phase?.[0] && 'Fáze ' + phase[0],
-        phase?.[1] && 'Echo ' + phase[1], photometric === 'RGB' && 'RGB'].filter(Boolean).join(' · ');
-      button.textContent = `${groups.length > 1 ? (number + 1) + '. ' : ''}${label} (${group.reduce((sum, item) => sum + item.image.frames, 0)})`;
+    const phases=new Map();
+    for (const [item] of groups) {
+      const { seriesId, spatial }=item.image;
+      if (!phases.has(seriesId)) phases.set(seriesId,new Set());
+      if (spatial?.phase?.[0]) phases.get(seriesId).add(spatial.phase[0]);
+    }
+    for (const group of groups) {
+      group.sort((a,b)=>(a.image.instanceNumber || 0)-(b.image.instanceNumber || 0));
+      const button=seriesButton(group,phases.get(group[0].image.seriesId).size);
       button.onclick = () => select(group, alternative);
       section.append(button);
     }
@@ -173,7 +181,7 @@ function renderList() {
     remove.textContent = 'Smazat studii';
     remove.disabled = busy;
     remove.onclick = async () => {
-      if (!confirm('Smazat tuto studii z prohlížeče?')) return;
+      if (!confirm('Smazat celou studii včetně sérií skrytých filtrem?')) return;
       const selected = items.filter(item => item.image.studyId === studyId);
       try { await deleteFiles(selected.filter(item => item.persisted).map(item => item.key)); }
       catch { status('Studii se nepodařilo smazat.'); return; }
@@ -184,8 +192,49 @@ function renderList() {
     section.append(remove);
     $('studies').append(section);
   }
+  filterList();
+  highlight(current?.[0]);
 }
+
+const bookmarks=new WeakMap();
+let playing=false, timer, deadline=0;
+function pause() {
+  clearTimeout(timer);
+  playing=false;
+  $('play').textContent='Přehrát';
+}
+function scheduleFrame() {
+  clearTimeout(timer);
+  if (!playing || !displayed) return;
+  const {item,frame}=displayed;
+  if (frame+1>=item.image.frames) return pause();
+  const now=performance.now();
+  deadline=Math.max(now,deadline+frameDelay(item.image,frame)/Number($('speed').value));
+  timer=setTimeout(()=>{ index++; draw(); },deadline-now);
+}
+$('play').onclick=()=>{
+  if (playing) return pause();
+  if (!displayed || reading || displayed.image.report || displayed.item.image.frames<2) return;
+  playing=true;
+  $('play').textContent='Pauza';
+  deadline=performance.now();
+  if (displayed.frame+1===displayed.item.image.frames) {
+    index-=displayed.frame;
+    draw();
+  } else scheduleFrame();
+};
+$('speed').onchange=()=>{
+  if (playing && !reading) { deadline=performance.now(); scheduleFrame(); }
+};
+document.addEventListener('visibilitychange',()=>{ if (document.hidden) pause(); });
+
 function clearDisplay() {
+  pause();
+  $('cine').hidden=true;
+  if (displayed && current) {
+    const mark={item:displayed.item,frame:displayed.frame};
+    for (const item of current) bookmarks.set(item,mark);
+  }
   $('volume').close();
   $('planes').close();
   cache.clear();
@@ -207,6 +256,7 @@ function clearDisplay() {
 
 function select(group, alternative, anchor) {
   clearDisplay();
+  highlight(group[0]);
   wheelDelta = 0;
   if (group[0].image.kind === 'sbi') {
     current = group;
@@ -221,6 +271,8 @@ function select(group, alternative, anchor) {
     return;
   }
   current = group.sort((a, b) => a.image.instanceNumber - b.image.instanceNumber);
+  anchor ??= bookmarks.get(current[0]);
+  if (anchor && !current.includes(anchor.item)) anchor=null;
   index = anchor ? anchor.frame + current.slice(0, current.indexOf(anchor.item))
     .reduce((n, it) => n + it.image.frames, 0) : 0;
   $('empty').hidden = true;
@@ -284,15 +336,21 @@ async function drawCurrent(version) {
       displayed = { item, frame, image };
       cache.schedule(seriesIndex, index, image.bytes.length);
     }
+    $('cine').hidden=item.image.frames<2;
+    $('timing').textContent=item.image.timing ? 'Časování DICOM' : 'Orientačně · 1× = 8 sn./s';
     tones.show(displayed.image);
     renderDicom($('canvas'), displayed.image, tones.settings());
     $('position').textContent = (index + 1) + ' / ' + frameCount;
     viewport.layout();
+    scheduleFrame();
   } catch {
     if (version !== drawVersion || !current) return;
     $('canvas').width = 0;
     $('lens').hidden = true;
     $('position').textContent = '—';
+    pause();
+    displayed=null;
+    $('cine').hidden=true;
     status('Snímek nelze zobrazit.');
   }
 }
@@ -320,6 +378,7 @@ function workerRequest(worker, data) {
 }
 
 function setBusy(active) {
+  if (active) pause();
   busy = active;
   if (!temporary) $('temporary').disabled = active;
   $('show3').disabled = $('mpr').disabled = active;
@@ -530,8 +589,8 @@ let scanning = false;
 document.addEventListener('dragover', event => {
   if (!event.dataTransfer.types.includes('Files')) return;
   event.preventDefault();
-  event.dataTransfer.dropEffect = help.open || busy || scanning || restoring ? 'none' : 'copy';
-  document.body.classList.toggle('dropping', !help.open && !busy && !scanning && !restoring);
+  event.dataTransfer.dropEffect = updates.open || help.open || busy || scanning || restoring ? 'none' : 'copy';
+  document.body.classList.toggle('dropping', !updates.open && !help.open && !busy && !scanning && !restoring);
 });
 document.addEventListener('dragleave', event => {
   if (!event.relatedTarget) document.body.classList.remove('dropping');
@@ -539,7 +598,7 @@ document.addEventListener('dragleave', event => {
 document.addEventListener('drop', async event => {
   event.preventDefault();
   document.body.classList.remove('dropping');
-  if (help.open || busy || scanning || restoring) return;
+  if (updates.open || help.open || busy || scanning || restoring) return;
   scanning = true;
   const choice = compression.value;
   compression.disabled = true;
@@ -571,6 +630,7 @@ document.querySelector('.canvas-wrap').addEventListener('wheel', event => {
   wheelDelta = 0;
   const next = Math.max(0, Math.min(frameCount - 1, index + steps));
   if (next === index) return;
+  pause();
   index = next;
   if (!pendingDraw) pendingDraw = requestAnimationFrame(() => {
     pendingDraw = 0;
@@ -580,16 +640,17 @@ document.querySelector('.canvas-wrap').addEventListener('wheel', event => {
 
 $('show3').onclick = $('mpr').onclick = event => {
   if (!current || !displayed || busy) return;
+  pause();
   const source = displayed.item.image;
   const group = items.filter(({ image }) => image.studyId === source.studyId && seriesKey(image) === seriesKey(source));
   if (event.currentTarget.id === 'show3') return openVolume(group, tones.settings(), profile.value);
   openPlanes(group, displayed.item, tones.settings(), profile.value);
 };
-$('previous').onclick = () => { index--; draw(); };
-$('next').onclick = () => { index++; draw(); };
+$('previous').onclick = () => { pause(); index--; draw(); };
+$('next').onclick = () => { pause(); index++; draw(); };
 $('clear').onclick = async () => {
   if (temporary) return;
-  if (!confirm('Smazat všechny uložené studie?')) return;
+  if (!confirm('Smazat všechny uložené studie včetně skrytých filtrem?')) return;
   try { await clearFiles(); showIssues(); items.length = 0; clearDisplay(); renderList(); $('empty').hidden = false; $('image-area').hidden = true; status('Studie byly smazány.'); }
   catch { status('Studie se nepodařilo smazat.'); }
 };
@@ -674,7 +735,7 @@ $('screen').onclick = async () => {
   screenLabel();
 };
 document.addEventListener('keydown', event => {
-  if (help.open || $('volume').open || $('planes').open || !current || area.hidden || event.ctrlKey || event.altKey || event.metaKey ||
+  if (updates.open || help.open || $('volume').open || $('planes').open || !current || area.hidden || event.ctrlKey || event.altKey || event.metaKey ||
       event.target.matches('input,select,textarea,[contenteditable]')) return;
   const key = event.key.toLowerCase();
   const actions = { arrowleft: 'previous', arrowright: 'next', f: 'screen' };

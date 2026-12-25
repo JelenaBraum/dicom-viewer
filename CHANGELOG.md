@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Browse series with on-demand thumbnails, Czech descriptions, original labels, phase counts, possible gap warnings and reversible filters.
+- Return to the last viewed frame when switching series in a tab. Play multiframe images with pause, speed controls and an explicit fallback when timing is unavailable.
+- Read a Czech summary of the latest stable version from the viewer without an external request.
+
 ## [0.16.0] - 2026-12-25
 
 ### Added
