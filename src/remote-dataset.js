@@ -1,4 +1,18 @@
 // A self-hosted package may index files without loading their pixels at startup.
+export function datasetUrl(root, name) {
+  if (!/^(?:manifest-v2\.json|(?:old\/f[0-9]{6}|[0-9]{6})\.dcm)$/.test(name))
+    throw new Error('Neplatná cesta ke snímku.');
+  const prefix=root.searchParams.get('app');
+  if (prefix !== null) {
+    if (prefix !== 'dataset/' || root.searchParams.size !== 1)
+      throw new Error('Neplatná cesta ke snímkům.');
+    const url=new URL(root);
+    url.searchParams.set('app',prefix+name);
+    return url;
+  }
+  return new URL(name,root);
+}
+
 export function remoteRecords(manifest, root) {
   if (manifest?.version !== 2 || !Array.isArray(manifest.files) ||
       manifest.files.length > 100000) throw new Error('Neplatný seznam snímků.');
@@ -12,7 +26,7 @@ export function remoteRecords(manifest, root) {
         !Number.isSafeInteger(entry.image.frames) || entry.image.frames < 1) {
       throw new Error('Neplatný seznam snímků.');
     }
-    const url=new URL(entry.path.slice('dataset/'.length),root);
+    const url=datasetUrl(root,entry.path.slice('dataset/'.length));
     if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname))
       throw new Error('Neplatná cesta ke snímku.');
     keys.add(entry.image.id);

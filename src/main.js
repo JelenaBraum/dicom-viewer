@@ -967,9 +967,9 @@ async function initialize() {
     const root = new URL(rootHint || './dataset/', location.href);
     if (root.origin !== location.origin) throw new Error('Neplatná cesta ke snímkům.');
     if (marker?.content === 'lazy') {
-      const response=await fetch(new URL('manifest-v2.json',root),{redirect:'error',cache:'no-store'});
+      const {datasetUrl,remoteRecords}=await import('./remote-dataset.js');
+      const response=await fetch(datasetUrl(root,'manifest-v2.json'),{redirect:'error',cache:'no-store'});
       if (!response.ok) throw new Error('Chybí seznam snímků.');
-      const {remoteRecords}=await import('./remote-dataset.js');
       const records=remoteRecords(await response.json(),root);
       items.push(...records);
       renderList();
