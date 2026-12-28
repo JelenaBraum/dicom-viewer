@@ -1,9 +1,17 @@
 import { estimate } from './guide3.js';
 import { segment, mesh, project, surfaceCosts, triangleLimit } from './surface.js';
 import { renderer } from './volume.js';
+import { binaryStl, binaryGlb } from './model-export.js';
 
 let guideKey, guide, costs, volume, model, key, pick, version = 0;
-self.onmessage = ({ data: { next, view, side, id, capture } }) => {
+self.onmessage = ({ data: { next, view, side, id, capture, exportModel } }) => {
+  if (exportModel) {
+    try {
+      const blob=(exportModel==='stl'?binaryStl:binaryGlb)(model);
+      self.postMessage({id,exportModel,blob});
+    } catch { self.postMessage({id,exportError:true}); }
+    return;
+  }
   if (capture) {
     try {
       const mask=segment(volume,view,true);

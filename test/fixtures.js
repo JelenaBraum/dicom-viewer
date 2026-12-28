@@ -19,7 +19,7 @@ export function us(value) {
   return b;
 }
 
-export function makeFile({ study = '1.2.3', id = '1.2.3.4.5', imageType, syntax = '1.2.840.10008.1.2.1', values = [0, 2047, 2048, 4095], frames = 1, rows = 2, columns = 2, signed = 1, bitsAllocated = 16, bitsStored = 12, planar, color = 'RGB' } = {}) {
+export function makeFile({ study = '1.2.3', id = '1.2.3.4.5', imageType, date, spatial, syntax = '1.2.840.10008.1.2.1', values = [0, 2047, 2048, 4095], frames = 1, rows = 2, columns = 2, signed = 1, bitsAllocated = 16, bitsStored = 12, planar, color = 'RGB' } = {}) {
   const pixels = bitsAllocated === 8 ? Buffer.from(values) : Buffer.alloc(values.length * 2);
   if (bitsAllocated === 16) values.forEach((value, i) => pixels.writeUInt16LE(value, i * 2));
   const preamble = Buffer.alloc(132);
@@ -27,7 +27,14 @@ export function makeFile({ study = '1.2.3', id = '1.2.3.4.5', imageType, syntax 
   const bytes = Buffer.concat([
     preamble,
     element(0x0002, 0x0010, 'UI', syntax),
+    ...(date ? [element(8, 0x22, 'DA', date)] : []),
     ...(imageType ? [element(8, 8, 'CS', imageType), element(8, 0x60, 'CS', 'CT')] : []),
+    ...(spatial ? [
+      element(0x0020,0x0032,'DS',spatial.position.join('\\')),
+      element(0x0020,0x0037,'DS','1\\0\\0\\0\\1\\0'),
+      element(0x0028,0x0030,'DS','1\\1'),
+      element(0x0020,0x0052,'UI','1.2.3.9'),
+    ] : []),
     element(0x0008, 0x0018, 'UI', id),
     element(0x0020, 0x000d, 'UI', study),
     element(0x0020, 0x000e, 'UI', '1.2.3.4'),

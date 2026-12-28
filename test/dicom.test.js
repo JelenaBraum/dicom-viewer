@@ -11,6 +11,12 @@ import { readReport, indexDicom, readFrame, parseDicom, defaultWindow, renderDic
 
 import { element, us, makeFile, syntheticSbi } from './fixtures.js';
 
+test('reads only valid acquisition dates', async () => {
+  assert.equal((await parseDicom(makeFile({date:'20261224'}))).acquisitionDate,'2026-12-24');
+  assert.equal((await parseDicom(makeFile({date:'20261324'}))).acquisitionDate,undefined);
+  assert.equal((await parseDicom(makeFile())).acquisitionDate,undefined);
+});
+
 test('rejects excessive input before reading or decoding and invalid frame counts', async () => {
   let read = false;
   await assert.rejects(parseDicom({ size: 256 * 1024 ** 2 + 1, arrayBuffer() { read = true; } }), /256 MiB/);

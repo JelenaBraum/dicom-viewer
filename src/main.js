@@ -15,8 +15,9 @@ import { droppedFiles } from './drop.js';
 import { FrameCache, frameIndex } from './cache.js';
 import { decodeFrame } from './decoder.js';
 import { readReport, renderDicom } from './dicom.js';
-import { loadRecord, loadFile, loadFiles, saveVolume, saveFile, replaceFile, deleteFiles, clearFiles } from './storage.js';
+import { loadRecord, loadFile, loadFiles, saveVolume, saveFile, replaceFile, deleteFiles, clearFiles, writeAnnotation } from './storage.js';
 import { canCompress } from './compression.js';
+import { downloadBlob } from './download.js';
 
 const $ = id => document.getElementById(id);
 const modeName = new URLSearchParams(location.search).get('mode');
@@ -118,8 +119,35 @@ function seriesKey(image) {
 
 const priority = group => ({ axial: 0, mpr: 1, sbiCT: 2, sbi: 4 }[group[0].image.kind] ?? (group[0].image.report ? 3 : 2));
 let firstGroup;
+$('export-descriptions').onclick=()=>{
+  const series=new Map();
+  for (const item of items) {
+    const key=JSON.stringify([item.image.studyId,seriesKey(item.image)]);
+    const row=series.get(key);
+    if (!row) series.set(key,{studyId:item.image.studyId,seriesId:item.image.seriesId,
+      studyLabel:item.image.studyLabel,seriesLabel:item.image.seriesLabel,
+      acquisitionDates:[],title:'',note:'',anchor:item.key});
+    const entry=series.get(key);
+    if (item.image.acquisitionDate && !entry.acquisitionDates.includes(item.image.acquisitionDate))
+      entry.acquisitionDates.push(item.image.acquisitionDate);
+    if (item.key<entry.anchor) entry.anchor=item.key;
+  }
+  for (const item of items) {
+    const entry=series.get(JSON.stringify([item.image.studyId,seriesKey(item.image)]));
+    if (item.key===entry.anchor) {
+      entry.title=item.annotation?.title || '';
+      entry.note=item.annotation?.note || '';
+    }
+  }
+  const records=[...series.values()].map(({anchor,...entry})=>({ ...entry,
+    acquisitionDates:entry.acquisitionDates.sort() }));
+  downloadBlob(new Blob([JSON.stringify({format:'dicom-viewer-series-notes',version:1,series:records},null,2)],
+    {type:'application/json'}),'popisy-serii.json');
+  status('Popisy staženy do počítače. Soubor může obsahovat osobní údaje z názvů a identifikátorů.');
+};
 function renderList() {
   firstGroup = null;
+  $('export-descriptions').hidden=!items.length;
   $('storage-info').textContent = 'Uloženo v prohlížeči: ' + usage(items.filter(item => item.persisted));
   const studies = new Map();
   for (const item of items) {
@@ -148,9 +176,48 @@ function renderList() {
     }
     for (const group of groups) {
       group.sort((a,b)=>(a.image.instanceNumber || 0)-(b.image.instanceNumber || 0));
-      const button=seriesButton(group,phases.get(group[0].image.seriesId).size);
+      const anchor=group.reduce((best,item)=>item.key<best.key?item:best);
+      const annotation=anchor.annotation;
+      const button=seriesButton(group,phases.get(group[0].image.seriesId).size,annotation);
       button.onclick = () => select(group, alternative);
       section.append(button);
+      const edit=document.createElement('details');
+      edit.className='series-edit';
+      const summary=document.createElement('summary');
+      summary.textContent='Název a poznámka';
+      const title=document.createElement('input');
+      title.type='text';
+      title.maxLength=120;
+      title.placeholder='Vlastní název série';
+      title.setAttribute('aria-label','Vlastní název série');
+      title.value=annotation?.title || '';
+      const note=document.createElement('textarea');
+      note.maxLength=2000;
+      note.rows=3;
+      note.placeholder='Vlastní poznámka k sérii';
+      note.setAttribute('aria-label','Vlastní poznámka k sérii');
+      note.value=annotation?.note || '';
+      const save=document.createElement('button');
+      save.textContent='Uložit popis';
+      save.disabled=busy;
+      const feedback=document.createElement('small');
+      feedback.setAttribute('role','status');
+      save.onclick=async()=>{
+        const nextTitle=title.value.trim(), nextNote=note.value.trim();
+        const next=nextTitle || nextNote ? {id:crypto.randomUUID(),title:nextTitle,note:nextNote} : undefined;
+        save.disabled=true;
+        try {
+          if (anchor.persisted) await writeAnnotation(anchor,next);
+          else anchor.annotation=next;
+          renderList();
+          status(anchor.persisted ? 'Popis série uložen v tomto prohlížeči.' : 'Popis série platí jen v této relaci.');
+        } catch {
+          feedback.textContent='Popis nelze uložit. Obnovte stránku a zkuste to znovu.';
+          save.disabled=false;
+        }
+      };
+      edit.append(summary,title,note,save,feedback);
+      section.append(edit);
     }
     const saved = groups.flat().filter(item => item.persisted);
     if (saved.length) {
@@ -590,7 +657,8 @@ async function add(files, mode, choice = compression.value) {
         }
         const size = mode === 'restore' ? record.size : (packed ?? file).size;
         const persisted = !temporary && mode !== 'package';
-        const item = { key, generation, draftId:mode==='restore'?record.draftId:undefined, size, image, persisted, file: persisted ? null : record.archive ?? file,
+        const item = { key, generation, draftId:mode==='restore'?record.draftId:undefined,
+          annotation:mode==='restore'?record.annotation:undefined, size, image, persisted, file: persisted ? null : record.archive ?? file,
           entry: temporary ? record.zipEntry : undefined };
         items.push(item);
         keys.set(key, item);

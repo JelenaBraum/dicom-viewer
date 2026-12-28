@@ -28,11 +28,17 @@
       <p>Hledejte podle názvu studie, série nebo typu vyšetření. Volba Skrýt technické série schová i zaměřovací snímky, podklady SBI a zprávy. Zrušíte ji tlačítkem Zobrazit vše. Filtr nemění uložené studie. Při návratu k sérii v otevřené kartě se obnoví poslední zobrazený snímek.</p>
       <p>Počet fází vychází z časových značek jednotlivých řezů. Nepravidelná rozteč může znamenat chybějící řez. Bez údajů o poloze ani na koncích série úplnost ověřit nelze.</p>
       <p>U vícesnímkového souboru zvolte Přehrát. Rychlost 1× používá dostupné časování DICOM, jinak přibližně 8 snímků za sekundu. Přehrávání může být pomalejší podle výkonu zařízení. Končí na posledním snímku souboru.</p></details>
+    <details><summary>Jak pojmenovat sérii a uložit popisy?</summary>
+      <p>Pod sérií otevřete Název a poznámka, vyplňte vlastní popis a zvolte Uložit popis. V běžném režimu zůstane v tomto prohlížeči spolu se studií. Ve volbě Jen teď platí pouze do zavření stránky.</p>
+      <p>Stáhnout popisy (.json) uloží názvy, poznámky, data a původní názvy všech načtených sérií do počítače. Soubor neobsahuje snímky, ale může obsahovat osobní údaje. Uchovávejte ho jako zdravotní dokumentaci.</p></details>
     <details><summary>Kdy funguje 3D a zobrazení ve třech rovinách?</summary>
       <p><strong>Vlastní 3D rekonstrukce jsou ve vývoji.</strong> Jemné detaily mohou chybět a sousední struktury mohou splynout. Výsledek porovnejte s původními řezy ve 2D. Model není určen k diagnostice.</p>
       <p>Vyberte sérii alespoň tří pravidelně rozmístěných řezů se shodnou orientací a potřebnými údaji o poloze. Zkuste MPR pro pohled ze tří stran nebo 3D pro otáčení tažením. U jednotlivého rentgenu tyto možnosti nejsou dostupné.</p>
       <p>V 3D posouvejte práh pod modelem. Šipky na klávesnici ho mění po jednom kroku. U objemu lišta odhaduje souvislost dat. U povrchu fialový proužek upozorňuje na riziko překročení limitu trojúhelníků. Odhad zohledňuje vyhlazení jen přibližně a nepočítá se skrytím drobných částí. Po výpočtu má přednost skutečný výsledek pro daný práh. U CT modrá ukazuje výraznější příměs hodnot pod prahem předvolby Kosti CT. Zelená zvýrazňuje hustší struktury, mezi které mohou patřit i jiné tkáně nebo materiály než kosti. I v šedé oblasti může zůstat malý detail. Strany na kostce patří pacientovi. Kliknutím na stěnu nastavíte pohled.</p>
       <p>Rekonstrukce může vynechat jemné detaily. Zobrazení spektrálních dat SBI je experimentální. Pokud jsou dostupné běžné řezy CT, začněte jimi.</p></details>
+    <details><summary>Jak uložit obrázek nebo 3D model?</summary>
+      <p>V MPR zvolte Stáhnout tři řezy PNG. Obrázek obsahuje právě zobrazené řezy, kříže i zapnutou barevnou masku. Ve 3D zvolte Stáhnout pohled PNG pro aktuální natočení.</p>
+      <p>V režimu Povrch lze po dokončení výpočtu zvolit Stáhnout STL nebo Stáhnout GLB. STL používá milimetry a GLB metry. Ořez může povrch uměle uzavřít. Podobu a rozměry ověřte v jiném programu a porovnejte s původními řezy. Tvar modelu může být sám o sobě identifikovatelný.</p></details>
     <details><summary>Co když nevím, jaký mám formát?</summary>
       <p>Zvolte <b>Vybrat soubory</b> nebo <b>Vybrat složku</b>. Prohlížeč rozpozná DICOM i NIfTI (.nii a .nii.gz). Soubor .nii.gz nemusíte rozbalovat. U 4D dat najdete každý objem zvlášť v seznamu sérií.</p>
       <p>U NIfTI nelze spolehlivě určit druh vyšetření. Intenzity označené jako relativní jsou přepočtené pro zobrazení. Při chybějící nebo rozporné orientaci zobrazíme jen původní řezy. U zvířat názvy stran a rovin odpovídají lidské soustavě souřadnic.</p>
@@ -111,7 +117,7 @@
   <input id="find-series" type="search" placeholder="Hledat studii nebo sérii" aria-label="Hledat studii nebo sérii" autocomplete="off">
   <label><input id="hide-tech" type="checkbox"> Skrýt technické série</label>
   <div><span id="matches" role="status"></span> <button id="reset-filter" class="quiet">Zobrazit vše</button></div>
-</div><div id="studies"></div><footer class="support"><a href="https://buymeacoffee.com/jelenabraum" target="_blank" rel="noopener noreferrer">Podpořit vývoj</a><small>Dobrovolný příspěvek · otevře se externí stránka</small></footer></aside>
+</div><button id="export-descriptions" hidden>Stáhnout popisy (.json)</button><div id="studies"></div><footer class="support"><a href="https://buymeacoffee.com/jelenabraum" target="_blank" rel="noopener noreferrer">Podpořit vývoj</a><small>Dobrovolný příspěvek · otevře se externí stránka</small></footer></aside>
 <section class="viewer" id="view" tabindex="-1" aria-label="Zobrazení vyšetření"><div id="spectral" hidden><h2>Spektrální data CT (SBI)</h2><p>Tuto variantu SBI nelze bezpečně načíst. Může být nepodporovaná nebo poškozená. Zvolte běžné CT řezy.</p><p id="alternative"></p><button id="open-series">Otevřít řezy ze stejné studie</button></div><div id="empty">
   <svg class="scan" viewBox="0 0 116 96" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
     <path d="M5 26V9h17m72 0h17v17M5 70v17h17m72 0h17V70"/>
@@ -204,7 +210,7 @@
 
 </div>
 <dialog id="volume" aria-labelledby="volume-title">
-  <div class="tools"><h2 id="volume-title">3D · Série</h2><small>3D je ve vývoji. Detaily mohou chybět nebo splývat. Ověřte je ve 2D.</small><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><small id="grid3"></small><button id="close-volume" autofocus>Zpět na 2D</button></div>
+  <div class="tools"><h2 id="volume-title">3D · Série</h2><small>3D je ve vývoji. Detaily mohou chybět nebo splývat. Ověřte je ve 2D.</small><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><small id="grid3"></small><button id="download-3d-png" disabled>Stáhnout pohled PNG</button><button id="close-volume" autofocus>Zpět na 2D</button></div>
   <p id="volume-info" role="status"></p>
   <div class="scene">
     <div><canvas id="projection" tabindex="0" hidden aria-label="3D náhled série"></canvas>
@@ -230,6 +236,8 @@
         <div><input id="clean3" type="checkbox" checked> <label for="clean3">Skrýt drobné části</label></div>
         <button id="all3">Zobrazit všechny části</button>
         <button id="make-mask" disabled>Vytvořit masku</button>
+        <div class="tools"><button id="download-stl" disabled>Stáhnout STL</button><button id="download-glb" disabled>Stáhnout GLB</button></div>
+        <small>STL má rozměry v mm, GLB v metrech. Ořez může povrch uměle uzavřít; model vždy porovnejte s řezy. Samotný tvar může být identifikovatelný.</small>
         <p id="mask-note"></p>
         <p>Kliknutím vyberete souvislou část. Dotýkající se kosti mohou zůstat spojené.</p>
       </div>
@@ -250,7 +258,7 @@
   </div>
 </dialog>
 <dialog id="planes" aria-labelledby="plane-title">
-  <div class="tools"><h2 id="plane-title">MPR · Tři roviny</h2><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><label hidden><input type="checkbox" id="mpr-mask"> Zobrazit aktivní vrstvu</label><button id="close-planes" autofocus>Zpět na 2D</button></div>
+  <div class="tools"><h2 id="plane-title">MPR · Tři roviny</h2><strong class="sbi-warning" hidden>SBI · experimentální CT</strong><label hidden><input type="checkbox" id="mpr-mask"> Zobrazit aktivní vrstvu</label><button id="download-mpr-png" disabled>Stáhnout tři řezy PNG</button><button id="close-planes" autofocus>Zpět na 2D</button></div>
   <p id="plane-info" role="status"></p><div id="panels"></div>
 </dialog>
 <div class="canvas-wrap"><span id="orientation" hidden></span><canvas hidden aria-hidden="true" id="mask-layer"></canvas><canvas id="lens" width="168" height="168" hidden></canvas><article id="report" hidden></article><canvas title="Táhnutím posunete snímek, kolečkem procházíte sérii" id="canvas" aria-label="Snímek vyšetření"></canvas></div></div></section></main><script type="module" src="/src/main.js"></script></body></html>

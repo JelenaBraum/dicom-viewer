@@ -3,6 +3,7 @@ import { geometry } from './geometry.js';
 import { decodeFrame } from './decoder.js';
 import { supportsCT } from './tones.js';
 import { layout, insert, sampleLimit, averageSbi } from './volume.js';
+import { downloadBlob, saveCanvasPng } from './download.js';
 
 const get = id => document.getElementById(id);
 const dialog = get('volume'), canvas = get('projection'), info = get('volume-info');
@@ -19,6 +20,8 @@ function release() {
   get('cube3').style.display = 'none';
   get('map3').width = 255;
   get('hint3').textContent = get('level3').textContent = '';
+  get('download-stl').disabled = get('download-glb').disabled = true;
+  get('download-3d-png').disabled = true;
 }
 dialog.onclose = release;
 get('close-volume').onclick = () => dialog.close();
@@ -177,8 +180,22 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       info.textContent='Připravuji masku…';
       worker.postMessage({capture:true,id:++id,view:{...shown,seed}});
     });
+    for (const [format,button] of [['stl',get('download-stl')],['glb',get('download-glb')]]) {
+      on(button,'click',()=>{
+        if (button.disabled || stale || !shown?.surface || !complete) return;
+        button.disabled=true;
+        info.textContent='Připravuji soubor modelu…';
+        worker.postMessage({exportModel:format,id});
+      });
+    }
+    on(get('download-3d-png'),'click',async()=>{
+      try { await saveCanvasPng(canvas,'pohled-3d.png');
+        info.textContent='Aktuální 3D pohled stažen jako PNG.';
+      } catch { info.textContent='Obrázek nelze uložit.'; }
+    });
     function refresh(next) {
       make.disabled=true;
+      get('download-stl').disabled = get('download-glb').disabled = true;
       overlay.parentElement.hidden=!mask || surface();
       clearTimeout(timer);
       get('guide3').hidden=comparing();
@@ -210,6 +227,15 @@ export async function openVolume(items, settings, profile, editor, startSurface 
     worker.onmessage = ({ data }) => {
       if (signal.aborted || data.id !== id) return;
       if (!dialog.open) return;
+      if (data.exportModel || data.exportError) {
+        if (data.blob) {
+          downloadBlob(data.blob,'model-3d.'+data.exportModel);
+          info.textContent='Model stažen do počítače.';
+        } else info.textContent='Model nelze uložit. Zkuste menší výřez.';
+        if (shown?.surface && !stale && complete && image.kind!=='sbiCT')
+          get('download-stl').disabled = get('download-glb').disabled = false;
+        return;
+      }
       if (data.maskError) {
         info.textContent='Masku nelze vytvořit. Zkontrolujte výběr a volnou paměť.';
         make.disabled=false;
@@ -240,6 +266,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       if (pending) { previewBusy=false; return refresh(); }
       if (data.error || data.triangles===0) {
         previewBusy = false;
+        get('download-stl').disabled = get('download-glb').disabled = true;
         if (data.error==='empty' && data.side!==resolution && complete && !dragging) {
           timer=setTimeout(()=>send(resolution),160);
           return;
@@ -270,10 +297,12 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       canvas.width = canvas.height = data.side;
       canvas.getContext('2d').putImageData(new ImageData(data.rgba, data.side), 0, 0);
       canvas.hidden = false;
+      get('download-3d-png').disabled = false;
       previewBusy = false;
       if (!complete) return;
       if (data.side === resolution) {
         if (surface()) {
+          if (image.kind!=='sbiCT') get('download-stl').disabled = get('download-glb').disabled = false;
           if (sent.fromMask) {
             info.textContent=(sent.smooth?'Vyhlazeno ve dvou průchodech':'Bez vyhlazení')+' · '+data.triangles.toLocaleString('cs-CZ')+' trojúhelníků · Původní maska se nemění.';
             return;

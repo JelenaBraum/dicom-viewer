@@ -175,12 +175,17 @@ header{flex-wrap:wrap;gap:8px}
 #filters label,#filters>div,#cine:not([hidden]),.study .series:not([hidden]){display:flex;align-items:center;gap:6px}
 #filters>div{justify-content:space-between;margin-top:5px}
 #reset-filter{color:#82e6d5}
-.study .series:not([hidden]){width:100%;text-align:left;padding:7px;line-height:1.38;overflow-wrap:anywhere;font-weight:400;gap:9px}
+.study .series:not([hidden]){width:100%;text-align:left;padding:7px;line-height:1.45;overflow-wrap:anywhere;font-weight:600;gap:9px}
 .study .series[aria-pressed=true]{background:#173d42;box-shadow:inset 0 0 0 1px #54d6c3}
 .study .series b,.study .series span{display:block;min-width:0}
 .study .series b{color:#ecf6fb;font-size:13px}
 .study .series small{margin:2px 0 0;color:#a8c9d8}
 .study .series .gap{color:#ffd18b}
+.study .series .series-note{white-space:pre-wrap;color:#d9e7ed}
+.series-edit{margin:4px 0 10px;padding:4px 7px;border-left:2px solid #496375}
+.series-edit summary{cursor:pointer;color:#a7e8da;font-size:13px;font-weight:650}
+.series-edit input,.series-edit textarea{display:block;width:100%;margin:7px 0;padding:7px;color:#eef5f8;background:#0b141e;border:1px solid #607c8c;border-radius:5px;font:inherit;font-weight:500}
+#export-descriptions{margin:8px 0;background:#284652;color:#e8f4f4}
 .series canvas{width:54px;height:54px;flex:none;object-fit:contain;background:#070e14;border-radius:4px}
 #cine small{color:#c2d6e0;font-size:12px}
 #cine{flex-wrap:wrap}
@@ -188,6 +193,8 @@ header{flex-wrap:wrap;gap:8px}
 
 /* Opening screen and reading workspace */
 :root{--accent:#70e1cd;--line:#304556}
+body{font-weight:500;line-height:1.5}
+small,header p,#status,#empty p{font-weight:500}
 header{padding:10px 18px;gap:8px;justify-content:flex-start;background:#101b26}
 .brand{margin-right:auto;display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap}
 .brand h1{font-size:18px;letter-spacing:-.4px}

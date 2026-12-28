@@ -23,8 +23,8 @@ export async function loadFiles() {
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) return;
-      const { key, image, indexVersion, file, draft, generation } = cursor.value;
-      records.push({ key, image, indexVersion, generation, draftId:draft?.id, size: file.size });
+      const { key, image, indexVersion, file, draft, annotation, generation } = cursor.value;
+      records.push({ key, image, indexVersion, generation, draftId:draft?.id, annotation, size: file.size });
       cursor.continue();
     };
   });
@@ -48,7 +48,8 @@ export const replaceFile = record => transaction('readwrite', store => {
   const request = store.get(record.key);
   request.onsuccess = () => {
     if (!request.result || request.result.generation!==record.generation) store.transaction.abort();
-    else store.put({ ...record, draft:request.result.draft, generation:request.result.generation });
+    else store.put({ ...record, draft:request.result.draft, annotation:request.result.annotation,
+      generation:request.result.generation });
   };
 });
 // Reject the entire deletion if a different tab replaced a slice or saved a newer draft.
@@ -63,6 +64,24 @@ export const deleteFiles = items => transaction('readwrite', store => {
   }
 });
 export const clearFiles = () => transaction('readwrite', store => store.clear());
+
+export async function writeAnnotation(anchor, annotation) {
+  const expected = anchor.annotation?.id;
+  await transaction('readwrite', store => {
+    const request = store.get(anchor.key);
+    request.onsuccess = () => {
+      const record = request.result;
+      if (!record || record.generation !== anchor.generation || record.annotation?.id !== expected) {
+        store.transaction.abort();
+        return;
+      }
+      if (annotation) record.annotation = annotation;
+      else delete record.annotation;
+      store.put(record);
+    };
+  });
+  anchor.annotation = annotation;
+}
 
 // Attach one packed draft to the first physical slice. Study deletion then
 // removes it atomically, including in older versions of the viewer.
