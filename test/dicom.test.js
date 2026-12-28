@@ -7,9 +7,21 @@ import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readReport, indexDicom, readFrame, parseDicom, defaultWindow, renderDicom } from '../src/dicom.js';
+import { acquisitionDate, readReport, indexDicom, readFrame, parseDicom, defaultWindow, renderDicom } from '../src/dicom.js';
+import dicomParser from 'dicom-parser';
 
 import { element, us, makeFile, syntheticSbi } from './fixtures.js';
+
+test('reads only valid acquisition dates', async () => {
+  assert.equal((await parseDicom(makeFile({date:'20261224'}))).acquisitionDate,'2026-12-24');
+  assert.equal((await parseDicom(makeFile({date:'20261324'}))).acquisitionDate,undefined);
+  assert.equal((await parseDicom(makeFile())).acquisitionDate,undefined);
+  const old=makeFile({date:'20261224'});
+  const indexed=await parseDicom(old);
+  const bytes=new Uint8Array(await old.arrayBuffer());
+  assert.equal(acquisitionDate(dicomParser.parseDicom(bytes.subarray(0,indexed.pixelOffset),
+    {untilTag:'x7fe00010'})),'2026-12-24');
+});
 
 test('rejects excessive input before reading or decoding and invalid frame counts', async () => {
   let read = false;

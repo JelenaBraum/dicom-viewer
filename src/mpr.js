@@ -1,6 +1,9 @@
 import { geometry, plane, tintPlane } from './geometry.js';
 import { decodeFrame } from './decoder.js';
 import { renderDicom } from './dicom.js';
+import { saveCanvasPng } from './download.js';
+import { exportName } from './export-name.js';
+import { planeExportRect } from './plane-export.js';
 
 const views = [
   ['Příčná', [0,1,2], 'P → L · vpředu ↓ vzadu'],
@@ -11,15 +14,20 @@ const dialog = document.getElementById('planes');
 const message = document.getElementById('plane-info');
 const panels = document.getElementById('panels');
 const overlay = document.getElementById('mpr-mask');
+const download = document.getElementById('download-mpr-png');
 let generation = 0;
 dialog.onclose = () => {
   generation++;
+  download.disabled=true;
+  download.onclick=null;
   overlay.onchange=null;
   panels.replaceChildren();
 };
 document.getElementById('close-planes').onclick = () => dialog.close();
 
 export async function openPlanes(items, selected, settings, profile, editor) {
+  download.disabled=true;
+  download.onclick=null;
   overlay.parentElement.hidden=true;
   const request = ++generation;
   dialog.showModal();
@@ -119,6 +127,36 @@ export async function openPlanes(items, selected, settings, profile, editor) {
       };
     });
     draws.forEach(draw => draw());
+    download.disabled=false;
+    download.onclick=async()=>{
+      try {
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        if (request!==generation || !dialog.open) return;
+        const cards=[...panels.querySelectorAll('section')];
+        const gap=20, top=42, bottom=36, box=512;
+        const width=cards.length*box+gap*(cards.length+1);
+        const height=box+top+bottom;
+        const output=document.createElement('canvas');
+        output.width=width;
+        output.height=height;
+        const ctx=output.getContext('2d');
+        ctx.fillStyle='#101b26';
+        ctx.fillRect(0,0,width,height);
+        ctx.fillStyle='#eef5f8';
+        ctx.font='600 16px system-ui, sans-serif';
+        let x=gap;
+        for (const [i,card] of cards.entries()) {
+          const source=card.querySelector('canvas');
+          const rect=planeExportRect(axes,views[i][1],box);
+          ctx.fillText(card.querySelector('strong').textContent,x,27);
+          ctx.drawImage(source,x+rect.x,top+rect.y,rect.width,rect.height);
+          ctx.fillText(card.querySelector('small').textContent,x,height-12);
+          x+=box+gap;
+        }
+        await saveCanvasPng(output,exportName(items,'tri-rezy','png'));
+        message.textContent='Aktuální tři řezy staženy jako PNG.';
+      } catch { message.textContent='Obrázek nelze uložit.'; }
+    };
   } catch {
     if (request !== generation) return;
     panels.replaceChildren();

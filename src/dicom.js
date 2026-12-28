@@ -20,6 +20,24 @@ function numberValue(dataset, tag, fallback) {
   return Number.isFinite(value) ? value : fallback;
 }
 
+export function acquisitionDate(dataset) {
+  const candidates = [
+    dataset.string('x0008002a')?.slice(0, 8), // Acquisition DateTime
+    dataset.string('x00080022'), // Acquisition Date
+    dataset.string('x00080021'), // Series Date
+    dataset.string('x00080020'), // Study Date
+    dataset.string('x00080023'), // Content Date
+  ];
+  for (const value of candidates) {
+    if (!/^\d{8}$/.test(value || '')) continue;
+    const year = +value.slice(0, 4), month = +value.slice(4, 6), day = +value.slice(6, 8);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day)
+      return `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`;
+  }
+  return undefined;
+}
+
 export async function parseDicom(file, onJpeg) {
   if (file.size > 256 * 1024 ** 2) throw new ImportError('LIMIT', 'Soubor DICOM přesahuje 256 MiB.');
   let bytes;
@@ -52,6 +70,7 @@ export async function parseDicom(file, onJpeg) {
     modality: dataset.string('x00080060'),
     studyLabel: dataset.string('x00081030') || 'Studie',
     seriesLabel: dataset.string('x0008103e') || 'Série',
+    acquisitionDate: acquisitionDate(dataset), dateChecked: true,
     instanceNumber: numberValue(dataset, 'x00200013', 0),
   };
   const imageType = (dataset.string('x00080008') || '').toUpperCase().split('\\').map(part => part.trim());

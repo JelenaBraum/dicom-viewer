@@ -1,3 +1,5 @@
+import { cameraFrame } from './camera3.js';
+
 // Marching Cubes. Trace the contours on each cube face once for all 256
 // cases. On ambiguous faces keep diagonally touching foreground separate.
 const corners = Array.from({ length: 8 }, (_, i) => [i&1, (i>>1)&1, i>>2]);
@@ -230,20 +232,20 @@ export function mesh(volume, options) {
 
 export function project(model, volume, view, side) {
   const { extent, size, gain = 1, bias = 0 } = volume;
-  const { yaw, pitch, zoom, color } = view;
+  const { yaw, pitch, color } = view;
   const [r,g,b] = { ivory:[255,220,178], ice:[132,221,255], gray:[238,241,245], copper:[255,145,98] }[color];
   const c=Math.cos(yaw), s=Math.sin(yaw), a=Math.cos(pitch), h=Math.sin(pitch);
-  const scale = side*zoom/Math.hypot(...extent);
-  const depth = new Float32Array(side*side).fill(Infinity);
-  const rgba = new Uint8ClampedArray(side*side*4);
+  const {width,height,scale,targetX,targetY}=cameraFrame(extent,view,side);
+  const depth = new Float32Array(width*height).fill(Infinity);
+  const rgba = new Uint8ClampedArray(width*height*4);
   const v = new Float32Array(12);
   for (let k=0; k<model.count; k+=3) {
     const data = model.chunks[Math.floor(k/12288)];
     for (let j=0; j<3; j++) {
       const p = (k%12288+j)*6, q = j*4;
       const x=data[p], y=data[p+1], z=data[p+2], m=-s*x+c*y;
-      v[q] = side/2+scale*(c*x+s*y);
-      v[q+1] = side/2+scale*(h*m+a*z);
+      v[q] = width/2+scale*(c*x+s*y-targetX);
+      v[q+1] = height/2+scale*(h*m+a*z-targetY);
       v[q+2] = a*m-h*z;
       const u=data[p+3], w=data[p+4], l=data[p+5], n=-s*u+c*w;
       const horizontal=c*u+s*w, vertical=h*n+a*l, facing=h*l-a*n;
@@ -255,13 +257,13 @@ export function project(model, volume, view, side) {
     const ax=v[4]-v[0], ay=v[5]-v[1], bx=v[8]-v[0], by=v[9]-v[1];
     const det = ax*by-ay*bx;
     if (Math.abs(det)<1e-8) continue;
-    const x0=Math.max(0,Math.floor(Math.min(v[0],v[4],v[8]))), x1=Math.min(side,Math.ceil(Math.max(v[0],v[4],v[8])));
-    const y0=Math.max(0,Math.floor(Math.min(v[1],v[5],v[9]))), y1=Math.min(side,Math.ceil(Math.max(v[1],v[5],v[9])));
+    const x0=Math.max(0,Math.floor(Math.min(v[0],v[4],v[8]))), x1=Math.min(width,Math.ceil(Math.max(v[0],v[4],v[8])));
+    const y0=Math.max(0,Math.floor(Math.min(v[1],v[5],v[9]))), y1=Math.min(height,Math.ceil(Math.max(v[1],v[5],v[9])));
     for (let y=y0; y<y1; y++) for (let x=x0; x<x1; x++) {
       const dx=x+0.5-v[0], dy=y+0.5-v[1];
       const u=(dx*by-dy*bx)/det, w=(dy*ax-dx*ay)/det, t=1-u-w;
       if (u<0 || w<0 || t<0) continue;
-      const d=t*v[2]+u*v[6]+w*v[10], i=y*side+x;
+      const d=t*v[2]+u*v[6]+w*v[10], i=y*width+x;
       if (d>=depth[i]) continue;
       depth[i]=d;
       const light=t*v[3]+u*v[7]+w*v[11];
@@ -269,9 +271,11 @@ export function project(model, volume, view, side) {
     }
   }
   function pick(px,py) {
-    const i=Math.floor(px*side), j=Math.floor(py*side), d=depth[j*side+i];
+    const i=Math.floor(px*width), j=Math.floor(py*height);
+    if (i<0 || j<0 || i>=width || j>=height) return null;
+    const d=depth[j*width+i];
     if (!Number.isFinite(d)) return null;
-    const u=(i+0.5-side/2)/scale, w=(j+0.5-side/2)/scale;
+    const u=(i+0.5-width/2)/scale+targetX, w=(j+0.5-height/2)/scale+targetY;
     const point=[c*u-s*(h*w+a*d),s*u+c*(h*w+a*d),a*w-h*d];
     const [x,y,z]=point.map((p,k) => Math.floor((p/extent[k]+0.5)*size[k]));
     let best=null, dist=Infinity;
@@ -285,5 +289,5 @@ export function project(model, volume, view, side) {
     }
     return best;
   }
-  return { rgba, pick };
+  return { rgba, pick, width, height };
 }

@@ -15,8 +15,11 @@ import { droppedFiles } from './drop.js';
 import { FrameCache, frameIndex } from './cache.js';
 import { decodeFrame } from './decoder.js';
 import { readReport, renderDicom } from './dicom.js';
-import { loadRecord, loadFile, loadFiles, saveVolume, saveFile, replaceFile, deleteFiles, clearFiles } from './storage.js';
+import { loadRecord, loadFile, loadFiles, saveVolume, saveFile, replaceFile, deleteFiles, clearFiles, writeAnnotation } from './storage.js';
 import { canCompress } from './compression.js';
+import { canvasPng, downloadBlob, saveCanvasPng } from './download.js';
+import { ZipExport } from './zip-export.js';
+import { exportName } from './export-name.js';
 
 const $ = id => document.getElementById(id);
 const modeName = new URLSearchParams(location.search).get('mode');
@@ -118,8 +121,40 @@ function seriesKey(image) {
 
 const priority = group => ({ axial: 0, mpr: 1, sbiCT: 2, sbi: 4 }[group[0].image.kind] ?? (group[0].image.report ? 3 : 2));
 let firstGroup;
+function descriptionCatalog(source) {
+  const series=new Map();
+  for (const item of source) {
+    const key=JSON.stringify([item.image.studyId,seriesKey(item.image)]);
+    const row=series.get(key);
+    if (!row) series.set(key,{studyId:item.image.studyId,seriesId:item.image.seriesId,
+      studyLabel:item.image.studyLabel,seriesLabel:item.image.seriesLabel,
+      acquisitionDates:[],title:'',note:'',anchor:item.key});
+    const entry=series.get(key);
+    if (item.image.acquisitionDate && !entry.acquisitionDates.includes(item.image.acquisitionDate))
+      entry.acquisitionDates.push(item.image.acquisitionDate);
+    if (item.key<entry.anchor) entry.anchor=item.key;
+  }
+  for (const item of source) {
+    const entry=series.get(JSON.stringify([item.image.studyId,seriesKey(item.image)]));
+    if (item.key===entry.anchor) {
+      entry.title=item.annotation?.title || '';
+      entry.note=item.annotation?.note || '';
+    }
+  }
+  return [...series.values()].map(({anchor,...entry})=>({ ...entry,
+    acquisitionDates:entry.acquisitionDates.sort() }));
+}
+$('export-descriptions').onclick=()=>{
+  const records=descriptionCatalog(items);
+  downloadBlob(new Blob([JSON.stringify({format:'dicom-viewer-series-notes',version:1,series:records},null,2)],
+    {type:'application/json'}),'popisy-serii.json');
+  status('Popisy staženy do počítače. Soubor může obsahovat osobní údaje z názvů a identifikátorů.');
+};
 function renderList() {
   firstGroup = null;
+  $('export-descriptions').hidden=!items.length;
+  $('export-png').hidden=!items.some(item=>!item.image.report && item.image.kind!=='sbi');
+  $('export-png').disabled=busy;
   $('storage-info').textContent = 'Uloženo v prohlížeči: ' + usage(items.filter(item => item.persisted));
   const studies = new Map();
   for (const item of items) {
@@ -148,9 +183,55 @@ function renderList() {
     }
     for (const group of groups) {
       group.sort((a,b)=>(a.image.instanceNumber || 0)-(b.image.instanceNumber || 0));
-      const button=seriesButton(group,phases.get(group[0].image.seriesId).size);
+      const anchor=group.reduce((best,item)=>item.key<best.key?item:best);
+      const annotation=anchor.annotation;
+      const button=seriesButton(group,phases.get(group[0].image.seriesId).size,annotation);
       button.onclick = () => select(group, alternative);
       section.append(button);
+      const edit=document.createElement('details');
+      edit.className='series-edit';
+      const summary=document.createElement('summary');
+      summary.textContent='Název a poznámka';
+      const title=document.createElement('input');
+      title.type='text';
+      title.maxLength=120;
+      title.placeholder='Vlastní název série';
+      title.setAttribute('aria-label','Vlastní název série');
+      title.value=annotation?.title || '';
+      const note=document.createElement('textarea');
+      note.maxLength=2000;
+      note.rows=3;
+      note.placeholder='Vlastní poznámka k sérii';
+      note.setAttribute('aria-label','Vlastní poznámka k sérii');
+      note.value=annotation?.note || '';
+      const save=document.createElement('button');
+      save.textContent='Uložit popis';
+      save.disabled=busy;
+      const feedback=document.createElement('small');
+      feedback.setAttribute('role','status');
+      save.onclick=async()=>{
+        const nextTitle=title.value.trim(), nextNote=note.value.trim();
+        const next=nextTitle || nextNote ? {id:crypto.randomUUID(),title:nextTitle,note:nextNote} : undefined;
+        save.disabled=true;
+        try {
+          if (anchor.persisted) await writeAnnotation(anchor,next);
+          else anchor.annotation=next;
+          renderList();
+          status(anchor.persisted ? 'Popis série uložen v tomto prohlížeči.' : 'Popis série platí jen v této relaci.');
+        } catch {
+          feedback.textContent='Popis nelze uložit. Obnovte stránku a zkuste to znovu.';
+          save.disabled=false;
+        }
+      };
+      edit.append(summary,title,note,save,feedback);
+      section.append(edit);
+      if (group.some(item=>!item.image.report && item.image.kind!=='sbi')) {
+        const exportSeries=document.createElement('button');
+        exportSeries.textContent='Stáhnout sérii (ZIP PNG)';
+        exportSeries.disabled=busy;
+        exportSeries.onclick=()=>exportImages(group,exportName(group,'snimky','zip'));
+        section.append(exportSeries);
+      }
     }
     const saved = groups.flat().filter(item => item.persisted);
     if (saved.length) {
@@ -182,9 +263,24 @@ function renderList() {
       }
     }
     if (temporary) {
+      if (groups.flat().some(item=>!item.image.report && item.image.kind!=='sbi')) {
+        const exportStudy=document.createElement('button');
+        exportStudy.textContent='Stáhnout studii (ZIP PNG)';
+        exportStudy.disabled=busy;
+        exportStudy.onclick=()=>exportImages(groups.flat(),'studie-png.zip');
+        section.append(exportStudy);
+      }
       $('studies').append(section);
       continue;
     }
+    if (groups.flat().some(item=>!item.image.report && item.image.kind!=='sbi')) {
+      const exportStudy=document.createElement('button');
+      exportStudy.textContent='Stáhnout studii (ZIP PNG)';
+      exportStudy.disabled=busy;
+      exportStudy.onclick=()=>exportImages(groups.flat(),'studie-png.zip');
+      section.append(exportStudy);
+    }
+    if (groups.flat().some(item=>item.remote)) { $('studies').append(section); continue; }
     const remove = document.createElement('button');
     remove.textContent = 'Smazat studii';
     remove.disabled = busy;
@@ -257,6 +353,7 @@ function clearDisplay() {
   $('open-series').onclick = null;
   current = null;
   displayed = null;
+  $('download-2d-png').disabled = true;
   drawVersion++;
   $('position').textContent = '—';
   $('canvas').width = 0;
@@ -300,6 +397,7 @@ function select(group, alternative, anchor) {
     ? !image.spatial || group.length<3 : !['CT', 'MR'].includes(image.modality) || !!image.report;
   $('report').hidden = !image.report;
   $('canvas').hidden = !!image.report;
+  $('download-2d-png').hidden = !!image.report;
   if (matchMedia('(max-width:700px), (max-height:520px)').matches && $('issues').hidden) {
     $('view').scrollIntoView({block:'start'});
   }
@@ -335,7 +433,9 @@ async function drawCurrent(version) {
       updateMaskTools();
       $('canvas').width = 0;
       $('position').textContent = (index + 1) + ' / ' + frameCount;
-      const record = item.file ? item : await loadRecord(item);
+      const record = item.remote && import.meta.env.MODE !== 'pages' ?
+        {file:await (await import('./remote-dataset.js')).remoteFile(item),image:item.image} :
+        item.file ? item : await loadRecord(item);
       const lines = await readReport(record.entry ? await extractEntry(record.file, record.entry) : record.file, record.image ?? item.image);
       if (version !== drawVersion || !current) return;
       for (const { depth, label, value } of lines) {
@@ -359,6 +459,7 @@ async function drawCurrent(version) {
     $('timing').textContent=item.image.timing ? 'Časování DICOM' : 'Orientačně · 1× = 8 sn./s';
     tones.show(displayed.image);
     renderDicom($('canvas'), displayed.image, tones.settings());
+    $('download-2d-png').disabled = false;
     $('position').textContent = (index + 1) + ' / ' + frameCount;
     viewport.layout();
     editor.show(item,current,displayed.image);
@@ -371,6 +472,7 @@ async function drawCurrent(version) {
     $('position').textContent = '—';
     pause();
     displayed=null;
+    $('download-2d-png').disabled=true;
     $('cine').hidden=true;
     editor.show(null);
     updateMaskTools(null);
@@ -422,6 +524,57 @@ function setBusy(active) {
   for (const input of inputs) input.disabled = active;
   renderList();
 }
+
+async function exportImages(selected, filename) {
+  if (busy || restoring || !selected.length) return;
+  const studies=new Map();
+  for (const item of selected) {
+    if (item.image.report || item.image.kind==='sbi') continue;
+    const study=item.image.studyId;
+    if (!studies.has(study)) studies.set(study,new Map());
+    const series=studies.get(study), key=seriesKey(item.image);
+    if (!series.has(key)) series.set(key,[]);
+    series.get(key).push(item);
+  }
+  const groups=[...studies.values()].flatMap((series,studyIndex)=>
+    [...series.values()].map((group,seriesIndex)=>({group:group.sort((a,b)=>
+      (a.image.instanceNumber||0)-(b.image.instanceNumber||0)),
+      folder:`studie-${String(studyIndex+1).padStart(3,'0')}/serie-${String(seriesIndex+1).padStart(3,'0')}/`})));
+  const total=groups.reduce((sum,{group})=>sum+group.reduce((count,item)=>count+item.image.frames,0),0);
+  if (!total) return status('V tomto výběru nejsou obrazové snímky pro PNG.');
+  stopped=false;
+  setBusy(true);
+  const progress=$('progress');
+  progress.value=0;
+  progress.max=total;
+  let exported=0;
+  try {
+    const archive=new ZipExport(), canvas=document.createElement('canvas');
+    for (const {group,folder} of groups) {
+      let number=0;
+      for (const item of group) for (let frame=0;frame<item.image.frames;frame++) {
+        if (stopped) throw new Error('Stahování bylo zastaveno.');
+        status(`Připravuji PNG: ${exported+1} z ${total}.`);
+        const image=await decodeFrame({item,frame});
+        renderDicom(canvas,image,{center:image.windowCenter,width:image.windowWidth});
+        await archive.add(`${folder}snimek-${String(++number).padStart(5,'0')}.png`,
+          await canvasPng(canvas));
+        progress.value=++exported;
+      }
+    }
+    await archive.add('popisy.json',new Blob([JSON.stringify({
+      format:'dicom-viewer-series-notes',version:1,series:descriptionCatalog(selected),
+    },null,2)],{type:'application/json'}));
+    if (stopped) throw new Error('Stahování bylo zastaveno.');
+    const file=archive.finish();
+    downloadBlob(file,filename);
+    status(`Staženo snímků: ${exported}. ZIP PNG má ${formatBytes(file.size)}. Technické série bez obrazu nejsou součástí PNG.`);
+  } catch (error) {
+    status(error.message==='Stahování bylo zastaveno.' || error.message.startsWith('Archiv PNG je příliš velký.')
+      ? error.message : `PNG archiv se nepodařilo vytvořit po ${exported} z ${total} snímků. Zkuste menší sérii.`);
+  } finally { setBusy(false); }
+}
+$('export-png').onclick=()=>exportImages(items,'vsechny-snimky-png.zip');
 
 async function recompress(records, mode) {
   if (busy || scanning || restoring) return;
@@ -497,6 +650,13 @@ async function add(files, mode, choice = compression.value) {
       if (image && !image.spatial && image.pixelOffset && ['CT', 'MR'].includes(image.modality)) {
         worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
         image.spatial = await workerRequest(worker, { file: await loadFile(record), header: image.pixelOffset });
+      }
+      if (mode === 'restore' && image && !image.dateChecked && image.pixelOffset > 0) {
+        worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
+        image.acquisitionDate = await workerRequest(worker, {
+          file: await loadFile(record), dateHeader: image.pixelOffset,
+        }) || undefined;
+        image.dateChecked = true;
       }
       const needsIndex = !image;
       let packed;
@@ -590,7 +750,8 @@ async function add(files, mode, choice = compression.value) {
         }
         const size = mode === 'restore' ? record.size : (packed ?? file).size;
         const persisted = !temporary && mode !== 'package';
-        const item = { key, generation, draftId:mode==='restore'?record.draftId:undefined, size, image, persisted, file: persisted ? null : record.archive ?? file,
+        const item = { key, generation, draftId:mode==='restore'?record.draftId:undefined,
+          annotation:mode==='restore'?record.annotation:undefined, size, image, persisted, file: persisted ? null : record.archive ?? file,
           entry: temporary ? record.zipEntry : undefined };
         items.push(item);
         keys.set(key, item);
@@ -722,10 +883,30 @@ $('surface-mask').onclick = $('show3').onclick = $('mpr').onclick = event => {
 };
 $('previous').onclick = () => navigate(-1);
 $('next').onclick = () => navigate(1);
+$('download-2d-png').onclick = async () => {
+  if (!displayed || reading || busy) return;
+  pause();
+  try {
+    await saveCanvasPng(viewport.snapshot(),exportName(current,`snimek-${String(index+1).padStart(5,'0')}`,'png'));
+    status('Zobrazený snímek stažen jako PNG.');
+  } catch { status('Snímek nelze uložit jako PNG.'); }
+};
 $('clear').onclick = async () => {
   if (temporary) return;
   if (!confirm('Smazat všechny uložené studie včetně skrytých filtrem?')) return;
-  try { await clearFiles(); editor.remove(); showIssues(); items.length = 0; clearDisplay(); renderList(); $('empty').hidden = false; $('image-area').hidden = true; status('Studie byly smazány.'); }
+  try {
+    await clearFiles();
+    const removed=items.filter(item=>item.persisted);
+    editor.remove(removed);
+    items.splice(0,items.length,...items.filter(item=>!item.persisted));
+    showIssues();
+    if (current?.some(item=>removed.includes(item))) {
+      clearDisplay(); $('empty').hidden = false; $('image-area').hidden = true;
+    }
+    renderList();
+    if (!current && firstGroup) select(firstGroup);
+    status('Uložené studie byly smazány.');
+  }
   catch { status('Studie se nepodařilo smazat.'); }
 };
 function showLibrary(visible) {
@@ -782,7 +963,21 @@ async function initialize() {
   if (new URLSearchParams(location.search).get('dataset') !== '1' &&
       !document.querySelector('meta[name="dicom-viewer-dataset"]')) return;
   try {
-    const root = new URL('./dataset/', location.href);
+    const marker=document.querySelector('meta[name="dicom-viewer-dataset"]');
+    const rootHint=document.querySelector('meta[name="dicom-viewer-dataset-root"]')?.content;
+    const root = new URL(rootHint || './dataset/', location.href);
+    if (root.origin !== location.origin) throw new Error('Neplatná cesta ke snímkům.');
+    if (marker?.content === 'lazy') {
+      const {datasetUrl,remoteRecords}=await import('./remote-dataset.js');
+      const response=await fetch(datasetUrl(root,'manifest-v2.json'),{redirect:'error',cache:'no-store'});
+      if (!response.ok) throw new Error('Chybí seznam snímků.');
+      const records=remoteRecords(await response.json(),root);
+      items.push(...records);
+      renderList();
+      if (!current && firstGroup) select(firstGroup);
+      status(`Načten seznam ${records.length} snímků. Obrazová data se načítají při prohlížení.`);
+      return;
+    }
     const response = await fetch(new URL('manifest.json', root), { redirect: 'error', cache: 'no-store' });
     if (!response.ok) throw new Error('Chybí seznam snímků.');
     const manifest = await response.json();
