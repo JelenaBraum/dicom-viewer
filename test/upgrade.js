@@ -258,8 +258,12 @@ async function check(context) {
   await next.focus('#threshold');
   await next.keyboard.press('End');
   await next.waitForFunction(()=>document.querySelector('#level3').textContent==='254');
-  await next.waitForFunction(()=>document.querySelector('#volume-info').textContent.includes('Zůstává poslední'));
+  await next.waitForFunction(()=>document.querySelector('#volume-info').textContent.includes('V tomto záběru není objem vidět'));
   assert.ok(await next.isVisible('#projection'));
+  assert.ok(await next.locator('#projection').evaluate(c=>{
+    const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    return data.every((value,index)=>index%4!==3 || value===0);
+  }));
   assert.equal(await next.textContent('#hint3'),'Spíš prázdné');
   await next.click('#reset3');
   assert.ok(await next.getByText('3D je ve vývoji.', { exact:false }).isVisible());

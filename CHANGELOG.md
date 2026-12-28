@@ -2,10 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased (0.21.0-dev.4)
+## Unreleased (0.21.0-dev.5)
 
 ### Added
 
+- Pan 3D views by dragging, arrow controls or a full-model overview with a movable viewport; fit and save the camera position.
 - Show a series acquisition date from valid DICOM metadata when present.
 - Save a custom series name and note in local browser storage, and download a JSON catalog of series descriptions.
 - Download computed 3D surfaces as binary STL in millimetres or GLB in metres.
@@ -20,6 +21,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Fixed
 
+- Render 3D across the rectangular viewport instead of clipping it to a smaller, invisible square.
 - Read available dates from the headers of studies saved by earlier viewer versions.
 - Preserve physical plane proportions and readable orientation labels in three-plane PNG exports.
 - Preserve stored image bytes when saving series descriptions in WebKit.

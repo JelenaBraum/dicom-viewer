@@ -5,11 +5,12 @@ import { supportsCT } from './tones.js';
 import { layout, insert, sampleLimit, averageSbi } from './volume.js';
 import { downloadBlob, saveCanvasPng } from './download.js';
 import { exportName } from './export-name.js';
+import { overviewRect, panLimit } from './camera3.js';
 
 const get = id => document.getElementById(id);
 const dialog = get('volume'), canvas = get('projection'), info = get('volume-info');
 const sliders = ['threshold','opacity','zoom3','x0','x1','y0','y1','z0','z1'];
-const defaults = [boneLevel,55,120,0,100,0,100,0,100];
+const defaults = [boneLevel,55,100,0,100,0,100,0,100];
 let session;
 
 function release() {
@@ -23,6 +24,7 @@ function release() {
   get('hint3').textContent = get('level3').textContent = '';
   get('download-stl').disabled = get('download-glb').disabled = true;
   get('download-3d-png').disabled = true;
+  get('navigator3').hidden = true;
 }
 dialog.onclose = release;
 get('close-volume').onclick = () => dialog.close();
@@ -64,8 +66,11 @@ export async function openVolume(items, settings, profile, editor, startSurface 
     get('mask-note').textContent=!full ? 'Maska vyžaduje plné rozlišení. Zkuste vyšší profil výkonu.' :
       !allowed ? 'Pro experimentální SBI nelze masku vytvořit.' : 'Převezme výběr před vyhlazením. Neuložené úpravy zmizí při obnovení stránky.';
     const worker = new Worker(new URL('./volume-worker.js', import.meta.url), { type: 'module' });
-    let timer, id = 0, yaw, pitch, ready = false, complete = false, dragging = false;
-    signal.onabort = () => { clearTimeout(timer); worker.terminate(); };
+    let timer, resizeTimer, observer, id = 0, yaw, pitch, panX=0, panY=0, panMode=false,
+      ready = false, complete = false, dragging = false;
+    const stage=get('stage3'), nav=get('nav-map3');
+    const aspect=()=>{ const r=stage.getBoundingClientRect(); return r.width/Math.max(1,r.height); };
+    signal.onabort = () => { clearTimeout(timer); clearTimeout(resizeTimer); observer?.disconnect(); worker.terminate(); };
     worker.onerror = failed;
     const values = () => sliders.map(key => get(key).valueAsNumber);
     const palette = get('palette');
@@ -104,6 +109,49 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       }
     }
     on(orient,'change',drawCube);
+    function drawNavigator() {
+      if (!shown) return;
+      const rect=overviewRect(shown);
+      for (const key of ['x','y','width','height']) get('nav-rect3').setAttribute(key,rect[key]*128);
+    }
+    function setPanMode(value) {
+      panMode=value;
+      get('pan3').setAttribute('aria-pressed',String(value));
+      get('rotate3').setAttribute('aria-pressed',String(!value));
+      canvas.style.cursor=value?'move':'grab';
+    }
+    on(get('pan3'),'click',()=>setPanMode(true));
+    on(get('rotate3'),'click',()=>setPanMode(false));
+    setPanMode(false);
+    function moveCamera(x,y) { panX=panLimit(x); panY=panLimit(y); point=null; refresh(); }
+    const nudge=(x,y)=>moveCamera(panX+x*0.1/(get('zoom3').valueAsNumber/100),panY+y*0.1/(get('zoom3').valueAsNumber/100));
+    for (const [name,x,y] of [['left',-1,0],['right',1,0],['up',0,-1],['down',0,1]])
+      on(get('pan-'+name+'3'),'click',()=>nudge(x,y));
+    on(get('fit3'),'click',()=>{ get('zoom3').value=100; moveCamera(0,0); });
+    let navStart;
+    on(nav,'pointerdown',e=>{
+      if (e.button!==0 || !ready || !shown) return;
+      e.preventDefault(); nav.focus(); nav.setPointerCapture(e.pointerId);
+      const bounds=nav.getBoundingClientRect(), x=(e.clientX-bounds.left)/bounds.width, y=(e.clientY-bounds.top)/bounds.height;
+      const rect=overviewRect(shown);
+      if (!(x>=rect.x && x<=rect.x+rect.width && y>=rect.y && y<=rect.y+rect.height)) moveCamera(x-0.5,y-0.5);
+      navStart={x:e.clientX,y:e.clientY,panX,panY,width:bounds.width,height:bounds.height};
+      dragging=true;
+    });
+    on(nav,'pointermove',e=>{
+      if (!navStart || !nav.hasPointerCapture(e.pointerId)) return;
+      moveCamera(navStart.panX+(e.clientX-navStart.x)/navStart.width,navStart.panY+(e.clientY-navStart.y)/navStart.height);
+    });
+    on(nav,'pointerup',e=>{
+      if (!navStart || Math.hypot(e.clientX-navStart.x,e.clientY-navStart.y)>3) return;
+      const bounds=nav.getBoundingClientRect();
+      moveCamera((e.clientX-bounds.left)/bounds.width-0.5,(e.clientY-bounds.top)/bounds.height-0.5);
+    });
+    on(nav,'lostpointercapture',()=>{navStart=null;dragging=false;refresh();});
+    on(nav,'keydown',e=>{
+      const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+      if (!delta) return; e.preventDefault(); nudge(...delta);
+    });
     const results=new Map();
     let costs, limit3, activeKey;
     const guideKey=view=>JSON.stringify([view.crop,view.surface,view.surface && view.upper,
@@ -157,20 +205,21 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       point = seed = null;
       yaw = state?.yaw ?? 0.35;
       pitch = state?.pitch ?? -0.15;
+      panX = panLimit(state?.panX); panY = panLimit(state?.panY);
       palette.value = state?.color ?? (ct ? 'ivory' : 'ice');
       sliders.forEach((key,i) => { get(key).value = state?.values?.[i] ?? (i === 0 && !ct ? 55 : defaults[i]); });
       refresh();
     }
     function send(side, next) {
       const [threshold, opacity, zoom, ...crop] = values();
-      const view = { overlay: overlay.checked, ct, yaw, pitch, threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
+      const view = { overlay: overlay.checked, ct, yaw, pitch, panX, panY, aspect:aspect(), threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
       if (view.fromMask) {
         view.seed=view.point=null;
         view.threshold=127;
       }
       sent = view;
       point = null;
-      worker.postMessage({ next, view, side, id: ++id }, next ? [next.data.buffer, ...(next.mask ? [next.mask.buffer] : [])] : []);
+      worker.postMessage({ next, view, side, overview:side===resolution, id: ++id }, next ? [next.data.buffer, ...(next.mask ? [next.mask.buffer] : [])] : []);
     }
     // Finish one fast preview during continuous dragging. Only the newest
     // pending camera position matters. A new volume replaces any old work.
@@ -295,8 +344,14 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       shown=sent;
       stale=false;
       drawCube();
-      canvas.width = canvas.height = data.side;
-      canvas.getContext('2d').putImageData(new ImageData(data.rgba, data.side), 0, 0);
+      canvas.width = data.width;
+      canvas.height = data.height;
+      canvas.getContext('2d').putImageData(new ImageData(data.rgba, data.width, data.height), 0, 0);
+      if (data.overview) {
+        get('overview3').getContext('2d').putImageData(new ImageData(data.overview,128,128),0,0);
+        get('navigator3').hidden=false;
+      }
+      drawNavigator();
       canvas.hidden = false;
       get('download-3d-png').disabled = false;
       previewBusy = false;
@@ -310,10 +365,11 @@ export async function openVolume(items, settings, profile, editor, startSurface 
           }
           make.disabled=!allowed;
           info.textContent = (seed == null ? 'Povrch' : 'Vybraná část') + ' · ' +
-            data.triangles.toLocaleString('cs-CZ') + ' trojúhelníků · Tažením otáčíte, kliknutím vybíráte.';
+            data.triangles.toLocaleString('cs-CZ') + ' trojúhelníků · Otáčet / Posouvat mění práci tažením. V režimu Otáčet kliknutím vybíráte.';
           return;
         }
-        info.textContent = '3D · ' + resolution + ' px · Tažením otáčíte, kolečkem přibližujete.';
+        info.textContent = data.empty ? 'V tomto záběru není objem vidět. Posuňte záběr v náhledu nebo zvolte Přizpůsobit pohled; případně snižte práh.' :
+          '3D · ' + data.width+' × '+data.height + ' px · Tažením otáčíte; Posouvat nebo Shift + tažení posouvá pohled.';
       } else if (!dragging) {
         info.textContent = 'Zpřesňuji náhled…';
         timer = setTimeout(() => send(resolution), 160);
@@ -337,6 +393,10 @@ export async function openVolume(items, settings, profile, editor, startSurface 
     on(canvas, 'keydown', e => {
       if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) return;
       e.preventDefault();
+      if (panMode || e.shiftKey) {
+        nudge(e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0,e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0);
+        return;
+      }
       if (e.key === 'ArrowLeft') yaw -= 0.1;
       if (e.key === 'ArrowRight') yaw += 0.1;
       if (e.key === 'ArrowUp') pitch = Math.max(-Math.PI/2, pitch-0.1);
@@ -354,21 +414,29 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       refresh();
     });
     on(get('all3'), 'click', () => { seed = point = null; refresh(); });
-    let last, start;
+    let last, start, movingCamera;
     on(canvas, 'pointerdown', e => {
+      if (e.button!==0) return;
       canvas.setPointerCapture(e.pointerId);
       start = last = e;
+      movingCamera=panMode || e.shiftKey;
       dragging = true;
     });
     on(canvas, 'pointermove', e => {
       if (!canvas.hasPointerCapture(e.pointerId)) return;
-      yaw += (e.clientX-last.clientX)*0.012;
-      pitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, pitch+(e.clientY-last.clientY)*0.012));
+      if (movingCamera) {
+        const bounds=canvas.getBoundingClientRect(), scale=Math.min(bounds.width,bounds.height)*get('zoom3').valueAsNumber/100;
+        panX=panLimit(panX-(e.clientX-last.clientX)/scale);
+        panY=panLimit(panY-(e.clientY-last.clientY)/scale);
+      } else {
+        yaw += (e.clientX-last.clientX)*0.012;
+        pitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, pitch+(e.clientY-last.clientY)*0.012));
+      }
       last = e;
       refresh();
     });
     on(canvas, 'pointerup', e => {
-      if (stale || comparing() || !surface() || !complete || !start || Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>3) return;
+      if (movingCamera || stale || comparing() || !surface() || !complete || !start || Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>3) return;
       const rect = canvas.getBoundingClientRect();
       point = [(e.clientX-rect.left)/rect.width, (e.clientY-rect.top)/rect.height];
     });
@@ -399,7 +467,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
     });
     on(get('save3'), 'click', () => {
       try {
-        localStorage.setItem(slot(), JSON.stringify({ yaw, pitch, color: palette.value, values: values(), ...modelSettings() }));
+        localStorage.setItem(slot(), JSON.stringify({ yaw, pitch, panX, panY, color: palette.value, values: values(), ...modelSettings() }));
         note.textContent = 'Pohled uložen v prohlížeči.';
       } catch { note.textContent = 'Uložení není dostupné.'; }
     });
@@ -414,6 +482,15 @@ export async function openVolume(items, settings, profile, editor, startSurface 
         note.textContent = 'Pohled načten.';
       } catch { note.textContent = 'Pohled není k dispozici.'; }
     });
+    let lastAspect=aspect();
+    observer=new ResizeObserver(()=>{
+      const nextAspect=aspect();
+      if (Math.abs(nextAspect-lastAspect)<0.001) return;
+      lastAspect=nextAspect;
+      clearTimeout(resizeTimer);
+      resizeTimer=setTimeout(()=>{if (ready && !signal.aborted) refresh();},100);
+    });
+    observer.observe(stage);
     const low = ct ? -1000 : settings.center-settings.width/2;
     const width = ct ? 2500 : settings.width;
 

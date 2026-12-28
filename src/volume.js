@@ -1,4 +1,5 @@
 import { pixelValue } from './dicom.js';
+import { cameraFrame } from './camera3.js';
 
 // Store a bounded display copy in left, posterior, inferior order.
 export function layout(axes, limit) {
@@ -57,28 +58,29 @@ export function interpolate(data, nx, ny, nz, x, y, z) {
 }
 
 export function renderer({ data, mask, size, extent, gain = 1, bias = 0 }, view, side) {
-  const { yaw, pitch, zoom, threshold, opacity, color, crop } = view;
+  const { yaw, pitch, threshold, opacity, color, crop } = view;
   const [nx,ny,nz] = size;
   const scale = size.map((v,i) => v / extent[i]);
   const c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(pitch), b = Math.sin(pitch);
   const right = [c,s,0], down = [-s*b,c*b,a], direction = [-s*a,c*a,-b];
-  const unit = Math.hypot(...extent) / (side * zoom);
+  const {width,height,unit,targetX,targetY}=cameraFrame(extent,view,side);
   const step = Math.max(Math.hypot(...extent)/2048, unit * 0.65, 0.75 / Math.max(...scale));
   const min = extent.map((v,i) => v * (crop[2*i]/100 - 0.5));
   const max = extent.map((v,i) => v * (crop[2*i+1]/100 - 0.5));
   const [dx,dy,dz] = direction.map((v,i) => v*step*scale[i]);
   const [r,g,blue] = colors[color];
-  const rgba = new Uint8ClampedArray(side*side*4);
+  const rgba = new Uint8ClampedArray(width*height*4);
   const fine = side > 144;
   const sample = (x,y,z) => interpolate(data,nx,ny,nz,x-0.5,y-0.5,z-0.5);
   const alpha = Float32Array.from({ length: 256 }, (_,v) =>
     1 - Math.exp(-Math.max(0,v-threshold) * opacity * step / 9000));
   const origin = [0,0,0];
   function row(j) {
-    for (let i=0; i<side; i++) {
+    for (let i=0; i<width; i++) {
       let start = -Infinity, end = Infinity;
       for (let k=0; k<3; k++) {
-        const p = origin[k] = ((i+0.5-side/2)*right[k] + (j+0.5-side/2)*down[k])*unit;
+        const p = origin[k] = ((i+0.5-width/2)*unit+targetX)*right[k] +
+          ((j+0.5-height/2)*unit+targetY)*down[k];
         const d = direction[k];
         if (Math.abs(d) < 1e-8) {
           if (p < min[k] || p >= max[k]) end = -Infinity;
@@ -113,7 +115,7 @@ export function renderer({ data, mask, size, extent, gain = 1, bias = 0 }, view,
         light += weight * (0.32+0.85*diffuse) * (0.55+value/450);
         remain -= weight;
       }
-      const p = 4*(j*side+i);
+      const p = 4*(j*width+i);
       if (remain < 1) light /= 1-remain;
       rgba[p] = r*light;
       rgba[p+1] = g*light;
@@ -129,7 +131,7 @@ export function renderer({ data, mask, size, extent, gain = 1, bias = 0 }, view,
       }
     }
   }
-  return { rgba, row };
+  return { rgba, row, width, height };
 }
 
 // Separable area resampling of signed, little-endian SBI channel 4.

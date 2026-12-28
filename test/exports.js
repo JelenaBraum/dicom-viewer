@@ -115,6 +115,53 @@ try {
       assert.equal(stl.bytes.length,84+50*stl.bytes.readUInt32LE(80));
       assert.equal(glb.bytes.readUInt32LE(8),glb.bytes.length);
       await download('#download-3d-png','pohled-3d.png');
+      await page.waitForSelector('#navigator3:not([hidden])');
+      const projection=page.locator('#projection');
+      const proportions=()=>projection.evaluate(c=>{
+        const bounds=c.getBoundingClientRect();return Math.abs(c.width/c.height-bounds.width/bounds.height);
+      });
+      await page.waitForFunction(()=>{
+        const c=document.querySelector('#projection'),r=c.getBoundingClientRect();
+        return Math.abs(c.width/c.height-r.width/r.height)<0.03;
+      });
+      assert.ok(await proportions()<0.03,'3D framebuffer must match the viewport');
+      const rectX=()=>page.locator('#nav-rect3').getAttribute('x');
+      const originalRect=await rectX();
+      const originalView=await download('#download-3d-png','pohled-3d.png');
+      await page.click('#pan-right3');
+      await page.waitForFunction(x=>document.querySelector('#nav-rect3').getAttribute('x')!==x,originalRect);
+      const shiftedView=await download('#download-3d-png','pohled-3d.png');
+      assert.notDeepEqual(shiftedView.bytes,originalView.bytes);
+      const movedStl=await download('#download-stl','model-3d.stl');
+      assert.deepEqual(movedStl.bytes,stl.bytes,'Moving the camera must not crop the exported model');
+      await page.click('#pan3');
+      assert.equal(await page.getAttribute('#pan3','aria-pressed'),'true');
+      const bounds=await projection.boundingBox(),beforeDrag=await rectX();
+      await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+      await page.mouse.down();await page.mouse.move(bounds.x+bounds.width/2+30,bounds.y+bounds.height/2,{steps:4});await page.mouse.up();
+      await page.waitForFunction(x=>document.querySelector('#nav-rect3').getAttribute('x')!==x,beforeDrag);
+      await page.click('#fit3');
+      assert.equal(await page.inputValue('#zoom3'),'100');
+      const nav=page.locator('#nav-map3');
+      await nav.click({position:{x:105,y:72}});
+      await page.waitForFunction(()=>{
+        const r=document.querySelector('#nav-rect3');return Number(r.getAttribute('x'))+Number(r.getAttribute('width'))/2>80;
+      });
+      const savedRect=await rectX();
+      await page.click('#save3');await page.click('#fit3');await page.click('#load3');
+      await page.waitForFunction(x=>document.querySelector('#nav-rect3').getAttribute('x')===x,savedRect);
+      await page.click('#fit3');await page.click('#rotate3');
+      const viewport=page.viewportSize();
+      await page.setViewportSize({width:1100,height:800});
+      await page.waitForFunction(()=>{
+        const c=document.querySelector('#projection'),r=c.getBoundingClientRect();
+        return Math.abs(c.width/c.height-r.width/r.height)<0.02;
+      });
+      await page.locator('#zoom3').evaluate(el=>{el.value=250;el.dispatchEvent(new Event('input',{bubbles:true}));});
+      await page.waitForFunction(()=>Number(document.querySelector('#nav-rect3').getAttribute('height'))<60);
+      await page.screenshot({path:`local/audit-021/${name}-navigation.png`});
+      await page.setViewportSize(viewport);
+      await page.click('#fit3');
       await page.click('#make-mask');
       await page.waitForSelector('#mask-layer');
       await download('#download-2d-png','snimek-00001.png');
