@@ -1,13 +1,13 @@
 import { readNifti } from './nifti.js';
 import dicomParser from 'dicom-parser';
 import { spatialTags } from './geometry.js';
-import { indexDicom } from './dicom.js';
+import { acquisitionDate, indexDicom } from './dicom.js';
 import { ImportError } from './issues.js';
 import { packFile, repackFile, restoreOriginal, sameBytes } from './compression.js';
 import { extractEntry, zipEntries } from './zip.js';
 
 let archive, lastInput;
-self.onmessage = async ({ data: { file, mode, repack, zip, entry, header, legacySbi, compare } }) => {
+self.onmessage = async ({ data: { file, mode, repack, zip, entry, header, dateHeader, legacySbi, compare } }) => {
   try {
     if (compare) {
       if (compare.entry) compare.file = await extractEntry(compare.file, compare.entry);
@@ -24,10 +24,11 @@ self.onmessage = async ({ data: { file, mode, repack, zip, entry, header, legacy
       self.postMessage({ ...image, packing: legacySbi.packing });
       return;
     }
-    if (header) {
+    if (header || dateHeader) {
       // Storage compression leaves the DICOM header intact.
-      const bytes = new Uint8Array(await file.slice(0, header).arrayBuffer());
-      self.postMessage(spatialTags(dicomParser.parseDicom(bytes, { untilTag: 'x7fe00010' })));
+      const bytes = new Uint8Array(await file.slice(0, header || dateHeader).arrayBuffer());
+      const dataset = dicomParser.parseDicom(bytes, { untilTag: 'x7fe00010' });
+      self.postMessage(header ? spatialTags(dataset) : acquisitionDate(dataset) || null);
       return;
     }
     if (repack) {
@@ -57,7 +58,7 @@ self.onmessage = async ({ data: { file, mode, repack, zip, entry, header, legacy
     }
   } catch (error) {
     if (compare) self.postMessage('UNVERIFIED');
-    else if (legacySbi || repack || header) self.postMessage(null);
+    else if (legacySbi || repack || header || dateHeader) self.postMessage(null);
     else if (error instanceof ImportError) self.postMessage({ code: error.code, encoding: error.encoding });
     else self.postMessage({ code: zip || (entry && !lastInput) ? 'ZIP' : 'UNKNOWN' });
   }

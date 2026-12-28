@@ -1,9 +1,32 @@
 import { estimate } from './guide3.js';
 import { segment, mesh, project, surfaceCosts, triangleLimit } from './surface.js';
 import { renderer } from './volume.js';
+import { binaryStl, binaryGlb } from './model-export.js';
 
-let guideKey, guide, costs, volume, model, key, pick, version = 0;
-self.onmessage = ({ data: { next, view, side, id, capture } }) => {
+let guideKey, guide, costs, volume, model, key, pick, overviewKey, version = 0;
+function overview(view, requested) {
+  if (!requested) return;
+  const full={...view,zoom:1,panX:0,panY:0,aspect:1,point:null};
+  const signature=JSON.stringify(full);
+  if (signature===overviewKey) return;
+  let rgba;
+  if (view.surface) ({rgba}=project(model,volume,full,128));
+  else {
+    const result=renderer(volume,full,128);
+    for (let y=0;y<result.height;y++) result.row(y);
+    rgba=result.rgba;
+  }
+  overviewKey=signature;
+  return rgba;
+}
+self.onmessage = ({ data: { next, view, side, id, capture, exportModel, overview: wantOverview } }) => {
+  if (exportModel) {
+    try {
+      const blob=(exportModel==='stl'?binaryStl:binaryGlb)(model);
+      self.postMessage({id,exportModel,blob});
+    } catch { self.postMessage({id,exportError:true}); }
+    return;
+  }
   if (capture) {
     try {
       const mask=segment(volume,view,true);
@@ -15,6 +38,7 @@ self.onmessage = ({ data: { next, view, side, id, capture } }) => {
   if (next) {
     volume = next;
     guideKey = null;
+    overviewKey = null;
     model = pick = null;
   }
   const current = ++version;
@@ -47,29 +71,35 @@ self.onmessage = ({ data: { next, view, side, id, capture } }) => {
       const result = project(model, volume, view, side);
       pick = result.pick;
       const rgba = result.rgba;
-      self.postMessage({ rgba, side, id, seed: view.seed, triangles: model.count/3 }, [rgba.buffer]);
+      const map=overview(view,wantOverview);
+      self.postMessage({ rgba, width:result.width, height:result.height, overview:map,
+        side, id, seed: view.seed, triangles: model.count/3 }, [rgba.buffer,...(map?[map.buffer]:[])]);
     } catch (error) {
       self.postMessage({ id, error: error.code === 'COMPLEX' ? 'complex' : 'surface' });
     }
     return;
   }
   model = pick = null;
-  let row, rgba;
-  try { ({ row, rgba } = renderer(volume, view, side)); }
+  let row, rgba, width, height;
+  try { ({ row, rgba, width, height } = renderer(volume, view, side)); }
   catch { self.postMessage({ id, error: 'volume' }); return; }
   let y = 0;
   function paint() {
     if (version !== current) return;
     const stop = performance.now() + 16;
     try {
-      while (y < side && performance.now() < stop) row(y++);
+      while (y < height && performance.now() < stop) row(y++);
     } catch { self.postMessage({ id, error: 'volume' }); return; }
-    if (y < side) setTimeout(paint, 0);
+    if (y < height) setTimeout(paint, 0);
     else {
+      const map=overview(view,wantOverview);
       for (let i=3;i<rgba.length;i+=4) {
-        if (rgba[i]) return self.postMessage({ rgba, side, id }, [rgba.buffer]);
+        if (rgba[i]) return self.postMessage({ rgba, width, height, overview:map, side, id },
+          [rgba.buffer,...(map?[map.buffer]:[])]);
       }
-      self.postMessage({ id, side, error: 'empty' });
+      // An off-screen camera is valid: keep its blank view and overview navigable.
+      self.postMessage({ rgba, width, height, overview:map, id, side, empty:true },
+        [rgba.buffer,...(map?[map.buffer]:[])]);
     }
   }
   paint();
