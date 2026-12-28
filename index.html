@@ -37,6 +37,8 @@
       <p>V 3D posouvejte práh pod modelem. Šipky na klávesnici ho mění po jednom kroku. U objemu lišta odhaduje souvislost dat. U povrchu fialový proužek upozorňuje na riziko překročení limitu trojúhelníků. Odhad zohledňuje vyhlazení jen přibližně a nepočítá se skrytím drobných částí. Po výpočtu má přednost skutečný výsledek pro daný práh. U CT modrá ukazuje výraznější příměs hodnot pod prahem předvolby Kosti CT. Zelená zvýrazňuje hustší struktury, mezi které mohou patřit i jiné tkáně nebo materiály než kosti. I v šedé oblasti může zůstat malý detail. Strany na kostce patří pacientovi. Kliknutím na stěnu nastavíte pohled.</p>
       <p>Rekonstrukce může vynechat jemné detaily. Zobrazení spektrálních dat SBI je experimentální. Pokud jsou dostupné běžné řezy CT, začněte jimi.</p></details>
     <details><summary>Jak uložit obrázek nebo 3D model?</summary>
+      <p>V běžném 2D pohledu zvolte Stáhnout snímek PNG. Uloží celý právě zobrazený snímek v původním rozlišení, s nastaveným jasem, kontrastem, otočením, zrcadlením a viditelnou maskou. Funguje i pro jednotlivé rentgeny. Posun a zvětšení nemění rozlišení uloženého obrázku.</p>
+      <p>Stáhnout sérii (ZIP PNG), Stáhnout studii (ZIP PNG) nebo Stáhnout všechny snímky (ZIP PNG) připraví místně archiv jednotlivých obrazů. Obsahuje i popisy sérií v souboru popisy.json. Pro každý obraz použije jeho výchozí jas a kontrast; rozpracované masky nepřidává. Zprávy a technické série bez obrazu nejsou PNG. Archiv má limit 512 MiB; při jeho dosažení stáhněte studie nebo série zvlášť. Přípravu lze zastavit.</p>
       <p>V MPR zvolte Stáhnout tři řezy PNG. Obrázek obsahuje právě zobrazené řezy, kříže i zapnutou barevnou masku. Ve 3D zvolte Stáhnout pohled PNG pro aktuální natočení.</p>
       <p>V režimu Povrch lze po dokončení výpočtu zvolit Stáhnout STL nebo Stáhnout GLB. STL používá milimetry a GLB metry. Ořez může povrch uměle uzavřít. Podobu a rozměry ověřte v jiném programu a porovnejte s původními řezy. Tvar modelu může být sám o sobě identifikovatelný.</p></details>
     <details><summary>Co když nevím, jaký mám formát?</summary>
@@ -117,7 +119,7 @@
   <input id="find-series" type="search" placeholder="Hledat studii nebo sérii" aria-label="Hledat studii nebo sérii" autocomplete="off">
   <label><input id="hide-tech" type="checkbox"> Skrýt technické série</label>
   <div><span id="matches" role="status"></span> <button id="reset-filter" class="quiet">Zobrazit vše</button></div>
-</div><button id="export-descriptions" hidden>Stáhnout popisy (.json)</button><div id="studies"></div><footer class="support"><a href="https://buymeacoffee.com/jelenabraum" target="_blank" rel="noopener noreferrer">Podpořit vývoj</a><small>Dobrovolný příspěvek · otevře se externí stránka</small></footer></aside>
+</div><button id="export-descriptions" hidden>Stáhnout popisy (.json)</button><button id="export-png" hidden>Stáhnout všechny snímky (ZIP PNG)</button><div id="studies"></div><footer class="support"><a href="https://buymeacoffee.com/jelenabraum" target="_blank" rel="noopener noreferrer">Podpořit vývoj</a><small>Dobrovolný příspěvek · otevře se externí stránka</small></footer></aside>
 <section class="viewer" id="view" tabindex="-1" aria-label="Zobrazení vyšetření"><div id="spectral" hidden><h2>Spektrální data CT (SBI)</h2><p>Tuto variantu SBI nelze bezpečně načíst. Může být nepodporovaná nebo poškozená. Zvolte běžné CT řezy.</p><p id="alternative"></p><button id="open-series">Otevřít řezy ze stejné studie</button></div><div id="empty">
   <svg class="scan" viewBox="0 0 116 96" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
     <path d="M5 26V9h17m72 0h17v17M5 70v17h17m72 0h17V70"/>
@@ -140,7 +142,7 @@
 <div class="tools">
   <strong class="sbi-warning" hidden>SBI · experimentální CT · pouze pro orientaci</strong>
   <button id="library-toggle" aria-controls="library" aria-expanded="true">Skrýt studie</button>
-  <button id="previous" aria-label="Předchozí snímek">←</button><span id="position" aria-live="polite" aria-atomic="true"></span><button id="next" aria-label="Další snímek">→</button>
+  <button id="previous" aria-label="Předchozí snímek">←</button><span id="position" aria-live="polite" aria-atomic="true"></span><button id="next" aria-label="Další snímek">→</button><button id="download-2d-png" disabled>Stáhnout snímek PNG</button>
   <div id="cine" hidden><button id="play">Přehrát</button>
     <select id="speed" aria-label="Rychlost přehrávání"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
     <small id="timing"></small></div>

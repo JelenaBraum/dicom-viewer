@@ -161,5 +161,21 @@ export function setupViewport(canvas, zoom, fitButton, startToneDrag) {
       angle,sx,sy,rotated?rect.height:rect.width,rotated?rect.width:rect.height,canvas.width,canvas.height);
     if (pos[0]>=0 && pos[0]<canvas.width && pos[1]>=0 && pos[1]<canvas.height) return pos;
   }
-  return { clear, layout, pan, pixel };
+  function snapshot() {
+    if (!canvas.width || !canvas.height || canvas.hidden) throw new Error('Není zobrazen snímek.');
+    const rotated=angle%180!==0;
+    const output=document.createElement('canvas');
+    output.width=rotated?canvas.height:canvas.width;
+    output.height=rotated?canvas.width:canvas.height;
+    const context=output.getContext('2d');
+    context.translate(output.width/2,output.height/2);
+    context.scale(sx,sy);
+    context.rotate(angle*Math.PI/180);
+    context.drawImage(canvas,-canvas.width/2,-canvas.height/2);
+    const mask=get('mask-layer');
+    if (!mask.hidden && mask.width===canvas.width && mask.height===canvas.height)
+      context.drawImage(mask,-mask.width/2,-mask.height/2);
+    return output;
+  }
+  return { clear, layout, pan, pixel, snapshot };
 }

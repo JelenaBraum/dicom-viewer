@@ -7,7 +7,9 @@ const jobs = new Map();
 // Read the file and its block offsets from one record, even if a different
 // tab changed the storage compression after the study list was built.
 export async function decodeFrame({ item, frame }, histogram = false) {
-  const record = item.file ? item : await loadRecord(item);
+  const record = item.remote && import.meta.env.MODE !== 'pages' ?
+    {file:await (await import('./remote-dataset.js')).remoteFile(item),image:item.image} :
+    item.file ? item : await loadRecord(item);
   const image = record.image ?? item.image;
   if (!decoder) {
     decoder = new Worker(new URL('./frame-worker.js', import.meta.url), { type: 'module' });

@@ -185,7 +185,7 @@ header{flex-wrap:wrap;gap:8px}
 .series-edit{margin:4px 0 10px;padding:4px 7px;border-left:2px solid #496375}
 .series-edit summary{cursor:pointer;color:#a7e8da;font-size:13px;font-weight:650}
 .series-edit input,.series-edit textarea{display:block;width:100%;margin:7px 0;padding:7px;color:#eef5f8;background:#0b141e;border:1px solid #607c8c;border-radius:5px;font:inherit;font-weight:500}
-#export-descriptions{margin:8px 0;background:#284652;color:#e8f4f4}
+#export-descriptions,#export-png{margin:8px 4px 8px 0;background:#284652;color:#e8f4f4}
 .series canvas{width:54px;height:54px;flex:none;object-fit:contain;background:#070e14;border-radius:4px}
 #cine small{color:#c2d6e0;font-size:12px}
 #cine{flex-wrap:wrap}

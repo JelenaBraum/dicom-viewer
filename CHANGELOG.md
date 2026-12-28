@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased (0.21.0-dev.2)
+## Unreleased (0.21.0-dev.3)
 
 ### Added
 
@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file. The format 
 - Save a custom series name and note in local browser storage, and download a JSON catalog of series descriptions.
 - Download computed 3D surfaces as binary STL in millimetres or GLB in metres.
 - Download the current 3D view or all three MPR planes, including visible mask overlays, as PNG.
+- Download any displayed 2D image, including radiographs and visible masks, as PNG; export a series, study or all image series as a ZIP of PNG files.
+- Self-hosted packages can list indexed DICOM files and load their image data only when viewed.
 
 ### Changed
 

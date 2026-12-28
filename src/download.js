@@ -7,12 +7,15 @@ export function downloadBlob(blob, name) {
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
-export function saveCanvasPng(canvas, name) {
+export function canvasPng(canvas) {
   return new Promise((resolve,reject)=>{
     canvas.toBlob(blob=>{
       if (!blob) return reject(new Error('PNG se nepodařilo vytvořit.'));
-      downloadBlob(blob,name);
-      resolve();
+      resolve(blob);
     },'image/png');
   });
+}
+
+export async function saveCanvasPng(canvas,name) {
+  downloadBlob(await canvasPng(canvas),name);
 }
