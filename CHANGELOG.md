@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased (0.21.0-dev.1)
+## Unreleased (0.21.0-dev.2)
 
 ### Added
 
@@ -14,6 +14,10 @@ All notable changes to this project will be documented in this file. The format 
 ### Changed
 
 - Increase text weight and series line spacing for readability.
+
+### Fixed
+
+- Read available dates from the headers of studies saved by earlier viewer versions.
 
 ## [0.20.0] - 2026-12-25
 

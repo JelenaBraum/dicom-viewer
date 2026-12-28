@@ -565,6 +565,13 @@ async function add(files, mode, choice = compression.value) {
         worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
         image.spatial = await workerRequest(worker, { file: await loadFile(record), header: image.pixelOffset });
       }
+      if (mode === 'restore' && image && !image.dateChecked && image.pixelOffset > 0) {
+        worker ??= new Worker(new URL('./import-worker.js', import.meta.url), { type: 'module' });
+        image.acquisitionDate = await workerRequest(worker, {
+          file: await loadFile(record), dateHeader: image.pixelOffset,
+        }) || undefined;
+        image.dateChecked = true;
+      }
       const needsIndex = !image;
       let packed;
       if (needsIndex) {

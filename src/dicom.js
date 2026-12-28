@@ -20,7 +20,7 @@ function numberValue(dataset, tag, fallback) {
   return Number.isFinite(value) ? value : fallback;
 }
 
-function acquisitionDate(dataset) {
+export function acquisitionDate(dataset) {
   const candidates = [
     dataset.string('x0008002a')?.slice(0, 8), // Acquisition DateTime
     dataset.string('x00080022'), // Acquisition Date
@@ -70,7 +70,7 @@ export async function parseDicom(file, onJpeg) {
     modality: dataset.string('x00080060'),
     studyLabel: dataset.string('x00081030') || 'Studie',
     seriesLabel: dataset.string('x0008103e') || 'Série',
-    acquisitionDate: acquisitionDate(dataset),
+    acquisitionDate: acquisitionDate(dataset), dateChecked: true,
     instanceNumber: numberValue(dataset, 'x00200013', 0),
   };
   const imageType = (dataset.string('x00080008') || '').toUpperCase().split('\\').map(part => part.trim());
