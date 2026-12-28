@@ -1,0 +1,153 @@
+// Browser integration audit; provide playwright-core through NODE_PATH.
+// Optional BASELINE_BUILD checks an older build on the same isolated origin.
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { makeFile } from './fixtures.js';
+import { zipEntries, extractEntry } from '../src/zip.js';
+
+const {chromium,firefox,webkit}=createRequire(import.meta.url)('playwright-core');
+const current='build/preview', baseline=process.env.BASELINE_BUILD;
+let build=current;
+const assets=new Map();
+for (const dir of [current,baseline].filter(Boolean)) {
+  for (const file of readdirSync(dir+'/assets')) assets.set('/assets/'+file,readFileSync(dir+'/assets/'+file));
+}
+const server=createServer((req,res)=>{
+  const data=req.url==='/'?readFileSync(build+'/index.html'):assets.get(req.url);
+  if (!data || req.method!=='GET') return res.writeHead(404).end();
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Content-Type',req.url==='/'?'text/html':req.url.endsWith('.js')?'text/javascript':'text/css');
+  res.end(data);
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const origin='http://127.0.0.1:'+server.address().port;
+const phantom=[];
+for (let z=0;z<8;z++) {
+  const values=Array.from({length:16*24},(_,i)=>{
+    const x=i%24,y=Math.floor(i/24);
+    return x>=4 && x<12 && y>=3 && y<12 && z>=1 && z<7 ? 900 : 0;
+  });
+  const file=makeFile({study:'2.25.2104',id:`2.25.2104.${z+1}`,rows:16,columns:24,
+    imageType:'ORIGINAL\\PRIMARY\\AXIAL',spatial:{position:[0,0,z*3]},date:'20261224',values});
+  phantom.push({name:`phantom-${z}.dcm`,mimeType:'application/octet-stream',buffer:Buffer.from(await file.arrayBuffer())});
+}
+const engines={chrome:[chromium,{channel:'chrome'}],edge:[chromium,{channel:'msedge'}],
+  firefox:[firefox,{}],webkit:[webkit,{}],
+  mobile:[chromium,{channel:'chrome',isMobile:true,hasTouch:true,viewport:{width:384,height:854}}]};
+mkdirSync('local/audit-021',{recursive:true});
+try {
+  for (const name of process.argv.slice(2).length?process.argv.slice(2):Object.keys(engines)) {
+    const [engine,options]=engines[name];
+    const context=await engine.launchPersistentContext('',{...options,headless:true,acceptDownloads:true});
+    try {
+      const issues=[];
+      await context.route('**/*',route=>{
+        const request=route.request();
+        if (request.method()==='GET' && (request.url().startsWith(origin+'/') ||
+            request.url().startsWith('blob:'+origin+'/'))) return route.continue();
+        issues.push('unexpected network request');
+        return route.abort();
+      });
+      const page=await context.newPage();
+      page.setDefaultTimeout(30000);
+      page.on('pageerror',error=>issues.push(error.message));
+      page.on('dialog',dialog=>dialog.accept());
+      const ready=()=>page.waitForFunction(()=>!document.querySelector('#files').disabled);
+      const load=async dir=>{ build=dir; await page.goto(origin); await ready(); };
+      const download=async(selector,suffix)=>{
+        const [file]=await Promise.all([page.waitForEvent('download'),page.locator(selector).click()]).catch(async error=>{
+          console.error(name,selector,await page.locator('#status').innerText(),issues);
+          await page.screenshot({path:`local/audit-021/${name}-export-failure.png`});
+          throw error;
+        });
+        assert.equal(await file.failure(),null);
+        assert.ok(file.suggestedFilename().endsWith(suffix),file.suggestedFilename());
+        const bytes=readFileSync(await file.path());
+        writeFileSync(`local/audit-021/${name}-${suffix}`,bytes);
+        return {name:file.suggestedFilename(),bytes};
+      };
+      await load(baseline || current);
+      await page.setInputFiles('#files',phantom);
+      await page.waitForFunction(()=>document.querySelector('#position').textContent==='1 / 8').catch(async error=>{
+        console.error(name,await page.locator('#status').innerText(),await page.locator('#codes').inputValue(),issues);
+        await page.screenshot({path:`local/audit-021/${name}-import-failure.png`});
+        throw error;
+      });
+      if (baseline) await load(current);
+      await page.waitForFunction(()=>document.querySelector('#download-2d-png')?.disabled===false);
+      assert.match(await page.locator('.series').innerText(),/2026/);
+      const original=await download('#download-2d-png','snimek-00001.png');
+      assert.notEqual(original.name,'snimek-00001.png');
+      await page.getByText('Název a poznámka',{exact:true}).click();
+      await page.getByRole('textbox',{name:'Vlastní název série',exact:true}).fill('Moje rameno');
+      await page.getByRole('textbox',{name:'Vlastní poznámka k sérii',exact:true}).fill('Syntetická kontrola');
+      await page.getByRole('button',{name:'Uložit popis',exact:true}).click();
+      await page.waitForFunction(()=>document.querySelector('.series').textContent.includes('Moje rameno'));
+      await page.reload(); await ready();
+      assert.match(await page.locator('.series').innerText(),/Moje rameno/);
+      const png=await download('#download-2d-png','snimek-00001.png');
+      assert.equal(png.name,'Moje rameno-snimek-00001.png');
+      assert.deepEqual(png.bytes,original.bytes,'Saving a description must preserve the rendered image after reload.');
+      assert.equal(png.bytes.readUInt32BE(16),24); assert.equal(png.bytes.readUInt32BE(20),16);
+      await page.click('#more'); await page.click('#rotate'); await page.click('#mirror');
+      const rotated=await download('#download-2d-png','snimek-00001.png');
+      assert.equal(rotated.bytes.readUInt32BE(16),16); assert.equal(rotated.bytes.readUInt32BE(20),24);
+      await page.click('#fit');
+      const zip=await download('button:has-text("Stáhnout sérii (ZIP PNG)")','snimky.zip');
+      assert.equal(zip.name,'Moje rameno-snimky.zip');
+      const archive=new Blob([zip.bytes]), entries=await zipEntries(archive);
+      assert.equal(entries.filter(entry=>entry.name.endsWith('.png')).length,8);
+      for (const entry of entries) await extractEntry(archive,entry); // Includes CRC checks.
+      const notes=await download('#export-descriptions','popisy-serii.json');
+      assert.equal(JSON.parse(notes.bytes).series[0].note,'Syntetická kontrola');
+      await page.click('#mpr');
+      const mpr=await download('#download-mpr-png','tri-rezy.png');
+      assert.equal(mpr.name,'Moje rameno-tri-rezy.png');
+      assert.equal(mpr.bytes.readUInt32BE(16),1616); assert.equal(mpr.bytes.readUInt32BE(20),590);
+      await page.click('#close-planes');
+      await page.click('#show3'); await page.selectOption('#mode3','surface');
+      const stl=await download('#download-stl','model-3d.stl');
+      const glb=await download('#download-glb','model-3d.glb');
+      assert.equal(stl.name,'Moje rameno-model-3d.stl'); assert.equal(glb.name,'Moje rameno-model-3d.glb');
+      assert.ok(stl.bytes.readUInt32LE(80)>0);
+      assert.equal(stl.bytes.length,84+50*stl.bytes.readUInt32LE(80));
+      assert.equal(glb.bytes.readUInt32LE(8),glb.bytes.length);
+      await download('#download-3d-png','pohled-3d.png');
+      await page.click('#make-mask');
+      await page.waitForSelector('#mask-layer');
+      await download('#download-2d-png','snimek-00001.png');
+      // Move to an interior slice so the generated mask is present.
+      await page.click('#next');
+      await page.waitForFunction(()=>document.querySelector('#position').textContent==='2 / 8');
+      await download('#download-2d-png','snimek-00002.png');
+      await page.click('#mpr'); await page.check('#mpr-mask');
+      const masked=await download('#download-mpr-png','tri-rezy.png');
+      assert.notDeepEqual(masked.bytes,mpr.bytes);
+      await page.click('#close-planes'); await page.click('#drop-mask');
+      if (baseline) {
+        await load(baseline);
+        assert.equal(await page.locator('.series').count(),1);
+        await page.click('#next');
+        await load(current);
+        assert.match(await page.locator('.series').innerText(),/Moje rameno/);
+      }
+      await page.click('#clear');
+      await page.waitForFunction(()=>!document.querySelector('.study'));
+      await page.reload(); await ready();
+      assert.equal(await page.locator('.study').count(),0);
+      const xray=makeFile({study:'2.25.2105',id:'2.25.2105.1',modality:'DX'});
+      await page.setInputFiles('#files',{name:'synthetic-xray.dcm',mimeType:'application/octet-stream',
+        buffer:Buffer.from(await xray.arrayBuffer())});
+      await page.waitForFunction(()=>document.querySelector('#position').textContent==='1 / 1');
+      const radiograph=await download('#download-2d-png','snimek-00001.png');
+      assert.equal(radiograph.bytes.readUInt32BE(16),2);
+      assert.equal(radiograph.bytes.readUInt32BE(20),2);
+      await page.click('#clear');
+      await page.waitForFunction(()=>!document.querySelector('.study'));
+      assert.deepEqual(issues,[]);
+      console.log(name,'exports, notes, masks, reload, deletion and network OK');
+    } finally { await context.close(); }
+  }
+} finally { server.close(); }

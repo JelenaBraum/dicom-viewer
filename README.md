@@ -148,6 +148,8 @@ Adresu aplikace zobrazí terminál. Produkční sestavení vytvoříte příkaze
 
 ### Zkouška aktualizace a návratu
 
+Exporty vývojové 0.21 ověřuje `node test/exports.js` ve stejných prohlížečích a se stejnou závislostí na `playwright-core` jako test níže. Kontroluje syntetickou sérii, názvy, poznámky, PNG, masky, ZIP a modely; výstupy ukládá jen do ignorované složky `local/audit-021`. Volitelná proměnná `BASELINE_BUILD` určuje místní sestavení předchozí stabilní verze pro kontrolu aktualizace a návratu k prohlížení. Při návratu na 0.20 neměňte kompresi studií s poznámkami: stará verze tyto nové popisy při přepisu záznamu nezachovává. Před návratem stáhněte jejich JSON; automatický import popisů zatím není podporovaný.
+
 Pro test `node test/upgrade.js` připravte v samostatné pracovní kopii tag `v0.13.1` pomocí `npm ci` a `npm run build -- --mode pages`. Zkopírujte obsah jeho `dist` do `build/baseline-0131` v aktuální pracovní kopii. Nové sestavení vytvořte příkazem `node scripts/build-preview.js`. Pro kontrolu produkčního sestavení vytvořte `dist` příkazem `npm run build -- --mode pages` a pro běh testu nastavte proměnnou prostředí `TEST_PRODUCTION=1`. Použijte pouze vlastní zkontrolovaná sestavení bez dat.
 
 Test vyžaduje dostupný modul `playwright-core` (např. přes `NODE_PATH`), nainstalovaný Chrome a Edge a odpovídající prohlížeče Playwright Firefox a WebKit. Lze zadat výběr, například `node test/upgrade.js chrome firefox`. Volba `mobile` emuluje telefon v Chromu. Test spustí obě verze na stejné místní adrese v izolovaném profilu a používá výhradně umělé soubory.

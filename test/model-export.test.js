@@ -28,3 +28,18 @@ test('GLB exports the same surface in metres', async () => {
   assert.deepEqual(json.accessors[0].max,[0.02,0.03,0]);
   assert.ok(Math.abs(view.getFloat32(20+jsonLength+8+12,true)-0.02)<1e-7);
 });
+
+test('model exports retain triangles across the mesh chunk boundary', async () => {
+  const first=new Float32Array(12288*6);
+  for (let i=0;i<12288;i+=3) first.set(model.chunks[0],i*6);
+  const large={count:12291,chunks:[first,model.chunks[0]]};
+  const stl=new DataView(await binaryStl(large).arrayBuffer());
+  assert.equal(stl.getUint32(80,true),4097);
+  assert.equal(stl.byteLength,84+4097*50);
+  assert.equal(stl.getFloat32(84+4096*50+24,true),20);
+  assert.equal(stl.getFloat32(84+4096*50+40,true),30);
+  const glb=new DataView(await binaryGlb(large).arrayBuffer());
+  const jsonLength=glb.getUint32(12,true), binary=28+jsonLength;
+  assert.ok(Math.abs(glb.getFloat32(binary+12289*12,true)-0.02)<1e-7);
+  assert.ok(Math.abs(glb.getFloat32(binary+12290*12+4,true)-0.03)<1e-7);
+});

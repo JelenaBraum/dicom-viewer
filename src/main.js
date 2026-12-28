@@ -19,6 +19,7 @@ import { loadRecord, loadFile, loadFiles, saveVolume, saveFile, replaceFile, del
 import { canCompress } from './compression.js';
 import { canvasPng, downloadBlob, saveCanvasPng } from './download.js';
 import { ZipExport } from './zip-export.js';
+import { exportName } from './export-name.js';
 
 const $ = id => document.getElementById(id);
 const modeName = new URLSearchParams(location.search).get('mode');
@@ -228,7 +229,7 @@ function renderList() {
         const exportSeries=document.createElement('button');
         exportSeries.textContent='Stáhnout sérii (ZIP PNG)';
         exportSeries.disabled=busy;
-        exportSeries.onclick=()=>exportImages(group,'serie-png.zip');
+        exportSeries.onclick=()=>exportImages(group,exportName(group,'snimky','zip'));
         section.append(exportSeries);
       }
     }
@@ -886,7 +887,7 @@ $('download-2d-png').onclick = async () => {
   if (!displayed || reading || busy) return;
   pause();
   try {
-    await saveCanvasPng(viewport.snapshot(),'snimek-2d.png');
+    await saveCanvasPng(viewport.snapshot(),exportName(current,`snimek-${String(index+1).padStart(5,'0')}`,'png'));
     status('Zobrazený snímek stažen jako PNG.');
   } catch { status('Snímek nelze uložit jako PNG.'); }
 };

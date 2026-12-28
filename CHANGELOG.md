@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased (0.21.0-dev.3)
+## Unreleased (0.21.0-dev.4)
 
 ### Added
 
@@ -16,10 +16,13 @@ All notable changes to this project will be documented in this file. The format 
 ### Changed
 
 - Increase text weight and series line spacing for readability.
+- Name single-series PNG, ZIP and model downloads after the custom series title, falling back to the DICOM series label.
 
 ### Fixed
 
 - Read available dates from the headers of studies saved by earlier viewer versions.
+- Preserve physical plane proportions and readable orientation labels in three-plane PNG exports.
+- Preserve stored image bytes when saving series descriptions in WebKit.
 
 ## [0.20.0] - 2026-12-25
 

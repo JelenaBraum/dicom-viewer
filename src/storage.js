@@ -67,14 +67,20 @@ export const clearFiles = () => transaction('readwrite', store => store.clear())
 
 export async function writeAnnotation(anchor, annotation) {
   const expected = anchor.annotation?.id;
+  // Detach the stored Blob before replacing its own IndexedDB entry,
+  // as with mask drafts. Reusing the stored backing file can lose it in WebKit.
+  const before = await loadRecord(anchor);
+  const copy = new Blob([await before.file.arrayBuffer()], {type:before.file.type});
   await transaction('readwrite', store => {
     const request = store.get(anchor.key);
     request.onsuccess = () => {
       const record = request.result;
-      if (!record || record.generation !== anchor.generation || record.annotation?.id !== expected) {
+      if (!record || record.generation !== anchor.generation || record.annotation?.id !== expected ||
+          record.file.size !== before.file.size || JSON.stringify(record.image) !== JSON.stringify(before.image)) {
         store.transaction.abort();
         return;
       }
+      record.file = copy;
       if (annotation) record.annotation = annotation;
       else delete record.annotation;
       store.put(record);

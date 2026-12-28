@@ -4,6 +4,7 @@ import { decodeFrame } from './decoder.js';
 import { supportsCT } from './tones.js';
 import { layout, insert, sampleLimit, averageSbi } from './volume.js';
 import { downloadBlob, saveCanvasPng } from './download.js';
+import { exportName } from './export-name.js';
 
 const get = id => document.getElementById(id);
 const dialog = get('volume'), canvas = get('projection'), info = get('volume-info');
@@ -189,7 +190,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       });
     }
     on(get('download-3d-png'),'click',async()=>{
-      try { await saveCanvasPng(canvas,'pohled-3d.png');
+      try { await saveCanvasPng(canvas,exportName(items,'pohled-3d','png'));
         info.textContent='Aktuální 3D pohled stažen jako PNG.';
       } catch { info.textContent='Obrázek nelze uložit.'; }
     });
@@ -229,7 +230,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       if (!dialog.open) return;
       if (data.exportModel || data.exportError) {
         if (data.blob) {
-          downloadBlob(data.blob,'model-3d.'+data.exportModel);
+          downloadBlob(data.blob,exportName(items,'model-3d',data.exportModel));
           info.textContent='Model stažen do počítače.';
         } else info.textContent='Model nelze uložit. Zkuste menší výřez.';
         if (shown?.surface && !stale && complete && image.kind!=='sbiCT')

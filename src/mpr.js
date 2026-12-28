@@ -2,6 +2,8 @@ import { geometry, plane, tintPlane } from './geometry.js';
 import { decodeFrame } from './decoder.js';
 import { renderDicom } from './dicom.js';
 import { saveCanvasPng } from './download.js';
+import { exportName } from './export-name.js';
+import { planeExportRect } from './plane-export.js';
 
 const views = [
   ['Příčná', [0,1,2], 'P → L · vpředu ↓ vzadu'],
@@ -131,9 +133,9 @@ export async function openPlanes(items, selected, settings, profile, editor) {
         await new Promise(resolve=>requestAnimationFrame(resolve));
         if (request!==generation || !dialog.open) return;
         const cards=[...panels.querySelectorAll('section')];
-        const gap=20, top=42, bottom=28;
-        const width=cards.reduce((sum,card)=>sum+card.querySelector('canvas').width,0)+gap*(cards.length+1);
-        const height=Math.max(...cards.map(card=>card.querySelector('canvas').height))+top+bottom;
+        const gap=20, top=42, bottom=36, box=512;
+        const width=cards.length*box+gap*(cards.length+1);
+        const height=box+top+bottom;
         const output=document.createElement('canvas');
         output.width=width;
         output.height=height;
@@ -143,13 +145,15 @@ export async function openPlanes(items, selected, settings, profile, editor) {
         ctx.fillStyle='#eef5f8';
         ctx.font='600 16px system-ui, sans-serif';
         let x=gap;
-        for (const card of cards) {
+        for (const [i,card] of cards.entries()) {
           const source=card.querySelector('canvas');
+          const rect=planeExportRect(axes,views[i][1],box);
           ctx.fillText(card.querySelector('strong').textContent,x,27);
-          ctx.drawImage(source,x,top);
-          x+=source.width+gap;
+          ctx.drawImage(source,x+rect.x,top+rect.y,rect.width,rect.height);
+          ctx.fillText(card.querySelector('small').textContent,x,height-12);
+          x+=box+gap;
         }
-        await saveCanvasPng(output,'tri-rezy.png');
+        await saveCanvasPng(output,exportName(items,'tri-rezy','png'));
         message.textContent='Aktuální tři řezy staženy jako PNG.';
       } catch { message.textContent='Obrázek nelze uložit.'; }
     };
