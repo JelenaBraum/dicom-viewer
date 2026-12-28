@@ -8,7 +8,8 @@ import { makeFile } from './fixtures.js';
 import { zipEntries, extractEntry } from '../src/zip.js';
 
 const {chromium,firefox,webkit}=createRequire(import.meta.url)('playwright-core');
-const current='build/preview', baseline=process.env.BASELINE_BUILD;
+const production=process.env.TEST_PRODUCTION==='1';
+const current=production?'dist':'build/preview', baseline=process.env.BASELINE_BUILD;
 let build=current;
 const assets=new Map();
 for (const dir of [current,baseline].filter(Boolean)) {
@@ -55,7 +56,10 @@ try {
       page.on('pageerror',error=>issues.push(error.message));
       page.on('dialog',dialog=>dialog.accept());
       const ready=()=>page.waitForFunction(()=>!document.querySelector('#files').disabled);
-      const load=async dir=>{ build=dir; await page.goto(origin); await ready(); };
+      const load=async dir=>{
+        build=dir; await page.goto(origin); await ready();
+        assert.equal(await page.locator('#preview-label').count(),dir===current && !production?1:0);
+      };
       const download=async(selector,suffix)=>{
         const [file]=await Promise.all([page.waitForEvent('download'),page.locator(selector).click()]).catch(async error=>{
           console.error(name,selector,await page.locator('#status').innerText(),issues);

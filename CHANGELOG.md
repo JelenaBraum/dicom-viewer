@@ -2,29 +2,22 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased (0.21.0-dev.5)
+## [0.21.0] - 2026-12-28
 
 ### Added
 
-- Pan 3D views by dragging, arrow controls or a full-model overview with a movable viewport; fit and save the camera position.
-- Show a series acquisition date from valid DICOM metadata when present.
-- Save a custom series name and note in local browser storage, and download a JSON catalog of series descriptions.
-- Download computed 3D surfaces as binary STL in millimetres or GLB in metres.
-- Download the current 3D view or all three MPR planes, including visible mask overlays, as PNG.
-- Download any displayed 2D image, including radiographs and visible masks, as PNG; export a series, study or all image series as a ZIP of PNG files.
-- Self-hosted packages can list indexed DICOM files and load their image data only when viewed.
+- Show dates from available DICOM metadata and save custom series names and notes locally, with a downloadable JSON catalog.
+- Download 2D images, three MPR planes and 3D views as PNG, including visible masks; download series or studies as ZIP archives of PNG images.
+- Export computed 3D surfaces as STL in millimetres or GLB in metres.
+- Move the 3D camera using dragging, arrows or a full-model overview; fit the model and save the camera position.
 
 ### Changed
 
-- Increase text weight and series line spacing for readability.
-- Name single-series PNG, ZIP and model downloads after the custom series title, falling back to the DICOM series label.
+- Improve text readability and name series downloads after the user's title or the original series label.
 
 ### Fixed
 
-- Render 3D across the rectangular viewport instead of clipping it to a smaller, invisible square.
-- Read available dates from the headers of studies saved by earlier viewer versions.
-- Preserve physical plane proportions and readable orientation labels in three-plane PNG exports.
-- Preserve stored image bytes when saving series descriptions in WebKit.
+- Use the full rectangular 3D viewport instead of clipping the image to an internal square.
 
 ## [0.20.0] - 2026-12-25
 

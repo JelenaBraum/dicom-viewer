@@ -1,5 +1,7 @@
 # DICOM Viewer
 
+Stabilní vydání **0.21.0** (28. 12. 2026).
+
 ## [Otevřít prohlížeč DICOM](https://jelenabraum.github.io/dicom-viewer/)
 
 Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM nebo NIfTI bez instalace a registrace. Přímo na stránce najdete **Nápovědu**. Aplikace slouží k orientačnímu prohlížení, není určena k diagnostice.
@@ -18,6 +20,14 @@ Podporujeme skalární 2D až 4D data (8/16/32bitová celá čísla a konečné 
 Aplikace zpracovává snímky přímo v prohlížeči a nikam je neodesílá. V běžném režimu je uloží do místního úložiště (IndexedDB). Pro odstranění kopií zavřete ostatní karty s aplikací, v poslední klikněte na **Smazat vše** a potvrďte. Originály na disku zůstanou beze změny.
 
 Pokud vám prohlížeč pomohl, můžete [podpořit jeho další vývoj](https://buymeacoffee.com/jelenabraum). Příspěvek je dobrovolný a nemá vliv na používání aplikace.
+
+### Popisy a exporty
+
+Pod sérií otevřete **Název a poznámka** a zvolte **Uložit popis**. V běžném režimu se popis uloží spolu se studií, v režimu **Jen teď** platí pouze do zavření stránky. **Stáhnout popisy (.json)** uloží souhrn do počítače; soubor obsahuje popisy a identifikátory sérií, nikoli snímky. Automatický import popisů zatím není podporovaný.
+
+**Stáhnout snímek PNG** uloží celý aktuální snímek v původním rozlišení, s otočením, zrcadlením a viditelnou maskou. MPR nabízí **Stáhnout tři řezy PNG**, 3D **Stáhnout pohled PNG**. Archiv **ZIP PNG** používá výchozí obrazové nastavení jednotlivých snímků a neobsahuje rozpracované masky. Názvy souborů jedné série vycházejí přednostně z vašeho uloženého názvu.
+
+Ve 3D použijte **Posouvat**, Shift + tažení, šipky nebo malý navigační náhled. **Přizpůsobit pohled** vrátí kameru na střed a 100% zvětšení. Posun ovlivňuje PNG, nikoli geometrii exportovaného STL/GLB. Tu určuje nastavení povrchu a Ořezu. Model není automaticky připravený pro 3D tisk.
 
 ### Procházení sérií a práce s maskami
 
@@ -71,7 +81,7 @@ V pravidelné sérii samostatných řezů vyberte **3D**. Tažením nebo šipkam
 
 Šesti hranicemi v procentech vymezíte výřez. **Výchozí** obnoví celý objem. Do tří míst v prohlížeči lze uložit natočení, zvětšení, ořez a vzhled. Pohledy jsou společné pro všechny série a neobsahují snímky ani identifikátory. Zvolený pohled odstraníte tlačítkem **Smazat**.
 
-Prohlížeč nejprve sestaví malý náhled a po zastavení pohybu obraz zpřesní. Po načtení ukáže velikost mřížky a označí, zda používá plné rozlišení. Úsporný, vyvážený a výkonný profil dovolují přibližně 4,2, 29,4 a 58,7 milionu vzorků. Větší série se prostorově zmenší. Mezi řezy prohlížeč interpoluje. Tím nelze obnovit chybějící detaily. Jemné struktury se mohou ztratit. Jde o orientační objemové zobrazení, bez exportu modelu. Po zavření se paměť objemu uvolní. Pokud série nesplňuje podmínky rekonstrukce, můžete dál prohlížet jednotlivé řezy.
+Prohlížeč nejprve sestaví malý náhled a po zastavení pohybu obraz zpřesní. Po načtení ukáže velikost mřížky a označí, zda používá plné rozlišení. Úsporný, vyvážený a výkonný profil dovolují přibližně 4,2, 29,4 a 58,7 milionu vzorků. Větší série se prostorově zmenší. Mezi řezy prohlížeč interpoluje. Tím nelze obnovit chybějící detaily. Jemné struktury se mohou ztratit. Jde o orientační objemové zobrazení. V režimu Povrch lze vypočtený model stáhnout jako STL v milimetrech nebo GLB v metrech. Po zavření se paměť objemu uvolní. Pokud série nesplňuje podmínky rekonstrukce, můžete dál prohlížet jednotlivé řezy.
 
 ### Povrchový model
 
@@ -148,7 +158,7 @@ Adresu aplikace zobrazí terminál. Produkční sestavení vytvoříte příkaze
 
 ### Zkouška aktualizace a návratu
 
-Exporty vývojové 0.21 ověřuje `node test/exports.js` ve stejných prohlížečích a se stejnou závislostí na `playwright-core` jako test níže. Kontroluje syntetickou sérii, názvy, poznámky, PNG, masky, ZIP a modely; výstupy ukládá jen do ignorované složky `local/audit-021`. Volitelná proměnná `BASELINE_BUILD` určuje místní sestavení předchozí stabilní verze pro kontrolu aktualizace a návratu k prohlížení. Při návratu na 0.20 neměňte kompresi studií s poznámkami: stará verze tyto nové popisy při přepisu záznamu nezachovává. Před návratem stáhněte jejich JSON; automatický import popisů zatím není podporovaný.
+Exporty od verze 0.21 ověřuje `node test/exports.js` ve stejných prohlížečích a se stejnou závislostí na `playwright-core` jako test níže. Nastavení `TEST_PRODUCTION=1` testuje produkční `dist`, jinak oddělené `build/preview`. Kontroluje syntetickou sérii, názvy, poznámky, PNG, masky, ZIP a modely; výstupy ukládá jen do ignorované složky `local/audit-021`. Volitelná proměnná `BASELINE_BUILD` určuje místní sestavení předchozí stabilní verze pro kontrolu aktualizace a návratu k prohlížení. Při návratu na 0.20 neměňte kompresi studií s poznámkami: stará verze tyto nové popisy při přepisu záznamu nezachovává. Před návratem stáhněte jejich JSON; automatický import popisů zatím není podporovaný.
 
 Pro test `node test/upgrade.js` připravte v samostatné pracovní kopii tag `v0.13.1` pomocí `npm ci` a `npm run build -- --mode pages`. Zkopírujte obsah jeho `dist` do `build/baseline-0131` v aktuální pracovní kopii. Nové sestavení vytvořte příkazem `node scripts/build-preview.js`. Pro kontrolu produkčního sestavení vytvořte `dist` příkazem `npm run build -- --mode pages` a pro běh testu nastavte proměnnou prostředí `TEST_PRODUCTION=1`. Použijte pouze vlastní zkontrolovaná sestavení bez dat.
 
