@@ -2,6 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { readFile, readdir, lstat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkLicences } from './licences.js';
+
+await checkLicences();
 
 const root = new URL('../', import.meta.url);
 const allowed = [
@@ -32,8 +35,8 @@ async function checkDist(directory, prefix = '') {
     if (/fifink|demo-worker/i.test(relative)) throw new Error('Experimental asset in public build');
     if (entry.isDirectory() && relative === 'assets') {
       await checkDist(resolve(directory, name), 'assets/');
-    } else if (entry.isFile() && relative === 'assets/THIRD_PARTY.txt') {
-      const expected = await readFile(new URL('THIRD_PARTY.txt', root));
+    } else if (entry.isFile() && ['assets/THIRD_PARTY.txt', 'assets/LICENSE.txt'].includes(relative)) {
+      const expected = await readFile(new URL(relative === 'assets/LICENSE.txt' ? 'LICENSE' : 'THIRD_PARTY.txt', root));
       if (!expected.equals(await readFile(resolve(directory, name)))) throw new Error('Invalid notices');
     } else if (!entry.isFile() || (pages && /\.(py|cmd|sh)$/.test(relative)) ||
         !/^(?:index\.html|local-server\.py|start-local\.(?:cmd|sh)|assets\/[\w.-]+\.(?:js|css))$/.test(relative)) {
@@ -52,6 +55,7 @@ try {
   if (!(await lstat(dist)).isDirectory()) throw new Error('Invalid public build directory.');
   await checkDist(dist);
   await lstat(resolve(dist, 'assets/THIRD_PARTY.txt'));
+  await lstat(resolve(dist, 'assets/LICENSE.txt'));
 } catch (error) {
   if (pages || error.code !== 'ENOENT') throw error;
 }

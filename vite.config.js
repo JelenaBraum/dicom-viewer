@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { readFile } from 'node:fs/promises';
+import { checkLicences } from './scripts/licences.js';
 
 export default defineConfig(({ mode }) => ({
   base: './',
@@ -8,9 +9,11 @@ export default defineConfig(({ mode }) => ({
 
   plugins: [{
     name: 'third-party-notices',
+    async buildStart() { await checkLicences(); },
     async generateBundle() {
       const source = await readFile(new URL('./THIRD_PARTY.txt', import.meta.url));
       this.emitFile({ type: 'asset', fileName: 'assets/THIRD_PARTY.txt', source });
+      this.emitFile({ type: 'asset', fileName: 'assets/LICENSE.txt', source: await readFile(new URL('./LICENSE', import.meta.url)) });
     },
   }, ...(mode === 'pages' ? [{
     name: 'pages-local-import-only',
