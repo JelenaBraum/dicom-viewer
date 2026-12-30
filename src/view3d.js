@@ -266,7 +266,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
         paintGuide();
       } else hint();
       get('surface-options').hidden = !surface() || comparing();
-      get('backend3').parentElement.hidden=!surface();
+      get('backend3').parentElement.hidden=false;
       get('opacity').parentElement.hidden = surface();
       get('all3').disabled = seed == null;
       for (const field of [smooth,upper]) field.nextElementSibling.value = field.value;
@@ -279,7 +279,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       previewBusy = true;
       pending = false;
       if (surface()) info.textContent = 'Vykresluji povrch…';
-      send(surface() ? (gpuActive ? resolution : 256) : 144, next);
+      send(gpuActive ? (surface()?resolution:Math.min(resolution,256)) : surface()?256:144, next);
     }
     worker.onmessage = ({ data }) => {
       if (signal.aborted || data.id !== id) return;
@@ -350,7 +350,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       }
       shown=sent;
       gpuActive=data.backend==='gpu';
-      get('renderer3').textContent=data.backend==='gpu'?'GPU · WebGL2':data.fallback?'CPU · GPU není dostupné nebo model překročil paměťový limit':'CPU';
+      get('renderer3').textContent=data.backend==='gpu'?'GPU · WebGL2':data.fallback?'CPU · GPU není dostupné nebo data překročila jeho limity':'CPU';
       stale=false;
       drawCube();
       canvas.width = data.width;

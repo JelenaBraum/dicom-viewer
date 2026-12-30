@@ -4,7 +4,7 @@ import {readFileSync,readdirSync,mkdirSync,writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 const {chromium,firefox,webkit}=createRequire(import.meta.url)('playwright-core');
-const build='build/preview',assets=new Map(readdirSync(build+'/assets').map(n=>['/assets/'+n,readFileSync(build+'/assets/'+n)]));
+const build=process.env.GPU_BUILD||'build/preview',assets=new Map(readdirSync(build+'/assets').map(n=>['/assets/'+n,readFileSync(build+'/assets/'+n)]));
 const workerPath=[...assets.keys()].find(n=>n.includes('/volume-worker-'));
 const server=createServer((req,res)=>{
   if(req.url==='/')return res.setHeader('Content-Type','text/html').end('<!doctype html><title>Synthetic GPU audit</title>');

@@ -17,7 +17,9 @@ choice. Do not retry failed contexts repeatedly within one viewer session.
 Picking uses the existing CPU projection on demand, in the coordinates of the
 last displayed frame. It must not depend on a stale framebuffer after switching
 renderer, colour, camera or geometry. Both renderers feed the same PNG path.
-Volume rendering remains on CPU. No database or image-format changes.
+The initial 0.22.0-dev.1 scope leaves volume rendering on CPU. The extension in
+[0010 GPU Volume Rendering](0010%20GPU%20Volume%20Rendering.md) adds volume rendering
+without database or image-format changes.
 
 Readback has a performance cost but keeps existing PNG and UI behaviour and
 avoids a second visible canvas. A future direct GPU canvas/ImageBitmap path,

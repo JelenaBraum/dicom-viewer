@@ -6,21 +6,24 @@ import { binaryStl, binaryGlb } from './model-export.js';
 let guideKey, guide, costs, volume, model, key, pick, overviewKey, version = 0;
 let gpu, gpuLoading, gpuFailed=false;
 async function prepareGpu(view) {
-  if (!view.surface || view.backend==='cpu' || gpuFailed) return;
+  if (view.backend==='cpu' || gpuFailed) return;
   if (typeof OffscreenCanvas==='undefined') { gpuFailed=true;return; }
   if (!gpuLoading) gpuLoading=import('./surface-gpu.js').then(module=>{
     gpu=module.createSurfaceGpu();
   }).catch(()=>{gpuFailed=true;});
   await gpuLoading;
 }
-function surfaceImage(view,side) {
+function gpuImage(view,side) {
   if (view.backend!=='cpu' && gpu && !gpuFailed) {
     try {
-      const result=gpu.render(model,volume,view,side);
+      const result=view.surface?gpu.render(model,volume,view,side):gpu.renderVolume(volume,view,side);
       if (result) return {...result,backend:'gpu'};
     } catch { gpuFailed=true;try { gpu.dispose(); } catch {} gpu=null; }
   }
-  return {...project(model,volume,view,side),backend:'cpu',fallback:view.backend!=='cpu'};
+  return null;
+}
+function surfaceImage(view,side){
+  return gpuImage(view,side)||{...project(model,volume,view,side),backend:'cpu',fallback:view.backend!=='cpu'};
 }
 function overview(view, requested) {
   if (!requested) return;
@@ -69,6 +72,7 @@ self.onmessage = async ({ data: { next, view, side, id, capture, exportModel, di
   await prepareGpu(view);
   if (version!==current) return;
   if (!view.surface || view.backend==='cpu') gpu?.clear();
+  if (view.surface || view.backend==='cpu') gpu?.clearVolume();
   const settings = JSON.stringify([view.crop,view.surface,view.surface && view.upper,view.surface && view.smooth]);
   if (!view.fromMask && guideKey !== settings) {
     guide=estimate(volume,view);
@@ -109,6 +113,12 @@ self.onmessage = async ({ data: { next, view, side, id, capture, exportModel, di
     return;
   }
   model = pick = null;
+  const accelerated=gpuImage(view,side);
+  if(accelerated){
+    const {rgba,width,height}=accelerated,map=overview(view,wantOverview);
+    let empty=true;for(let i=3;i<rgba.length;i+=4)if(rgba[i]){empty=false;break;}
+    self.postMessage({rgba,width,height,overview:map,side,id,backend:'gpu',empty},[rgba.buffer,...(map?[map.buffer]:[])]);return;
+  }
   let row, rgba, width, height;
   try { ({ row, rgba, width, height } = renderer(volume, view, side)); }
   catch { self.postMessage({ id, error: 'volume' }); return; }
@@ -123,11 +133,11 @@ self.onmessage = async ({ data: { next, view, side, id, capture, exportModel, di
     else {
       const map=overview(view,wantOverview);
       for (let i=3;i<rgba.length;i+=4) {
-        if (rgba[i]) return self.postMessage({ rgba, width, height, overview:map, side, id },
+        if (rgba[i]) return self.postMessage({ rgba, width, height, overview:map, side, id, backend:'cpu', fallback:view.backend!=='cpu' },
           [rgba.buffer,...(map?[map.buffer]:[])]);
       }
       // An off-screen camera is valid: keep its blank view and overview navigable.
-      self.postMessage({ rgba, width, height, overview:map, id, side, empty:true },
+      self.postMessage({ rgba, width, height, overview:map, id, side, backend:'cpu', fallback:view.backend!=='cpu', empty:true },
         [rgba.buffer,...(map?[map.buffer]:[])]);
     }
   }

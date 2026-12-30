@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Accelerate volume compositing and mask overlays using bounded native integer GPU textures, preserving CPU sampling and fallback.
+- Reuse frame/navigator render targets, bound volume work per draw and remove the full-frame GPU readback copy and row flip.
 - Accelerate surface rendering with locally loaded Three.js/WebGL2 in a worker, with automatic CPU fallback and an explicit CPU choice.
 - Keep GPU geometry for camera changes and bound its vertex-buffer memory.
 
