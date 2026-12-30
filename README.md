@@ -2,6 +2,10 @@
 
 Stabilní vydání **0.21.1** (30. 12. 2026).
 
+Vývojová **0.22.0-dev.1** v [odděleném testovacím vieweru](https://jelenalab.github.io/dicom-viewer/) přidává vykreslování povrchových modelů přes Three.js / WebGL2. V okně 3D zvolte **Povrch** a **Vykreslování → Automaticky (GPU)**; pod touto volbou se zobrazí skutečně použitý renderer. Lze přepnout na **CPU**. Při nepodporované grafice, výpadku kontextu nebo překročení limitu GPU geometrie aplikace použije CPU. Objemové zobrazení a tvorba modelu zůstávají na CPU. PNG, STL a GLB používají dosavadní export. Three.js se načítá až při otevření povrchu, ze stejného webu; zpracování zůstává na zařízení.
+
+GPU geometrie má limit 64 MiB (nejde o limit celkové paměti aplikace). Kamera využívá již nahranou síť; změna masky či parametrů model znovu sestaví. Při problémech zkuste volbu CPU. Audit skutečného sestaveného workeru se syntetickými daty lze spustit příkazem `node test/gpu.js chrome edge firefox webkit mobile` s dostupným Playwrightem. WebKit a mobilní emulace nenahrazují skutečné Safari a Samsung Internet.
+
 ## [Otevřít prohlížeč DICOM](https://jelenabraum.github.io/dicom-viewer/)
 
 Prohlédněte si snímky z CT, magnetické rezonance nebo rentgenu ve formátu DICOM nebo NIfTI bez instalace a registrace. Přímo na stránce najdete **Nápovědu**. Aplikace slouží k orientačnímu prohlížení, není určena k diagnostice.

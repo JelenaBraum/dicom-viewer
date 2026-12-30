@@ -44,9 +44,9 @@ try {
     const [engine,options]=engines[name];
     const context=await engine.launchPersistentContext('',{...options,headless:true,acceptDownloads:true});
     try {
-      const issues=[];
+      const issues=[],requests=[];
       await context.route('**/*',route=>{
-        const request=route.request();
+        const request=route.request();requests.push(request.url());
         if (request.method()==='GET' && (request.url().startsWith(origin+'/') ||
             request.url().startsWith('blob:'+origin+'/'))) return route.continue();
         issues.push('unexpected network request');
@@ -81,7 +81,7 @@ try {
         assert.ok((await popup.locator('body').innerText()).includes(expected));
         await popup.close();
       }
-      assert.ok((await page.getByRole('link',{name:'Zdrojové kódy této verze'}).getAttribute('href')).endsWith('/v0.21.1'));
+      assert.ok((await page.getByRole('link',{name:'Zdrojové kódy této verze'}).getAttribute('href')).endsWith('/develop'));
       await page.locator('#help').getByRole('button',{name:'Zavřít',exact:true}).click();
       await load(baseline || current);
       await page.setInputFiles('#files',phantom);
@@ -122,7 +122,14 @@ try {
       assert.equal(mpr.name,'Moje rameno-tri-rezy.png');
       assert.equal(mpr.bytes.readUInt32BE(16),1616); assert.equal(mpr.bytes.readUInt32BE(20),590);
       await page.click('#close-planes');
+      assert.ok(!requests.some(url=>url.includes('/surface-gpu-')),'GPU module must remain lazy in 2D/MPR');
       await page.click('#show3'); await page.selectOption('#mode3','surface');
+      await page.waitForFunction(()=>!document.querySelector('#download-stl').disabled);
+      assert.match(await page.locator('#renderer3').innerText(),/^(GPU · WebGL2|CPU)/);
+      await page.selectOption('#backend3','cpu');
+      await page.waitForFunction(()=>document.querySelector('#renderer3').textContent==='CPU'&&!document.querySelector('#download-stl').disabled);
+      await page.selectOption('#backend3','auto');
+      await page.waitForFunction(()=>document.querySelector('#renderer3').textContent!=='CPU'&&!document.querySelector('#download-stl').disabled);
       const stl=await download('#download-stl','model-3d.stl');
       const glb=await download('#download-glb','model-3d.glb');
       assert.equal(stl.name,'Moje rameno-model-3d.stl'); assert.equal(glb.name,'Moje rameno-model-3d.glb');

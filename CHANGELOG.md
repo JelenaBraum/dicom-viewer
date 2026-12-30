@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Accelerate surface rendering with locally loaded Three.js/WebGL2 in a worker, with automatic CPU fallback and an explicit CPU choice.
+- Keep GPU geometry for camera changes and bound its vertex-buffer memory.
+
 ## [0.21.1] - 2026-12-30
 
 ### Fixed
