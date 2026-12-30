@@ -1,6 +1,6 @@
 # DICOM Viewer
 
-Stabilní vydání **0.21.0** (28. 12. 2026).
+Stabilní vydání **0.21.1** (30. 12. 2026).
 
 ## [Otevřít prohlížeč DICOM](https://jelenabraum.github.io/dicom-viewer/)
 
@@ -187,6 +187,8 @@ Výstup obsahuje citlivé snímky. Na serveru nastavte přihlášení pro celý 
 Konkrétní nastavení přihlášení přes Apache (`.htaccess`), Nginx a kontrolu přístupu ke snímkům najdete v [návodu k zabezpečení soukromého balíčku](docs/self-hosting.md).
 
 ## Licence
+
+Nápověda obsahuje přibalené licence aplikace a knihoven a odkaz na zdrojové kódy dané verze. Texty jsou dostupné i v místních a soukromých balíčcích. Kontrola `check:public` ověřuje verze běhových závislostí a úplnost evidovaných licenčních textů.
 
 Autorkou projektu je Lenka Příplatová. Projekt je dostupný pod licencí EUPL 1.2, jejíž úplné znění je v souboru [LICENSE](LICENSE).
 
