@@ -136,7 +136,7 @@ async function check(context) {
   await position(next,'2 / 2');
   assert.equal(await next.textContent('#play'),'Přehrát');
   await next.click('#news');
-  assert.match(await next.textContent('#updates'),/Stabilní verze 0.21.0/);
+  assert.match(await next.textContent('#updates'),/Stabilní verze 0.21.1/);
   await next.click('#close-news');
   await next.reload();
   await ready(next);

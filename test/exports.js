@@ -16,10 +16,11 @@ for (const dir of [current,baseline].filter(Boolean)) {
   for (const file of readdirSync(dir+'/assets')) assets.set('/assets/'+file,readFileSync(dir+'/assets/'+file));
 }
 const server=createServer((req,res)=>{
-  const data=req.url==='/'?readFileSync(build+'/index.html'):assets.get(req.url);
+  const data=req.url==='/'?readFileSync(build+'/index.html'):
+    ['/assets/LICENSE.txt','/assets/THIRD_PARTY.txt'].includes(req.url)?readFileSync(build+req.url):assets.get(req.url);
   if (!data || req.method!=='GET') return res.writeHead(404).end();
   res.setHeader('Cache-Control','no-store');
-  res.setHeader('Content-Type',req.url==='/'?'text/html':req.url.endsWith('.js')?'text/javascript':'text/css');
+  res.setHeader('Content-Type',req.url==='/'?'text/html':req.url.endsWith('.js')?'text/javascript':req.url.endsWith('.txt')?'text/plain; charset=utf-8':'text/css');
   res.end(data);
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -72,6 +73,16 @@ try {
         writeFileSync(`local/audit-021/${name}-${suffix}`,bytes);
         return {name:file.suggestedFilename(),bytes};
       };
+      await load(current);
+      await page.click('#open-help');
+      for (const [label, expected] of [['Licence EUPL 1.2','EUROPEAN UNION PUBLIC LICENCE'],['Licence knihoven','dicom-parser 1.8.21']]) {
+        const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link',{name:label,exact:true}).click()]);
+        await popup.waitForLoadState();
+        assert.ok((await popup.locator('body').innerText()).includes(expected));
+        await popup.close();
+      }
+      assert.ok((await page.getByRole('link',{name:'Zdrojové kódy této verze'}).getAttribute('href')).endsWith('/v0.21.1'));
+      await page.locator('#help').getByRole('button',{name:'Zavřít',exact:true}).click();
       await load(baseline || current);
       await page.setInputFiles('#files',phantom);
       await page.waitForFunction(()=>document.querySelector('#position').textContent==='1 / 8').catch(async error=>{

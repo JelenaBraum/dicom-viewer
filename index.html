@@ -6,16 +6,12 @@
 <label class="upload">Přidat snímky<input id="files" type="file" multiple></label><label class="upload">Vybrat složku<input class="files" type="file" webkitdirectory multiple></label><button id="open-help" aria-haspopup="dialog">Nápověda</button></header>
 <dialog id="updates" aria-labelledby="updates-title">
   <div class="help-head"><h2 id="updates-title">Co je nového?</h2><button id="close-news" autofocus>Zavřít</button></div>
-  <div class="help-body"><h3>Stabilní verze 0.21.0 · 28. 12. 2026</h3>
-    <p><b>Pojmenujte si série.</b> U dostupných dat uvidíte datum vyšetření. V části Název a poznámka si přidejte vlastní popis, který zůstane uložený v tomto prohlížeči. Popisy lze stáhnout jako JSON.</p>
-    <p><b>Stáhněte si obrázek.</b> Uložte jednotlivý snímek, tři řezy MPR nebo aktuální 3D pohled jako PNG. Viditelné masky se uloží s pohledem. Celou sérii nebo studii lze stáhnout jako ZIP PNG.</p>
-    <p><b>Pokračujte s modelem v jiném programu.</b> Vypočtený povrch stáhnete jako STL v milimetrech nebo GLB v metrech.</p>
-    <p><b>Dostaňte detail doprostřed.</b> 3D využívá celé okno. Zvolte Posouvat, šipky nebo přetáhněte rámeček v malém náhledu; Přizpůsobit pohled vrátí model na střed. Posun se ukládá s pohledem.</p>
-  </div>
+  <div class="help-body"><h3>Stabilní verze 0.21.1 · 30. 12. 2026</h3><p>V Nápovědě najdete licenci aplikace, úplné licence použitých knihoven a odkaz na zdrojové kódy. Licenční texty jsou přibalené i pro místní spuštění.</p></div>
 </dialog>
 <dialog id="help" aria-labelledby="help-title">
   <div class="help-head"><h2 id="help-title">Jak si prohlédnout snímky</h2><button id="close-help" autofocus>Zavřít</button></div>
   <div class="help-body">
+    <p id="license-info">© Lenka Příplatová · <a href="./assets/LICENSE.txt" target="_blank" rel="noopener">Licence EUPL 1.2</a> · <a href="./assets/THIRD_PARTY.txt" target="_blank" rel="noopener">Licence knihoven</a> · <a href="https://github.com/JelenaBraum/dicom-viewer/tree/v0.21.1" target="_blank" rel="noopener noreferrer">Zdrojové kódy této verze</a></p>
     <ol>
       <li><b>Jen teď</b> otevře prázdný prohlížeč bez ukládání snímků. Obnovením stránky dočasné snímky zmizí. V běžném režimu zůstanou uložené.</li>
       <li><b>CD nebo složka</b> · Přes Vybrat složku přidejte celé vyšetření. DICOMDIR je jen seznam.</li>

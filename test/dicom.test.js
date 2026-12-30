@@ -180,6 +180,9 @@ test('builds a private package from synthetic data with local launchers', async 
     const bytes = Buffer.from(await makeFile().arrayBuffer());
     await writeFile(join(input, 'synthetic.dcm'), bytes);
     execFileSync(process.execPath, ['scripts/package-private.js', '--input', input, '--output', output], { cwd: project });
+    for (const [source, asset] of [['LICENSE','LICENSE.txt'],['THIRD_PARTY.txt','THIRD_PARTY.txt']]) {
+      assert.equal(await readFile(join(output,'assets',asset),'utf8'),await readFile(join(project,source),'utf8'));
+    }
     const manifest = JSON.parse(await readFile(join(output, 'dataset', 'manifest.json'), 'utf8'));
     assert.deepEqual(manifest.files, [{ path: 'dataset/000001.dcm', name: '000001.dcm' }]);
     assert.deepEqual(await readFile(join(output, manifest.files[0].path)), bytes);
