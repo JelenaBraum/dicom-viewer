@@ -1,3 +1,4 @@
+import {surfaceColors} from './surface-colors.js';
 import { cameraFrame } from './camera3.js';
 
 // Marching Cubes. Trace the contours on each cube face once for all 256
@@ -238,7 +239,7 @@ export function project(model, volume, view, side) {
   const {width,height,scale,targetX,targetY}=cameraFrame(extent,view,side);
   const depth = new Float32Array(width*height).fill(Infinity);
   const rgba = new Uint8ClampedArray(width*height*4);
-  const v = new Float32Array(12);
+  const v = new Float32Array(12),rgb=new Float32Array(9),colors=surfaceColors(model,volume,view.colorMode);
   for (let k=0; k<model.count; k+=3) {
     const data = model.chunks[Math.floor(k/12288)];
     for (let j=0; j<3; j++) {
@@ -253,6 +254,7 @@ export function project(model, volume, view, side) {
       const fill = Math.max(0,0.8*horizontal-0.2*vertical+0.45*facing);
       const highlight = Math.max(0,-0.2*horizontal-0.25*vertical+0.945*facing);
       v[q+3] = 0.16+0.70*key+0.19*fill+0.13*highlight**20;
+      if(colors)for(let channel=0;channel<3;channel++)rgb[j*3+channel]=colors[(k+j)*3+channel]*v[q+3];
     }
     const ax=v[4]-v[0], ay=v[5]-v[1], bx=v[8]-v[0], by=v[9]-v[1];
     const det = ax*by-ay*bx;
@@ -267,7 +269,8 @@ export function project(model, volume, view, side) {
       if (d>=depth[i]) continue;
       depth[i]=d;
       const light=t*v[3]+u*v[7]+w*v[11];
-      rgba[i*4]=r*light; rgba[i*4+1]=g*light; rgba[i*4+2]=b*light; rgba[i*4+3]=255;
+      if(colors)for(let channel=0;channel<3;channel++)rgba[i*4+channel]=t*rgb[channel]+u*rgb[3+channel]+w*rgb[6+channel];
+      else {rgba[i*4]=r*light; rgba[i*4+1]=g*light; rgba[i*4+2]=b*light;} rgba[i*4+3]=255;
     }
   }
   function pick(px,py) {

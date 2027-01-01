@@ -50,7 +50,16 @@ try{
      const pixels=a.width*a.height;return{mean:error/(pixels*3),alpha:alphaError/pixels,bad:bad/pixels,max};
     }
     const cases=[
-     {name:'fine',settings:{}},{name:'tiled-output',settings:{zoom:3},side:640},{name:'nearest-preview',settings:{},side:128},
+     {name:'fine',settings:{}},
+     {name:'transfer-default',settings:{transfer:[0,0,0,0,0]}},
+     {name:'transfer-clear',settings:{transfer:[100,100,100,100,100]}},
+     {name:'transfer-band',settings:{transfer:[100,100,0,100,100],colorMode:'rainbow'}},
+     {name:'transfer-mask',settings:{transfer:[100,100,100,100,100],overlay:true,colorMode:'intensity'}},
+     {name:'transfer-signed',settings:{transfer:[0,100,50,0,100]},volume:{...original,data:Int16Array.from(data,v=>v*20-1600),gain:.05,bias:80}},
+     {name:'blue-yellow',settings:{colorMode:'intensity'}},{name:'rainbow',settings:{colorMode:'rainbow'}},
+     {name:'colored-mask',settings:{colorMode:'rainbow',overlay:true}},
+     {name:'colored-crop',settings:{colorMode:'intensity',crop:[20,80,10,90,15,85],zoom:2}},
+     {name:'colored-signed',settings:{colorMode:'rainbow'},volume:{...original,data:Int16Array.from(data,v=>v*20-1600),gain:.05,bias:80}},{name:'tiled-output',settings:{zoom:3},side:640},{name:'nearest-preview',settings:{},side:128},
      {name:'axis-front',settings:{yaw:0,pitch:0}},{name:'axis-side',settings:{yaw:Math.PI/2,pitch:0}},
      {name:'axis-head',settings:{pitch:Math.PI/2,yaw:0}},
      {name:'crop-pan',settings:{crop:[15,70,20,90,10,75],panX:.12,panY:-.1,zoom:2}},

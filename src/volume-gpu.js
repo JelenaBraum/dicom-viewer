@@ -1,4 +1,6 @@
-import {Data3DTexture, DataTexture, RedIntegerFormat, RedFormat, UnsignedByteType,
+import {opacityTable} from './transfer.js';
+import {colorScale} from './color-scale.js';
+import {Data3DTexture, DataTexture, RedIntegerFormat, RedFormat, RGBAFormat, UnsignedByteType,
   UnsignedShortType, ShortType, FloatType, NearestFilter, ShaderMaterial, GLSL3,
   Mesh, PlaneGeometry, NoBlending, Vector2, Vector3} from 'three';
 import {cameraFrame} from './camera3.js';
@@ -6,10 +8,12 @@ import {cameraFrame} from './camera3.js';
 // Native integer textures avoid an expanded float copy of the complete study.
 export const gpuVolumeBudget=192*1024*1024;
 export function createVolumePass(maxSize) {
-  let source=null, voxels, mask, alphaKey;
+  let source=null, voxels, mask, alphaKey, colorKey;
+  const colorMap=new DataTexture(new Uint8Array(1024),256,1,RGBAFormat,UnsignedByteType);
+  colorMap.minFilter=colorMap.magFilter=NearestFilter;colorMap.needsUpdate=true;
   const alpha=new DataTexture(new Float32Array(256),256,1,RedFormat,FloatType);
   alpha.minFilter=alpha.magFilter=NearestFilter;
-  const uniforms={voxels:{value:null},mask:{value:null},alphas:{value:alpha},grid:{value:new Vector3()},
+  const uniforms={colorMap:{value:colorMap},colored:{value:false},voxels:{value:null},mask:{value:null},alphas:{value:alpha},grid:{value:new Vector3()},
     spacing:{value:new Vector3()},right:{value:new Vector3()},down:{value:new Vector3()},direction:{value:new Vector3()},
     lower:{value:new Vector3()},upper:{value:new Vector3()},resolution:{value:new Vector2()},target:{value:new Vector2()},
     unit:{value:1},stepSize:{value:1},gain:{value:1},bias:{value:0},threshold:{value:0},fine:{value:true},overlay:{value:false},colour:{value:new Vector3()}};
@@ -22,7 +26,7 @@ export function createVolumePass(maxSize) {
       uniform highp usampler3D voxels;
       #endif
       uniform highp usampler3D mask;
-      uniform sampler2D alphas;
+      uniform sampler2D alphas,colorMap; uniform bool colored;
       uniform vec3 grid,spacing,right,down,direction,lower,upper,colour;
       uniform vec2 resolution,target;
       uniform float unit,stepSize,gain,bias,threshold;
@@ -50,7 +54,7 @@ export function createVolumePass(maxSize) {
         int count=min(2048,int(ceil((end-start)/stepSize)));
         start+=min(stepSize,end-start)*0.5;
         vec3 first=grid*0.5+(origin+start*direction)*spacing,delta=direction*stepSize*spacing;
-        float light=0.0,remain=1.0;bool hit=false;
+        float light=0.0,remain=1.0;vec3 colorSum=vec3(0.0);bool hit=false;
         for(int h=0;h<2048;h++){
           if(h>=count||start+float(h)*stepSize>=end||(remain<=0.008&&(!overlay||hit)))break;
           vec3 p=first+float(h)*delta;ivec3 ip=ivec3(floor(p));
@@ -62,11 +66,13 @@ export function createVolumePass(maxSize) {
           vec3 gradient=vec3(sampleAt(p-vec3(1,0,0))-sampleAt(p+vec3(1,0,0)),sampleAt(p-vec3(0,1,0))-sampleAt(p+vec3(0,1,0)),sampleAt(p-vec3(0,0,1))-sampleAt(p+vec3(0,0,1)))*spacing*gain;
           float diffuse=max(0.0,-dot(gradient,direction)/sqrt(1.0+dot(gradient,gradient)));
           float weight=remain*texelFetch(alphas,ivec2(int(floor(value+0.5)),0),0).r;
-          light+=weight*(0.32+0.85*diffuse)*(0.55+value/450.0);remain-=weight;
+          float shaded=weight*(0.32+0.85*diffuse)*(0.55+value/450.0);light+=shaded;
+          if(colored)colorSum+=shaded*255.0*texelFetch(colorMap,ivec2(int(floor(value+0.5)),0),0).rgb;
+          remain-=weight;
         }
         if(remain<1.0)light/=1.0-remain;
         // CPU rounds/clamps before applying the overlay; preserve that order.
-        vec3 rgb=roundEven(clamp(colour*light,0.0,255.0));float a=1.0-remain;
+        vec3 rgb=roundEven(clamp(colored?(remain<1.0?colorSum/(1.0-remain):vec3(0.0)):colour*light,0.0,255.0));float a=1.0-remain;
         if(hit){float merged=0.5+0.5*a;rgb=(vec3(127.5,32.5,74.0)+0.5*a*rgb)/merged;a=merged;}
         outColour=vec4(rgb/255.0,a);
       }`});
@@ -88,10 +94,12 @@ export function createVolumePass(maxSize) {
       material.defines=signed?{SIGNED_DATA:1}:{};material.needsUpdate=true;
       uniforms.voxels.value=voxels;uniforms.mask.value=mask;source=volume;
     }
+    const lut=colorScale(view.colorMode);uniforms.colored.value=!!lut;
+    if(lut&&colorKey!==view.colorMode){colorMap.image.data=lut;colorMap.needsUpdate=true;colorKey=view.colorMode;}
     const f=cameraFrame(extent,view,side),scale=size.map((v,i)=>v/extent[i]);
     const step=Math.max(Math.hypot(...extent)/2048,f.unit*0.65,0.75/Math.max(...scale));
-    const key=[view.threshold,view.opacity,step].join('/');
-    if(key!==alphaKey){for(let v=0;v<256;v++)alpha.image.data[v]=1-Math.exp(-Math.max(0,v-view.threshold)*view.opacity*step/9000);alpha.needsUpdate=true;alphaKey=key;}
+    const key=JSON.stringify([view.threshold,view.opacity,step,view.transfer]);
+    if(key!==alphaKey){alpha.image.data.set(opacityTable(view,step));alpha.needsUpdate=true;alphaKey=key;}
     const c=Math.cos(view.yaw),s=Math.sin(view.yaw),a=Math.cos(view.pitch),b=Math.sin(view.pitch);
     uniforms.grid.value.fromArray(size);uniforms.spacing.value.fromArray(scale);
     uniforms.right.value.set(c,s,0);uniforms.down.value.set(-s*b,c*b,a);uniforms.direction.value.set(-s*a,c*a,-b);
@@ -104,5 +112,5 @@ export function createVolumePass(maxSize) {
     f.rows=Math.max(1,Math.floor(32*1024*1024/(f.width*Math.min(2048,Math.ceil(Math.hypot(...extent)/step)))));
     object.visible=true;return f;
   }
-  return {object,prepare,clear,dispose(){clear();alpha.dispose();object.geometry.dispose();material.dispose();}};
+  return {object,prepare,clear,dispose(){clear();alpha.dispose();colorMap.dispose();object.geometry.dispose();material.dispose();}};
 }
