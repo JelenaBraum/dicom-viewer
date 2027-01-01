@@ -17,7 +17,7 @@ for (const dir of builds) {
   assert.ok(html.includes("connect-src 'none'"));
   assert.equal(html.includes('id="preview-label"'), !production && dir === builds[1]);
   for (const file of readdirSync(dir + '/assets')) {
-    if (file === 'THIRD_PARTY.txt') continue;
+    if (['THIRD_PARTY.txt','LICENSE.txt'].includes(file)) continue;
     assert.match(file, /^[\w.-]+\.(js|css)$/);
     assets.set('/assets/' + file, readFileSync(dir + '/assets/' + file));
   }
@@ -136,7 +136,7 @@ async function check(context) {
   await position(next,'2 / 2');
   assert.equal(await next.textContent('#play'),'Přehrát');
   await next.click('#news');
-  assert.match(await next.textContent('#updates'),/Stabilní verze 0.21.1/);
+  assert.match(await next.textContent('#updates'),/Stabilní verze 0.21.2/);
   await next.click('#close-news');
   await next.reload();
   await ready(next);

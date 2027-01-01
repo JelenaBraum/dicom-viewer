@@ -8,7 +8,7 @@ const normalized = text => text.replace(/\s+/g, ' ').trim();
 export async function checkLicences() {
   const pkg = JSON.parse(await read('package.json'));
   const lock = JSON.parse(await read('package-lock.json'));
-  const expected = { 'dicom-parser': '1.8.21', 'jpeg-js': '0.4.4' };
+  const expected = { 'dicom-parser': '1.8.21', 'jpeg-js': '0.4.4', three: '0.188.0' };
   if (JSON.stringify(Object.entries(pkg.dependencies).sort()) !== JSON.stringify(Object.entries(expected).sort())) {
     throw new Error('Review licences for changed runtime dependencies.');
   }
@@ -19,7 +19,7 @@ export async function checkLicences() {
     }
   }
   const notices = normalized(await read('THIRD_PARTY.txt'));
-  for (const path of ['node_modules/dicom-parser/LICENSE', 'node_modules/jpeg-js/LICENSE', 'node_modules/vite/LICENSE.md']) {
+  for (const path of ['node_modules/three/LICENSE', 'node_modules/dicom-parser/LICENSE', 'node_modules/jpeg-js/LICENSE', 'node_modules/vite/LICENSE.md']) {
     const license = (await read(path)).split('# Licenses of bundled dependencies')[0];
     if (!notices.includes(normalized(license))) throw new Error('Incomplete third-party licence text.');
   }
@@ -34,7 +34,7 @@ export async function checkLicences() {
   if (notices.includes('The Sigstore Authors')) throw new Error('Unrelated attribution in decoder licence.');
   const html = await read('index.html');
   for (const required of ['© Lenka Příplatová', './assets/LICENSE.txt', './assets/THIRD_PARTY.txt',
-    `https://github.com/JelenaBraum/dicom-viewer/tree/v${pkg.version}`]) {
+    `https://github.com/JelenaBraum/dicom-viewer/tree/${pkg.version.includes('-') ? 'develop' : 'v'+pkg.version}`]) {
     if (!html.includes(required)) throw new Error('Missing application licence or versioned source link.');
   }
 }
