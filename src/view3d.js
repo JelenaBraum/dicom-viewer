@@ -1,3 +1,4 @@
+import {colorModes,colorScale,drawColorLegend,withColorLegend} from './color-scale.js';
 import { boneLevel, faces, visibleFaces } from './guide3.js';
 import { geometry } from './geometry.js';
 import { decodeFrame } from './decoder.js';
@@ -25,7 +26,7 @@ function release() {
   get('download-stl').disabled = get('download-glb').disabled = true;
   get('download-3d-png').disabled = true;
   get('navigator3').hidden = true;
-  get('renderer3').textContent='';
+  get('renderer3').textContent='';get('color-legend3').hidden=true;
 }
 dialog.onclose = release;
 get('close-volume').onclick = () => dialog.close();
@@ -205,6 +206,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
     }
     function restore(state) {
       mode.value = state?.surface ? 'surface' : 'volume';
+      get('color-mode3').value=colorModes.includes(state?.colorMode)?state.colorMode:'none';
       smooth.value = state?.smooth ?? 1;
       upper.value = state?.upper ?? 255;
       clean.checked = state?.clean ?? true;
@@ -218,7 +220,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
     }
     function send(side, next) {
       const [threshold, opacity, zoom, ...crop] = values();
-      const view = { backend:get('backend3').value, overlay: overlay.checked, ct, yaw, pitch, panX, panY, aspect:aspect(), threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
+      const view = { colorMode:surface()?'none':get('color-mode3').value, backend:get('backend3').value, overlay: overlay.checked, ct, yaw, pitch, panX, panY, aspect:aspect(), threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
       if (view.fromMask) {
         view.seed=view.point=null;
         view.threshold=127;
@@ -245,7 +247,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       });
     }
     on(get('download-3d-png'),'click',async()=>{
-      try { await saveCanvasPng(canvas,exportName(items,'pohled-3d','png'));
+      try { await saveCanvasPng(withColorLegend(canvas,shown?.colorMode),exportName(items,'pohled-3d','png'));
         info.textContent='Aktuální 3D pohled stažen jako PNG.';
       } catch { info.textContent='Obrázek nelze uložit.'; }
     });
@@ -266,7 +268,8 @@ export async function openVolume(items, settings, profile, editor, startSurface 
         paintGuide();
       } else hint();
       get('surface-options').hidden = !surface() || comparing();
-      get('backend3').parentElement.hidden=false;
+      get('backend3').parentElement.hidden=false;get('color-mode3').parentElement.hidden=surface();
+      palette.disabled=!surface()&&!!colorScale(get('color-mode3').value);
       get('opacity').parentElement.hidden = surface();
       get('all3').disabled = seed == null;
       for (const field of [smooth,upper]) field.nextElementSibling.value = field.value;
@@ -349,6 +352,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
         get('all3').disabled = seed == null;
       }
       shown=sent;
+      const legend=get('color-legend3');legend.hidden=!colorScale(shown.colorMode);if(!legend.hidden)drawColorLegend(legend,shown.colorMode);
       gpuActive=data.backend==='gpu';
       get('renderer3').textContent=data.backend==='gpu'?'GPU · WebGL2':data.fallback?'CPU · GPU není dostupné nebo data překročila jeho limity':'CPU';
       stale=false;
@@ -476,7 +480,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
     });
     on(get('save3'), 'click', () => {
       try {
-        localStorage.setItem(slot(), JSON.stringify({ yaw, pitch, panX, panY, color: palette.value, values: values(), ...modelSettings() }));
+        localStorage.setItem(slot(), JSON.stringify({ colorMode:get('color-mode3').value, yaw, pitch, panX, panY, color: palette.value, values: values(), ...modelSettings() }));
         note.textContent = 'Pohled uložen v prohlížeči.';
       } catch { note.textContent = 'Uložení není dostupné.'; }
     });

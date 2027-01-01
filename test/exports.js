@@ -81,7 +81,7 @@ try {
         assert.ok((await popup.locator('body').innerText()).includes(expected));
         await popup.close();
       }
-      assert.ok((await page.getByRole('link',{name:'Zdrojové kódy této verze'}).getAttribute('href')).endsWith('/v0.21.2'));
+      assert.ok((await page.getByRole('link',{name:'Zdrojové kódy této verze'}).getAttribute('href')).endsWith('/develop'));
       await page.locator('#help').getByRole('button',{name:'Zavřít',exact:true}).click();
       await load(baseline || current);
       await page.setInputFiles('#files',phantom);
@@ -129,12 +129,26 @@ try {
       await page.selectOption('#backend3','cpu');
       await page.waitForFunction(()=>document.querySelector('#renderer3').textContent==='CPU'&&document.querySelector('#volume-info').textContent.startsWith('3D ·'));
       const cpuVolumePng=await download('#download-3d-png','pohled-3d.png');
-      const delta=await page.evaluate(async([a,b])=>{
+      const comparePng=(a,b)=>page.evaluate(async([a,b])=>{
         const decode=async bytes=>{const bitmap=await createImageBitmap(new Blob([new Uint8Array(bytes)],{type:'image/png'}));const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;const c=canvas.getContext('2d');c.drawImage(bitmap,0,0);bitmap.close();return {width:canvas.width,height:canvas.height,pixels:c.getImageData(0,0,canvas.width,canvas.height).data};};
         const x=await decode(a),y=await decode(b);if(x.width!==y.width||x.height!==y.height)return Infinity;
         let error=0;for(let i=0;i<x.pixels.length;i++)error+=Math.abs(x.pixels[i]-y.pixels[i]);return error/x.pixels.length;
-      },[Array.from(volumePng.bytes),Array.from(cpuVolumePng.bytes)]);
+      },[Array.from(a.bytes),Array.from(b.bytes)]);
+      const delta=await comparePng(volumePng,cpuVolumePng);
       assert.ok(delta<1,'GPU and CPU volume PNG must match');
+      for(const colorMode of ['intensity','rainbow']){
+        await page.selectOption('#backend3','auto');await page.selectOption('#color-mode3',colorMode);
+        await page.waitForFunction(()=>!document.querySelector('#color-legend3').hidden&&document.querySelector('#volume-info').textContent.startsWith('3D ·'));
+        assert.ok(await page.locator('#palette').isDisabled());
+        const colored=await download('#download-3d-png','pohled-3d.png');
+        assert.equal(colored.bytes.readUInt32BE(20),await page.locator('#projection').evaluate(c=>c.height+70));
+        await page.selectOption('#backend3','cpu');await page.waitForFunction(()=>document.querySelector('#renderer3').textContent==='CPU'&&document.querySelector('#volume-info').textContent.startsWith('3D ·'));
+        const reference=await download('#download-3d-png','pohled-3d.png');assert.ok(await comparePng(colored,reference)<1);
+      }
+      await page.click('#save3');await page.selectOption('#color-mode3','none');await page.waitForFunction(()=>document.querySelector('#color-legend3').hidden);
+      await page.click('#load3');await page.waitForFunction(()=>!document.querySelector('#color-legend3').hidden);
+      assert.equal(await page.inputValue('#color-mode3'),'rainbow');
+      await page.screenshot({path:`local/audit-021/${name}-colours.png`});
       await page.selectOption('#backend3','auto');await page.selectOption('#mode3','surface');
       await page.waitForFunction(()=>!document.querySelector('#download-stl').disabled);
       assert.match(await page.locator('#renderer3').innerText(),/^(GPU · WebGL2|CPU)/);
@@ -142,6 +156,8 @@ try {
       await page.waitForFunction(()=>document.querySelector('#renderer3').textContent==='CPU'&&!document.querySelector('#download-stl').disabled);
       await page.selectOption('#backend3','auto');
       await page.waitForFunction(()=>document.querySelector('#renderer3').textContent!=='CPU'&&!document.querySelector('#download-stl').disabled);
+      assert.ok(await page.locator('#color-legend3').isHidden());
+      assert.ok(await page.locator('#palette').isEnabled());
       const stl=await download('#download-stl','model-3d.stl');
       const glb=await download('#download-glb','model-3d.glb');
       assert.equal(stl.name,'Moje rameno-model-3d.stl'); assert.equal(glb.name,'Moje rameno-model-3d.glb');
