@@ -1,6 +1,6 @@
 # GPU volume rendering
 
-Status: accepted for isolated development preview 0.22.0-dev.2
+Status: accepted for production 0.21.2
 
 Extend the existing Three.js worker renderer with a full-screen volume pass in
 one shared WebGL2 context. The CPU volume renderer stays the independent reference

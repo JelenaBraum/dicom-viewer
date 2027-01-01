@@ -1,6 +1,6 @@
 # GPU surface rendering
 
-Status: accepted for isolated development preview
+Status: accepted for production 0.21.2
 
 Use the pinned MIT-licensed Three.js WebGL2 renderer for existing surface meshes.
 Load its module only when a surface is first requested. Keep rendering in the
