@@ -1,3 +1,4 @@
+import {validTransfer,drawTransfer} from './transfer.js';
 // Original palettes, generated locally. Lab uses a D65 reference white.
 const cache=new Map();
 export const colorModes=['none','intensity','rainbow'];
@@ -29,9 +30,13 @@ export function drawColorLegend(canvas,mode){
   for(let i=0;i<256;i++){c.fillStyle=`rgb(${colors[4*i]},${colors[4*i+1]},${colors[4*i+2]})`;c.fillRect(10+i*(w-20)/256,25,Math.ceil((w-20)/256),16);}
   c.fillStyle='#edf4f7';c.fillText('0',10,57);c.textAlign='center';c.fillText('128',w/2,57);c.textAlign='right';c.fillText('255',w-10,57);
 }
-export function withColorLegend(source,mode){
-  if(!colorScale(mode))return source;
-  const result=document.createElement('canvas');result.width=source.width;result.height=source.height+70;
+export function withColorLegend(source,mode,transfer){
+  const color=!!colorScale(mode),custom=validTransfer(transfer);
+  if(!color&&!custom)return source;
+  const result=document.createElement('canvas');result.width=source.width;result.height=source.height+(color?70:0)+(custom?100:0);
   const c=result.getContext('2d');c.drawImage(source,0,0);
-  const legend=document.createElement('canvas');legend.width=source.width;legend.height=70;drawColorLegend(legend,mode);c.drawImage(legend,0,source.height);return result;
+  const legend=document.createElement('canvas');legend.width=source.width;legend.height=70;
+  if(color){drawColorLegend(legend,mode);c.drawImage(legend,0,source.height);}
+  if(custom){legend.height=100;drawTransfer(legend,transfer);c.drawImage(legend,0,source.height+(color?70:0));}
+  return result;
 }

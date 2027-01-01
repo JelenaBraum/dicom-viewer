@@ -1,3 +1,4 @@
+import {opacityTable} from './transfer.js';
 import {colorScale} from './color-scale.js';
 import {Data3DTexture, DataTexture, RedIntegerFormat, RedFormat, RGBAFormat, UnsignedByteType,
   UnsignedShortType, ShortType, FloatType, NearestFilter, ShaderMaterial, GLSL3,
@@ -97,8 +98,8 @@ export function createVolumePass(maxSize) {
     if(lut&&colorKey!==view.colorMode){colorMap.image.data=lut;colorMap.needsUpdate=true;colorKey=view.colorMode;}
     const f=cameraFrame(extent,view,side),scale=size.map((v,i)=>v/extent[i]);
     const step=Math.max(Math.hypot(...extent)/2048,f.unit*0.65,0.75/Math.max(...scale));
-    const key=[view.threshold,view.opacity,step].join('/');
-    if(key!==alphaKey){for(let v=0;v<256;v++)alpha.image.data[v]=1-Math.exp(-Math.max(0,v-view.threshold)*view.opacity*step/9000);alpha.needsUpdate=true;alphaKey=key;}
+    const key=JSON.stringify([view.threshold,view.opacity,step,view.transfer]);
+    if(key!==alphaKey){alpha.image.data.set(opacityTable(view,step));alpha.needsUpdate=true;alphaKey=key;}
     const c=Math.cos(view.yaw),s=Math.sin(view.yaw),a=Math.cos(view.pitch),b=Math.sin(view.pitch);
     uniforms.grid.value.fromArray(size);uniforms.spacing.value.fromArray(scale);
     uniforms.right.value.set(c,s,0);uniforms.down.value.set(-s*b,c*b,a);uniforms.direction.value.set(-s*a,c*a,-b);

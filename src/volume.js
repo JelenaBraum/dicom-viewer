@@ -1,3 +1,4 @@
+import {opacityTable} from './transfer.js';
 import {colorScale} from './color-scale.js';
 import { pixelValue } from './dicom.js';
 import { cameraFrame } from './camera3.js';
@@ -73,8 +74,7 @@ export function renderer({ data, mask, size, extent, gain = 1, bias = 0 }, view,
   const rgba = new Uint8ClampedArray(width*height*4);
   const fine = side > 144;
   const sample = (x,y,z) => interpolate(data,nx,ny,nz,x-0.5,y-0.5,z-0.5);
-  const alpha = Float32Array.from({ length: 256 }, (_,v) =>
-    1 - Math.exp(-Math.max(0,v-threshold) * opacity * step / 9000));
+  const alpha = opacityTable(view,step);
   const origin = [0,0,0];
   function row(j) {
     for (let i=0; i<width; i++) {

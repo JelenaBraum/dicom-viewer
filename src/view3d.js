@@ -1,3 +1,4 @@
+import {validTransfer,drawTransfer} from './transfer.js';
 import {colorModes,colorScale,drawColorLegend,withColorLegend} from './color-scale.js';
 import { boneLevel, faces, visibleFaces } from './guide3.js';
 import { geometry } from './geometry.js';
@@ -204,7 +205,10 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       if (comparing()) return {surface:true, fromMask:true, smooth:mode.value==='smooth-mask'?2:0, upper:255, clean:false};
       return { surface: surface(), smooth: smooth.valueAsNumber, upper: upper.valueAsNumber, clean: clean.checked };
     }
+    const transfer=()=>get('transfer-enabled3').checked?[0,1,2,3,4].map(i=>get('transfer-'+i).valueAsNumber):null;
     function restore(state) {
+      get('transfer-enabled3').checked=validTransfer(state?.transfer);
+      for(let i=0;i<5;i++)get('transfer-'+i).value=validTransfer(state?.transfer)?state.transfer[i]:0;
       mode.value = state?.surface ? 'surface' : 'volume';
       get('color-mode3').value=colorModes.includes(state?.colorMode)?state.colorMode:'none';
       smooth.value = state?.smooth ?? 1;
@@ -220,7 +224,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
     }
     function send(side, next) {
       const [threshold, opacity, zoom, ...crop] = values();
-      const view = { colorMode:surface()?'none':get('color-mode3').value, backend:get('backend3').value, overlay: overlay.checked, ct, yaw, pitch, panX, panY, aspect:aspect(), threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
+      const view = { transfer:surface()?null:transfer(), colorMode:get('color-mode3').value, backend:get('backend3').value, overlay: overlay.checked, ct, yaw, pitch, panX, panY, aspect:aspect(), threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
       if (view.fromMask) {
         view.seed=view.point=null;
         view.threshold=127;
@@ -247,7 +251,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       });
     }
     on(get('download-3d-png'),'click',async()=>{
-      try { await saveCanvasPng(withColorLegend(canvas,shown?.colorMode),exportName(items,'pohled-3d','png'));
+      try { await saveCanvasPng(withColorLegend(canvas,shown?.colorMode,shown?.transfer),exportName(items,'pohled-3d','png'));
         info.textContent='Aktuální 3D pohled stažen jako PNG.';
       } catch { info.textContent='Obrázek nelze uložit.'; }
     });
@@ -268,8 +272,11 @@ export async function openVolume(items, settings, profile, editor, startSurface 
         paintGuide();
       } else hint();
       get('surface-options').hidden = !surface() || comparing();
-      get('backend3').parentElement.hidden=false;get('color-mode3').parentElement.hidden=surface();
-      palette.disabled=!surface()&&!!colorScale(get('color-mode3').value);
+      get('backend3').parentElement.hidden=false;get('color-mode3').parentElement.hidden=false;
+      get('transfer3').hidden=surface();get('transfer-fields3').hidden=!get('transfer-enabled3').checked;
+      for(let i=0;i<5;i++)get('transfer-'+i).nextElementSibling.value=get('transfer-'+i).value+' %';
+      if(transfer())drawTransfer(get('transfer-graph3'),transfer());
+      palette.disabled=!!colorScale(get('color-mode3').value);
       get('opacity').parentElement.hidden = surface();
       get('all3').disabled = seed == null;
       for (const field of [smooth,upper]) field.nextElementSibling.value = field.value;
@@ -381,7 +388,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
             data.triangles.toLocaleString('cs-CZ') + ' trojúhelníků · Otáčet / Posouvat mění práci tažením. V režimu Otáčet kliknutím vybíráte.';
           return;
         }
-        info.textContent = data.empty ? 'V tomto záběru není objem vidět. Posuňte záběr v náhledu nebo zvolte Přizpůsobit pohled; případně snižte práh.' :
+        info.textContent = data.empty ? 'V tomto záběru není objem vidět. Posuňte záběr v náhledu nebo zvolte Přizpůsobit pohled; případně snižte práh nebo vypněte Vlastní průhlednost.' :
           '3D · ' + data.width+' × '+data.height + ' px · Tažením otáčíte; Posouvat nebo Shift + tažení posouvá pohled.';
       } else if (!dragging) {
         info.textContent = 'Zpřesňuji náhled…';
@@ -480,7 +487,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
     });
     on(get('save3'), 'click', () => {
       try {
-        localStorage.setItem(slot(), JSON.stringify({ colorMode:get('color-mode3').value, yaw, pitch, panX, panY, color: palette.value, values: values(), ...modelSettings() }));
+        localStorage.setItem(slot(), JSON.stringify({ transfer:transfer(), colorMode:get('color-mode3').value, yaw, pitch, panX, panY, color: palette.value, values: values(), ...modelSettings() }));
         note.textContent = 'Pohled uložen v prohlížeči.';
       } catch { note.textContent = 'Uložení není dostupné.'; }
     });

@@ -6,6 +6,9 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Colour surface vertices from the original display intensity and include the legend in PNG.
+- Adjust volume transparency at five intensity points; save the curve with the view and include its graph in PNG.
+
 - Offer intensity-based blue/yellow and rainbow volume colours, with a matching legend in the viewer and PNG exports.
 
 ## [0.21.2] - 2027-01-01

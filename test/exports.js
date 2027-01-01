@@ -145,9 +145,15 @@ try {
         await page.selectOption('#backend3','cpu');await page.waitForFunction(()=>document.querySelector('#renderer3').textContent==='CPU'&&document.querySelector('#volume-info').textContent.startsWith('3D ·'));
         const reference=await download('#download-3d-png','pohled-3d.png');assert.ok(await comparePng(colored,reference)<1);
       }
-      await page.click('#save3');await page.selectOption('#color-mode3','none');await page.waitForFunction(()=>document.querySelector('#color-legend3').hidden);
+      await page.check('#transfer-enabled3');
+      await page.locator('#transfer-2').evaluate(el=>{el.value='75';});await page.locator('#transfer-2').dispatchEvent('input');
+      await page.waitForFunction(()=>document.querySelector('#volume-info').textContent.startsWith('3D ·'));
+      const curvePng=await download('#download-3d-png','pohled-3d.png');
+      assert.equal(curvePng.bytes.readUInt32BE(20),await page.locator('#projection').evaluate(c=>c.height+170));
+      await page.click('#save3');await page.uncheck('#transfer-enabled3');await page.selectOption('#color-mode3','none');await page.waitForFunction(()=>document.querySelector('#color-legend3').hidden);
       await page.click('#load3');await page.waitForFunction(()=>!document.querySelector('#color-legend3').hidden);
       assert.equal(await page.inputValue('#color-mode3'),'rainbow');
+      assert.ok(await page.locator('#transfer-enabled3').isChecked());assert.equal(await page.inputValue('#transfer-2'),'75');
       await page.screenshot({path:`local/audit-021/${name}-colours.png`});
       await page.selectOption('#backend3','auto');await page.selectOption('#mode3','surface');
       await page.waitForFunction(()=>!document.querySelector('#download-stl').disabled);
@@ -156,8 +162,9 @@ try {
       await page.waitForFunction(()=>document.querySelector('#renderer3').textContent==='CPU'&&!document.querySelector('#download-stl').disabled);
       await page.selectOption('#backend3','auto');
       await page.waitForFunction(()=>document.querySelector('#renderer3').textContent!=='CPU'&&!document.querySelector('#download-stl').disabled);
-      assert.ok(await page.locator('#color-legend3').isHidden());
-      assert.ok(await page.locator('#palette').isEnabled());
+      assert.ok(await page.locator('#color-legend3').isVisible());
+      assert.ok(await page.locator('#palette').isDisabled());
+      assert.ok(await page.locator('#transfer3').isHidden());
       const stl=await download('#download-stl','model-3d.stl');
       const glb=await download('#download-glb','model-3d.glb');
       assert.equal(stl.name,'Moje rameno-model-3d.stl'); assert.equal(glb.name,'Moje rameno-model-3d.glb');

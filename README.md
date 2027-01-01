@@ -6,7 +6,9 @@ Verze 0.21.2 přidává vykreslování povrchových modelů i objemu přes Three
 
 GPU geometrie má limit 64 MiB, objemové textury včetně masky 192 MiB (nejde o limit celkové paměti aplikace). Původní 8/16bitové vzorky se nahrávají bez rozšíření na float kopii. Kamera využívá již nahranou síť nebo objem; změna masky či parametrů model znovu sestaví. Při problémech zkuste volbu CPU. Audit skutečného sestaveného workeru se syntetickými daty lze spustit příkazem `node test/gpu.js chrome edge firefox webkit mobile` a `node test/volume-gpu.js chrome edge firefox webkit mobile` s dostupným Playwrightem. WebKit a mobilní emulace nenahrazují skutečné Safari a Samsung Internet.
 
-Vývojová **0.22.0-dev.3** v [odděleném testovacím vieweru](https://jelenalab.github.io/dicom-viewer/) přidává v režimu **Objem** volbu **Barvení objemu**: modrožlutou intenzitní škálu a duhu. Legenda 0–255 označuje zobrazovací intenzitu, nikoli HU nebo druh tkáně. Osvětlení a skládání vzorků mění výsledný odstín. Duha může naznačovat falešné hranice. Barevný pohled včetně legendy lze stáhnout jako PNG a nastavení uložit. Povrchové modely mají nadále dosavadní barvy; automatické rozpoznávání tkání zatím není součástí. Obě škály fungují na GPU i CPU bez nové závislosti.
+Vývojová **0.22.0-dev.4** v [odděleném testovacím vieweru](https://jelenalab.github.io/dicom-viewer/) nabízí **Barvení intenzity** u objemu i povrchu: modrožlutou škálu a duhu. Legenda 0–255 označuje zobrazovací intenzitu, nikoli HU nebo druh tkáně. Povrch vzorkuje původní data ve vrcholech sítě; izoplocha proto může být téměř jednobarevná. Osvětlení a interpolace odstín mění. Duha může naznačovat falešné hranice.
+
+U objemu zapněte **Vlastní průhlednost** a nastavte pět bodů. 0 % ponechá původní krytí, 100 % příslušnou intenzitu skryje; mezi body se hodnota plynule mění. Nadále platí práh a celková neprůhlednost. Masky mají vlastní krytí. Nastavení se ukládá s pohledem, PNG zahrnuje legendu i graf. STL/GLB nadále obsahují geometrii bez těchto barev. CPU i GPU používají stejná pravidla bez nové závislosti.
 
 ## [Otevřít prohlížeč DICOM](https://jelenabraum.github.io/dicom-viewer/)
 

@@ -51,6 +51,11 @@ try{
     }
     const cases=[
      {name:'fine',settings:{}},
+     {name:'transfer-default',settings:{transfer:[0,0,0,0,0]}},
+     {name:'transfer-clear',settings:{transfer:[100,100,100,100,100]}},
+     {name:'transfer-band',settings:{transfer:[100,100,0,100,100],colorMode:'rainbow'}},
+     {name:'transfer-mask',settings:{transfer:[100,100,100,100,100],overlay:true,colorMode:'intensity'}},
+     {name:'transfer-signed',settings:{transfer:[0,100,50,0,100]},volume:{...original,data:Int16Array.from(data,v=>v*20-1600),gain:.05,bias:80}},
      {name:'blue-yellow',settings:{colorMode:'intensity'}},{name:'rainbow',settings:{colorMode:'rainbow'}},
      {name:'colored-mask',settings:{colorMode:'rainbow',overlay:true}},
      {name:'colored-crop',settings:{colorMode:'intensity',crop:[20,80,10,90,15,85],zoom:2}},
