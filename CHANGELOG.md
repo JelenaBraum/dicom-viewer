@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.3] - 2027-01-01
+
+### Added
+
+- Colour volumes and surfaces by display intensity, with blue/yellow and rainbow palettes and a legend in PNG exports.
+- Adjust volume transparency at five intensity points; save the curve with the view and include its graph in PNG.
+
 ## [0.21.2] - 2027-01-01
 
 ### Added

@@ -1,3 +1,5 @@
+import {opacityTable} from './transfer.js';
+import {colorScale} from './color-scale.js';
 import { pixelValue } from './dicom.js';
 import { cameraFrame } from './camera3.js';
 
@@ -68,12 +70,11 @@ export function renderer({ data, mask, size, extent, gain = 1, bias = 0 }, view,
   const min = extent.map((v,i) => v * (crop[2*i]/100 - 0.5));
   const max = extent.map((v,i) => v * (crop[2*i+1]/100 - 0.5));
   const [dx,dy,dz] = direction.map((v,i) => v*step*scale[i]);
-  const [r,g,blue] = colors[color];
+  const [r,g,blue] = colors[color],lut=colorScale(view.colorMode);
   const rgba = new Uint8ClampedArray(width*height*4);
   const fine = side > 144;
   const sample = (x,y,z) => interpolate(data,nx,ny,nz,x-0.5,y-0.5,z-0.5);
-  const alpha = Float32Array.from({ length: 256 }, (_,v) =>
-    1 - Math.exp(-Math.max(0,v-threshold) * opacity * step / 9000));
+  const alpha = opacityTable(view,step);
   const origin = [0,0,0];
   function row(j) {
     for (let i=0; i<width; i++) {
@@ -96,7 +97,7 @@ export function renderer({ data, mask, size, extent, gain = 1, bias = 0 }, view,
       let x = nx/2+(origin[0]+start*direction[0])*scale[0];
       let y = ny/2+(origin[1]+start*direction[1])*scale[1];
       let z = nz/2+(origin[2]+start*direction[2])*scale[2];
-      let light = 0, remain = 1, hit = false;
+      let light = 0, remain = 1, hit = false, redSum=0,greenSum=0,blueSum=0;
       const overlay = view.overlay && mask;
       for (let h=0; h<count && (remain>0.008 || (overlay && !hit)) && start+h*step<end; h++, x+=dx,y+=dy,z+=dz) {
         const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
@@ -112,14 +113,16 @@ export function renderer({ data, mask, size, extent, gain = 1, bias = 0 }, view,
         const diffuse = Math.max(0,-(gx*direction[0]+gy*direction[1]+gz*direction[2]) /
           Math.sqrt(1+gx*gx+gy*gy+gz*gz));
         const weight = remain*alpha[Math.round(value)];
-        light += weight * (0.32+0.85*diffuse) * (0.55+value/450);
+        const shaded=weight * (0.32+0.85*diffuse) * (0.55+value/450);
+        light+=shaded;
+        if(lut){const at=4*Math.round(value);redSum+=shaded*lut[at];greenSum+=shaded*lut[at+1];blueSum+=shaded*lut[at+2];}
         remain -= weight;
       }
       const p = 4*(j*width+i);
       if (remain < 1) light /= 1-remain;
-      rgba[p] = r*light;
-      rgba[p+1] = g*light;
-      rgba[p+2] = blue*light;
+      rgba[p] = lut?(remain<1?redSum/(1-remain):0):r*light;
+      rgba[p+1] = lut?(remain<1?greenSum/(1-remain):0):g*light;
+      rgba[p+2] = lut?(remain<1?blueSum/(1-remain):0):blue*light;
       rgba[p+3] = 255*(1-remain);
       // Project through occluding anatomy too, so additions below the threshold remain visible.
       if (hit) {

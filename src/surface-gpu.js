@@ -1,5 +1,6 @@
+import {surfaceColors} from './surface-colors.js';
 import { WebGLRenderer, WebGLRenderTarget, Scene, Camera, Mesh, BufferGeometry, InterleavedBuffer,
-  InterleavedBufferAttribute, ShaderMaterial, DoubleSide, NoBlending, Vector2, Vector4, Vector3 } from 'three';
+  InterleavedBufferAttribute, BufferAttribute, ShaderMaterial, DoubleSide, NoBlending, Vector2, Vector4, Vector3 } from 'three';
 import { createVolumePass } from './volume-gpu.js';
 import { cameraFrame } from './camera3.js';
 
@@ -11,16 +12,16 @@ export function createSurfaceGpu() {
   const renderer = new WebGLRenderer({canvas,alpha:true,antialias:false,preserveDrawingBuffer:false});
   const gl=renderer.getContext();
   const frameTarget=new WebGLRenderTarget(1,1),overviewTarget=new WebGLRenderTarget(128,128);
-  let lost=false, failed=false, model=null;
+  let lost=false, failed=false, model=null, colorData=null;
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;});
   renderer.debug.onShaderError=()=>{failed=true;};
   renderer.setPixelRatio(1);
   renderer.setClearColor(0,0);
   const uniforms={angles:{value:new Vector2()},frame:{value:new Vector4()},
-    target:{value:new Vector2()},diagonal:{value:1},colour:{value:new Vector3()}};
+    target:{value:new Vector2()},diagonal:{value:1},colored:{value:false},colour:{value:new Vector3()}};
   const material=new ShaderMaterial({uniforms,side:DoubleSide,blending:NoBlending,
     vertexShader:`uniform vec2 angles; uniform vec4 frame; uniform vec2 target;
-      uniform float diagonal; varying float light;
+      uniform float diagonal; attribute vec3 tint; varying float light; varying vec3 shadedTint;
       void main(){
         float c=cos(angles.x),s=sin(angles.x),a=cos(angles.y),h=sin(angles.y);
         float m=-s*position.x+c*position.y;
@@ -32,21 +33,22 @@ export function createSurfaceGpu() {
         float key=max(0.0,-0.38*horizontal-0.48*vertical+0.79*facing);
         float fill=max(0.0,0.8*horizontal-0.2*vertical+0.45*facing);
         float highlight=max(0.0,-0.2*horizontal-0.25*vertical+0.945*facing);
-        light=0.16+0.70*key+0.19*fill+0.13*pow(highlight,20.0);
+        light=0.16+0.70*key+0.19*fill+0.13*pow(highlight,20.0);shadedTint=tint*light;
       }`,
-    fragmentShader:`uniform vec3 colour; varying float light;
-      void main(){gl_FragColor=vec4(colour*light,1.0);}`});
+    fragmentShader:`uniform vec3 colour; uniform bool colored; varying float light; varying vec3 shadedTint;
+      void main(){gl_FragColor=vec4(colored?shadedTint:colour*light,1.0);}`});
   const scene=new Scene(),camera=new Camera(),object=new Mesh(new BufferGeometry(),material);
   object.frustumCulled=false;
   scene.add(object);
   const volumePass=createVolumePass(gl.getParameter(gl.MAX_3D_TEXTURE_SIZE));scene.add(volumePass.object);
   function clear() {
     if(!object.geometry.getAttribute('position'))return;
-    object.geometry.dispose();object.geometry=new BufferGeometry();model=null;
+    object.geometry.dispose();object.geometry=new BufferGeometry();model=null;colorData=null;
   }
   function render(next,volume,view,side) {
     if (lost || failed || gl.isContextLost()) throw new Error('GPU unavailable');
-    if (next.count*24>gpuGeometryBudget) return null;
+    const colored=['intensity','rainbow'].includes(view.colorMode);
+    if (next.count*(colored?27:24)>gpuGeometryBudget) return null;
     if (model!==next) {
       clear();
       const data=new Float32Array(next.count*6);
@@ -60,6 +62,14 @@ export function createSurfaceGpu() {
       object.geometry.setAttribute('normal',new InterleavedBufferAttribute(buffer,3,3));
       model=next;
     }
+    const colors=surfaceColors(next,volume,view.colorMode);
+    if(colors&&colors!==colorData){
+      const attribute=object.geometry.getAttribute('tint');
+      if(attribute){attribute.array.set(colors);attribute.needsUpdate=true;}
+      else object.geometry.setAttribute('tint',new BufferAttribute(colors.slice(),3,true));
+      colorData=colors;
+    }
+    uniforms.colored.value=!!colors;
     volumePass.clear();object.visible=true;
     const f=cameraFrame(volume.extent,view,side),{width,height}=f;
     uniforms.angles.value.set(view.yaw,view.pitch);
