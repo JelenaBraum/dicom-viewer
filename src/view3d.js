@@ -25,6 +25,7 @@ function release() {
   get('download-stl').disabled = get('download-glb').disabled = true;
   get('download-3d-png').disabled = true;
   get('navigator3').hidden = true;
+  get('renderer3').textContent='';
 }
 dialog.onclose = release;
 get('close-volume').onclick = () => dialog.close();
@@ -70,12 +71,17 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       ready = false, complete = false, dragging = false;
     const stage=get('stage3'), nav=get('nav-map3');
     const aspect=()=>{ const r=stage.getBoundingClientRect(); return r.width/Math.max(1,r.height); };
-    signal.onabort = () => { clearTimeout(timer); clearTimeout(resizeTimer); observer?.disconnect(); worker.terminate(); };
+    signal.onabort = () => {
+      clearTimeout(timer);clearTimeout(resizeTimer);observer?.disconnect();
+      worker.postMessage({dispose:true});
+      // A busy CPU mesher cannot receive dispose until it finishes.
+      setTimeout(()=>worker.terminate(),250);
+    };
     worker.onerror = failed;
     const values = () => sliders.map(key => get(key).valueAsNumber);
     const palette = get('palette');
     const mode = get('mode3'), smooth = get('smooth3'), upper = get('upper3'), clean = get('clean3');
-    let seed = null, point = null, guide, sent, shown, stale = false;
+    let seed = null, point = null, guide, sent, shown, stale = false, gpuActive = false;
     const cube=get('cube3'), orient=get('orient3'), direction=get('direction3');
     const threshold=get('threshold');
     direction.replaceChildren(new Option('Natočit…',''));
@@ -212,7 +218,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
     }
     function send(side, next) {
       const [threshold, opacity, zoom, ...crop] = values();
-      const view = { overlay: overlay.checked, ct, yaw, pitch, panX, panY, aspect:aspect(), threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
+      const view = { backend:get('backend3').value, overlay: overlay.checked, ct, yaw, pitch, panX, panY, aspect:aspect(), threshold, opacity, zoom: zoom/100, crop, color: palette.value, ...modelSettings(), point, seed };
       if (view.fromMask) {
         view.seed=view.point=null;
         view.threshold=127;
@@ -260,6 +266,7 @@ export async function openVolume(items, settings, profile, editor, startSurface 
         paintGuide();
       } else hint();
       get('surface-options').hidden = !surface() || comparing();
+      get('backend3').parentElement.hidden=false;
       get('opacity').parentElement.hidden = surface();
       get('all3').disabled = seed == null;
       for (const field of [smooth,upper]) field.nextElementSibling.value = field.value;
@@ -271,8 +278,8 @@ export async function openVolume(items, settings, profile, editor, startSurface 
       }
       previewBusy = true;
       pending = false;
-      if (surface()) info.textContent = 'Sestavuji povrch…';
-      send(surface() ? 256 : 144, next);
+      if (surface()) info.textContent = 'Vykresluji povrch…';
+      send(gpuActive ? (surface()?resolution:Math.min(resolution,256)) : surface()?256:144, next);
     }
     worker.onmessage = ({ data }) => {
       if (signal.aborted || data.id !== id) return;
@@ -342,6 +349,8 @@ export async function openVolume(items, settings, profile, editor, startSurface 
         get('all3').disabled = seed == null;
       }
       shown=sent;
+      gpuActive=data.backend==='gpu';
+      get('renderer3').textContent=data.backend==='gpu'?'GPU · WebGL2':data.fallback?'CPU · GPU není dostupné nebo data překročila jeho limity':'CPU';
       stale=false;
       drawCube();
       canvas.width = data.width;

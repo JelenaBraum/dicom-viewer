@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.2] - 2027-01-01
+
+### Added
+
+- Accelerate 3D surfaces and volumes with local GPU rendering, automatic CPU fallback and a manual renderer choice.
+
+### Changed
+
+- Reuse GPU geometry, volume textures and render buffers, reduce image copying and bound rendering work while preserving masks and exports.
+
 ## [0.21.1] - 2026-12-30
 
 ### Fixed

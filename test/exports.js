@@ -44,9 +44,9 @@ try {
     const [engine,options]=engines[name];
     const context=await engine.launchPersistentContext('',{...options,headless:true,acceptDownloads:true});
     try {
-      const issues=[];
+      const issues=[],requests=[];
       await context.route('**/*',route=>{
-        const request=route.request();
+        const request=route.request();requests.push(request.url());
         if (request.method()==='GET' && (request.url().startsWith(origin+'/') ||
             request.url().startsWith('blob:'+origin+'/'))) return route.continue();
         issues.push('unexpected network request');
@@ -81,7 +81,7 @@ try {
         assert.ok((await popup.locator('body').innerText()).includes(expected));
         await popup.close();
       }
-      assert.ok((await page.getByRole('link',{name:'Zdrojové kódy této verze'}).getAttribute('href')).endsWith('/v0.21.1'));
+      assert.ok((await page.getByRole('link',{name:'Zdrojové kódy této verze'}).getAttribute('href')).endsWith('/v0.21.2'));
       await page.locator('#help').getByRole('button',{name:'Zavřít',exact:true}).click();
       await load(baseline || current);
       await page.setInputFiles('#files',phantom);
@@ -122,7 +122,26 @@ try {
       assert.equal(mpr.name,'Moje rameno-tri-rezy.png');
       assert.equal(mpr.bytes.readUInt32BE(16),1616); assert.equal(mpr.bytes.readUInt32BE(20),590);
       await page.click('#close-planes');
-      await page.click('#show3'); await page.selectOption('#mode3','surface');
+      assert.ok(!requests.some(url=>url.includes('/surface-gpu-')),'GPU module must remain lazy in 2D/MPR');
+      await page.click('#show3');
+      await page.waitForFunction(()=>document.querySelector('#volume-info').textContent.startsWith('3D ·'));
+      const volumePng=await download('#download-3d-png','pohled-3d.png');
+      await page.selectOption('#backend3','cpu');
+      await page.waitForFunction(()=>document.querySelector('#renderer3').textContent==='CPU'&&document.querySelector('#volume-info').textContent.startsWith('3D ·'));
+      const cpuVolumePng=await download('#download-3d-png','pohled-3d.png');
+      const delta=await page.evaluate(async([a,b])=>{
+        const decode=async bytes=>{const bitmap=await createImageBitmap(new Blob([new Uint8Array(bytes)],{type:'image/png'}));const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;const c=canvas.getContext('2d');c.drawImage(bitmap,0,0);bitmap.close();return {width:canvas.width,height:canvas.height,pixels:c.getImageData(0,0,canvas.width,canvas.height).data};};
+        const x=await decode(a),y=await decode(b);if(x.width!==y.width||x.height!==y.height)return Infinity;
+        let error=0;for(let i=0;i<x.pixels.length;i++)error+=Math.abs(x.pixels[i]-y.pixels[i]);return error/x.pixels.length;
+      },[Array.from(volumePng.bytes),Array.from(cpuVolumePng.bytes)]);
+      assert.ok(delta<1,'GPU and CPU volume PNG must match');
+      await page.selectOption('#backend3','auto');await page.selectOption('#mode3','surface');
+      await page.waitForFunction(()=>!document.querySelector('#download-stl').disabled);
+      assert.match(await page.locator('#renderer3').innerText(),/^(GPU · WebGL2|CPU)/);
+      await page.selectOption('#backend3','cpu');
+      await page.waitForFunction(()=>document.querySelector('#renderer3').textContent==='CPU'&&!document.querySelector('#download-stl').disabled);
+      await page.selectOption('#backend3','auto');
+      await page.waitForFunction(()=>document.querySelector('#renderer3').textContent!=='CPU'&&!document.querySelector('#download-stl').disabled);
       const stl=await download('#download-stl','model-3d.stl');
       const glb=await download('#download-glb','model-3d.glb');
       assert.equal(stl.name,'Moje rameno-model-3d.stl'); assert.equal(glb.name,'Moje rameno-model-3d.glb');

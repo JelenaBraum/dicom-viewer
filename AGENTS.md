@@ -12,6 +12,14 @@ Browser imports stay on the device in IndexedDB. Do not introduce analytics, rem
 
 For roadmap work, read the local `ROADMAP.md` at the project root first. It is intentionally ignored by Git. Update its progress after each milestone, distinguish preview from production and record the next step. If missing in another checkout, ask for the local plan. Never publish it or local samples.
 
+## Licences and project funding
+
+The project is funded by voluntary contributions. Prefer free and open-source components that permit this use without royalties, subscriptions, paid APIs or mandatory commercial services. Do not introduce a payment obligation or a proprietary dependency without the owner's explicit agreement. Free-of-charge access alone is not an open-source licence.
+
+Do not assume donation-funded use qualifies for a non-commercial licence. Avoid licences that prohibit redistribution, modification or this funding model.
+
+Before adding or updating code, libraries, codecs, fonts, icons, models, data or other third-party material, review the exact version's licence, compatibility with EUPL-1.2, attribution, source-distribution and notice requirements. Record provenance and required notices, including transitive or generated code actually shipped. Keep complete notices in public and private builds, update the licence checks, and verify the delivered artifacts and links. Review test data separately; permission to download is not permission to redistribute. Never replace a licence review with an assumption that an npm package or GitHub repository is unrestricted.
+
 ## Development
 
 Run `npm install`, `npm run dev`, `npm run build` and `npm test` as appropriate. The app uses Vite, vanilla JavaScript and dicom-parser. Verify supported DICOM encodings and preserve clear errors for unsupported input.
