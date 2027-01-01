@@ -1,6 +1,6 @@
 # Intensity colours for volume views
 
-Status: accepted for isolated development preview 0.22.0-dev.3
+Status: accepted for production 0.21.3
 
 Offer optional volume-only intensity colour maps, independent of lighting.
 Keep the existing single-colour view as the default. Generate our own sequential

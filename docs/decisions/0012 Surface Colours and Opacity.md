@@ -1,6 +1,6 @@
 # Surface intensity colours and volume transparency
 
-Status: accepted for isolated development preview 0.22.0-dev.4
+Status: accepted for production 0.21.3
 
 Extend the original palettes from decision 0011 to surface and mask meshes.
 Sample display intensity from the original volume at mesh vertices using its

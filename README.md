@@ -1,12 +1,12 @@
 # DICOM Viewer
 
-Stabilní vydání **0.21.2** (1. 1. 2027).
+Stabilní vydání **0.21.3** (1. 1. 2027).
 
 Verze 0.21.2 přidává vykreslování povrchových modelů i objemu přes Three.js / WebGL2. V okně 3D zvolte **Objem** nebo **Povrch** a **Vykreslování → Automaticky (GPU)**; pod touto volbou se zobrazí skutečně použitý renderer. Lze přepnout na **CPU**. Při nepodporované grafice, výpadku kontextu nebo překročení limitů GPU aplikace použije CPU. Tvorba modelu zůstává na CPU. PNG, STL a GLB používají dosavadní export. Three.js se načítá až při otevření 3D, ze stejného webu; zpracování zůstává na zařízení.
 
 GPU geometrie má limit 64 MiB, objemové textury včetně masky 192 MiB (nejde o limit celkové paměti aplikace). Původní 8/16bitové vzorky se nahrávají bez rozšíření na float kopii. Kamera využívá již nahranou síť nebo objem; změna masky či parametrů model znovu sestaví. Při problémech zkuste volbu CPU. Audit skutečného sestaveného workeru se syntetickými daty lze spustit příkazem `node test/gpu.js chrome edge firefox webkit mobile` a `node test/volume-gpu.js chrome edge firefox webkit mobile` s dostupným Playwrightem. WebKit a mobilní emulace nenahrazují skutečné Safari a Samsung Internet.
 
-Vývojová **0.22.0-dev.4** v [odděleném testovacím vieweru](https://jelenalab.github.io/dicom-viewer/) nabízí **Barvení intenzity** u objemu i povrchu: modrožlutou škálu a duhu. Legenda 0–255 označuje zobrazovací intenzitu, nikoli HU nebo druh tkáně. Povrch vzorkuje původní data ve vrcholech sítě; izoplocha proto může být téměř jednobarevná. Osvětlení a interpolace odstín mění. Duha může naznačovat falešné hranice.
+Verze **0.21.3** nabízí **Barvení intenzity** u objemu i povrchu: modrožlutou škálu a duhu. Legenda 0–255 označuje zobrazovací intenzitu, nikoli HU nebo druh tkáně. Povrch vzorkuje původní data ve vrcholech sítě; izoplocha proto může být téměř jednobarevná. Osvětlení a interpolace odstín mění. Duha může naznačovat falešné hranice.
 
 U objemu zapněte **Vlastní průhlednost** a nastavte pět bodů. 0 % ponechá původní krytí, 100 % příslušnou intenzitu skryje; mezi body se hodnota plynule mění. Nadále platí práh a celková neprůhlednost. Masky mají vlastní krytí. Nastavení se ukládá s pohledem, PNG zahrnuje legendu i graf. STL/GLB nadále obsahují geometrii bez těchto barev. CPU i GPU používají stejná pravidla bez nové závislosti.
 
