@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Distinguish released versions, previews of released versions and unreleased development in the viewer header.
+- Count image frames separately from files, reports and technical objects in self-hosted catalogs.
+
 ## [0.21.3] - 2027-01-01
 
 ### Added

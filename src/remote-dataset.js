@@ -1,4 +1,14 @@
 // A self-hosted package may index files without loading their pixels at startup.
+export function datasetCounts(records) {
+  return records.reduce((counts, {image}) => {
+    counts.files++;
+    if (image.report) counts.reports++;
+    else if (image.kind === 'sbi' || image.directory) counts.technical++;
+    else counts.frames += image.frames;
+    return counts;
+  }, {files:0, frames:0, reports:0, technical:0});
+}
+
 export function datasetUrl(root, name) {
   if (!/^(?:manifest-v2\.json|(?:old\/f[0-9]{6}|[0-9]{6})\.dcm)$/.test(name))
     throw new Error('Neplatná cesta ke snímku.');

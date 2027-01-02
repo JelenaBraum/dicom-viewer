@@ -12,7 +12,7 @@ await build({
     transformIndexHtml(html) {
       return html.replace('<head>', '<head><meta name="robots" content="noindex,nofollow">')
         .replace('<title>', '<title>[TEST] ')
-        .replace('<h1>', '<h1><span id="preview-label" style="display:block;background:#ffcd63;color:#221c0c;font-size:14px;padding:4px 8px;border-radius:4px">TEST · ' + revision + ' · Jen ukázková data</span>');
+        .replace('<h1>', '<h1><span id="preview-label" style="display:block;background:#ffcd63;color:#221c0c;font-size:14px;padding:4px 8px;border-radius:4px">TEST · revize ' + revision + ' · Jen ukázková data</span>');
     },
   }],
 });

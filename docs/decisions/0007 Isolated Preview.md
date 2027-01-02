@@ -22,3 +22,19 @@ Production deployment requires a manual workflow run on main in the original rep
 This allows intentional rollback after storage compatibility checks.
 The preview uses a second Git remote to avoid cross-repository deployment credentials in CI.
 The mirrors need an explicit push of the tested commit. No production data is migrated.
+
+## Version labels and numbering
+
+The package version identifies the application, not the host. A stable version on
+the isolated host is labelled as a preview of a released version, never as new
+unreleased development. A prerelease is labelled as development; the revision is
+shown separately. Production and private builds use the same release number.
+
+Use X.Y.Z-dev.N for development toward exactly X.Y.Z, then X.Y.Z-rc.N if needed
+and X.Y.Z for the audited release. Increment N; never reuse an existing version
+or retag history. Patch releases fix the current version; new feature milestones
+increment the minor version. If a feature must ship before its planned milestone,
+choose its real release target and renumber the remaining plan before publishing
+another preview. Do not assign a completed higher-target prerelease to a lower
+stable number again. Historical exceptions remain documented without rewriting
+their tags. Planned versions do not appear as the running application version.

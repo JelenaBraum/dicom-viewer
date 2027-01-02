@@ -2,6 +2,13 @@
 
 Stabilní vydání **0.21.3** (1. 1. 2027).
 
+Číslo v záhlaví označuje aplikaci, nikoli web: **Vydaná verze** je stabilní vydání,
+**TEST vydané verze** jeho kopie na odděleném testovacím webu a **TEST vývojové verze**
+dosud nevydané změny. Vývoj `X.Y.Z-dev.N` směřuje k vydání `X.Y.Z`; čísla se zpětně
+nepřepisují. Plánované milníky nejsou vydané verze. Staré označení 0.22.0-dev.1–4
+patří historickým prototypům GPU a barev, které už byly vydané v 0.21.2–0.21.3;
+neznamená vydání stabilní 0.22.0.
+
 Verze 0.21.2 přidává vykreslování povrchových modelů i objemu přes Three.js / WebGL2. V okně 3D zvolte **Objem** nebo **Povrch** a **Vykreslování → Automaticky (GPU)**; pod touto volbou se zobrazí skutečně použitý renderer. Lze přepnout na **CPU**. Při nepodporované grafice, výpadku kontextu nebo překročení limitů GPU aplikace použije CPU. Tvorba modelu zůstává na CPU. PNG, STL a GLB používají dosavadní export. Three.js se načítá až při otevření 3D, ze stejného webu; zpracování zůstává na zařízení.
 
 GPU geometrie má limit 64 MiB, objemové textury včetně masky 192 MiB (nejde o limit celkové paměti aplikace). Původní 8/16bitové vzorky se nahrávají bez rozšíření na float kopii. Kamera využívá již nahranou síť nebo objem; změna masky či parametrů model znovu sestaví. Při problémech zkuste volbu CPU. Audit skutečného sestaveného workeru se syntetickými daty lze spustit příkazem `node test/gpu.js chrome edge firefox webkit mobile` a `node test/volume-gpu.js chrome edge firefox webkit mobile` s dostupným Playwrightem. WebKit a mobilní emulace nenahrazují skutečné Safari a Samsung Internet.

@@ -1,6 +1,6 @@
 {
   "name": "dicom-viewer",
-  "version": "0.21.3",
+  "version": "0.21.4-dev.1",
   "private": true,
   "type": "module",
   "author": "Lenka Příplatová",

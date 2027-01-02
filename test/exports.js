@@ -60,6 +60,11 @@ try {
       const load=async dir=>{
         build=dir; await page.goto(origin); await ready();
         assert.equal(await page.locator('#preview-label').count(),dir===current && !production?1:0);
+        if(dir===current){
+          const version=JSON.parse(readFileSync('package.json','utf8')).version;
+          const expected=production?'Vydaná verze':version.includes('-')?'TEST vývojové verze':'TEST vydané verze';
+          assert.equal(await page.textContent('#app-version'),`v${version} · ${expected}`);
+        }
       };
       const download=async(selector,suffix)=>{
         const [file]=await Promise.all([page.waitForEvent('download'),page.locator(selector).click()]).catch(async error=>{
@@ -81,7 +86,7 @@ try {
         assert.ok((await popup.locator('body').innerText()).includes(expected));
         await popup.close();
       }
-      assert.ok((await page.getByRole('link',{name:'Zdrojové kódy této verze'}).getAttribute('href')).endsWith('/v0.21.3'));
+      assert.ok((await page.getByRole('link',{name:'Zdrojové kódy této verze'}).getAttribute('href')).endsWith('/develop'));
       await page.locator('#help').getByRole('button',{name:'Zavřít',exact:true}).click();
       await load(baseline || current);
       await page.setInputFiles('#files',phantom);

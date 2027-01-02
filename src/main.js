@@ -4,6 +4,7 @@ import { seriesButton, filterList, highlight, resetList } from './sidebar.js';
 import { frameDelay } from './series.js';
 import { extractEntry } from './zip.js';
 import { version } from '../package.json';
+import { releaseLabel } from './release.js';
 import { importIssues } from './issues.js';
 import { openVolume } from './view3d.js';
 import { maskGrid } from './drafts.js';
@@ -27,7 +28,7 @@ const modeName = new URLSearchParams(location.search).get('mode');
 const temporary = modeName === 'temp' || modeName === 'demo';
 const help = $('help');
 const updates = $('updates');
-$('app-version').textContent='v'+version;
+$('app-version').textContent=releaseLabel(version, !!$('preview-label'));
 $('news').onclick=()=>{ pause(); updates.showModal(); };
 $('close-news').onclick=()=>updates.close();
 $('open-help').onclick = $('start-help').onclick = () => {
@@ -968,14 +969,15 @@ async function initialize() {
     const root = new URL(rootHint || './dataset/', location.href);
     if (root.origin !== location.origin) throw new Error('Neplatná cesta ke snímkům.');
     if (marker?.content === 'lazy') {
-      const {datasetUrl,remoteRecords}=await import('./remote-dataset.js');
+      const {datasetUrl,remoteRecords,datasetCounts}=await import('./remote-dataset.js');
       const response=await fetch(datasetUrl(root,'manifest-v2.json'),{redirect:'error',cache:'no-store'});
       if (!response.ok) throw new Error('Chybí seznam snímků.');
       const records=remoteRecords(await response.json(),root);
       items.push(...records);
       renderList();
       if (!current && firstGroup) select(firstGroup);
-      status(`Načten seznam ${records.length} snímků. Obrazová data se načítají při prohlížení.`);
+      const counts=datasetCounts(records);
+      status(`Načten seznam ${counts.files} souborů: ${counts.frames} obrazových snímků, ${counts.reports} zpráv, ${counts.technical} technických souborů. Obrazová data se načítají při prohlížení.`);
       return;
     }
     const response = await fetch(new URL('manifest.json', root), { redirect: 'error', cache: 'no-store' });
